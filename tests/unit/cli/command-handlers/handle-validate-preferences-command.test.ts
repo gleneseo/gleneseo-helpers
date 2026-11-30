@@ -1,5 +1,12 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Layer, PlatformError, Runtime } from "effect";
+import {
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  PlatformError,
+  Runtime,
+} from "effect";
 import { TestConsole } from "effect/testing";
 import handleValidatePreferencesCommand from "../../../../src/cli/command-handlers/handle-validate-preferences-command.js";
 import PreferencesFileReadError from "../../../../src/preferences/preferences-file-read-error.js";
@@ -32,10 +39,20 @@ const violationErrorLines = [
   "matchPercentages/medium Expected a value between 1 and 100",
 ];
 
+/** A `NotFound` system error for the given file system method and path */
+const notFound = (method: string, pathOrDescriptor: string) =>
+  PlatformError.systemError({
+    _tag: "NotFound",
+    module: "FileSystem",
+    method,
+    pathOrDescriptor,
+  });
+
 /**
  * Provides a file system whose `readFileString` returns the given contents,
  * or fails with a `NotFound` system error when `contents` is omitted, so a
- * missing or unreadable Preferences file can be simulated
+ * missing or unreadable Preferences file can be simulated. Only the valid
+ * Preferences file's resume exists in it as a regular file.
  */
 const provideTestDoubles = (contents?: string) =>
   Effect.provide(
@@ -43,16 +60,14 @@ const provideTestDoubles = (contents?: string) =>
       FileSystem.layerNoop({
         readFileString: (filePath) =>
           contents === undefined
-            ? Effect.fail(
-                PlatformError.systemError({
-                  _tag: "NotFound",
-                  module: "FileSystem",
-                  method: "readFileString",
-                  pathOrDescriptor: filePath,
-                }),
-              )
+            ? Effect.fail(notFound("readFileString", filePath))
             : Effect.succeed(contents),
+        stat: (filePath) =>
+          filePath === valid.resume
+            ? Effect.succeed({ type: "File" } as FileSystem.File.Info)
+            : Effect.fail(notFound("stat", filePath)),
       }),
+      Path.layer,
       TestConsole.layer,
     ),
   );
@@ -176,6 +191,28 @@ describe("handleValidatePreferencesCommand", () => {
           yield* TestConsole.errorLines,
           violationErrorLines,
         );
+      }),
+  );
+
+  it.effect(
+    "should list a missing resume file as a violation when the Preferences file follows the schema",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* handleValidatePreferencesCommand(
+          path,
+          false,
+        ).pipe(
+          provideTestDoubles(
+            JSON.stringify({ ...valid, resume: "resume.json" }),
+          ),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(PreferencesViolationsError);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `❌ Preferences file [${path}] is invalid. Fix each field listed below and try again:`,
+          "resume No resume file found at /config/resume.json",
+        ]);
       }),
   );
 });

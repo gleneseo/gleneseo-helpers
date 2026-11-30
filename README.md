@@ -146,6 +146,8 @@ Reads the Preferences file at the given path and checks that it exists, contains
 
 The rules are: the keys `resume`, `matchPercentages`, `matchLimits`, `domains` and `minimumSalary` are required, and no key outside the format is allowed (at the root or inside a nested object); `matchPercentages.medium` and `matchPercentages.high` are integers from 1 to 100; `matchLimits` and `minimumSalary` values are non-negative integers; strings are non-empty; each `ignoredTitles` entry contains only letters, numbers, spaces, hyphens and plus signs, and each `inStateTooFar` entry contains no commas; `domains` (at least one Sender), `blacklistReasons` and `ignoredTitleReasons` repeat no item.
 
+The `resume` path must point at a regular file (only its existence is checked, not its contents). A relative path is resolved against the Preferences file's directory, a leading `~` is expanded to the home directory, and an absolute path is used as is.
+
 ```sh
 npm start -- validate-preferences ./preferences.json
 ```

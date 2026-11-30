@@ -1,4 +1,4 @@
-import { Array, Console, Effect, FileSystem, Schema } from "effect";
+import { Array, Console, Effect, FileSystem, Path, Schema } from "effect";
 import printBanner from "../print-banner.js";
 import FilePath from "../../helpers/file-path.js";
 import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
@@ -33,10 +33,11 @@ type ValidatePreferencesError =
 const handleValidatePreferencesCommand: (
   path: typeof FilePath.Type,
   quiet: boolean,
-) => Effect.Effect<void, ValidatePreferencesError, FileSystem.FileSystem> = (
-  path,
-  quiet,
-) =>
+) => Effect.Effect<
+  void,
+  ValidatePreferencesError,
+  FileSystem.FileSystem | Path.Path
+> = (path, quiet) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
 
@@ -61,7 +62,7 @@ const handleValidatePreferencesCommand: (
       ),
     );
 
-    const violations = yield* findPreferencesViolations(json);
+    const violations = yield* findPreferencesViolations(path, json);
 
     if (Array.isReadonlyArrayNonEmpty(violations)) {
       return yield* new PreferencesViolationsError({ path, violations });

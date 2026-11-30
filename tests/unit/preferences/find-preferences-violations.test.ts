@@ -1,7 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Record } from "effect";
+import { Effect, FileSystem, Layer, Path, PlatformError, Record } from "effect";
 import findPreferencesViolations from "../../../src/preferences/find-preferences-violations.js";
 import formatPreferencesViolation from "../../../src/preferences/format-preferences-violation.js";
+import FilePath from "../../../src/helpers/file-path.js";
 
 /** A Preferences file that follows every rule, covering every optional key */
 const valid = {
@@ -19,10 +20,34 @@ const valid = {
   inStateTooFar: ["San Francisco"],
 };
 
-/** Finds the violations in the given input, formatted as printed lines */
+/**
+ * Finds the violations in the given input, formatted as printed lines, in a
+ * file system in which only the valid resume exists
+ */
 const linesFor = (input: unknown) =>
-  findPreferencesViolations(input).pipe(
+  findPreferencesViolations(
+    FilePath.make("/config/preferences.json"),
+    input,
+  ).pipe(
     Effect.map((violations) => violations.map(formatPreferencesViolation)),
+    Effect.provide(
+      Layer.mergeAll(
+        FileSystem.layerNoop({
+          stat: (path) =>
+            path === valid.resume
+              ? Effect.succeed({ type: "File" } as FileSystem.File.Info)
+              : Effect.fail(
+                  PlatformError.systemError({
+                    _tag: "NotFound",
+                    module: "FileSystem",
+                    method: "stat",
+                    pathOrDescriptor: path,
+                  }),
+                ),
+        }),
+        Path.layer,
+      ),
+    ),
   );
 
 describe("findPreferencesViolations", () => {
@@ -275,5 +300,23 @@ describe("findPreferencesViolations", () => {
         ],
       );
     }),
+  );
+
+  it.effect(
+    "should report a missing resume file after the schema violations",
+    () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* linesFor({
+            ...valid,
+            resume: "missing.json",
+            domains: [],
+          }),
+          [
+            "domains Expected a value with a length of at least 1",
+            "resume No resume file found at /config/missing.json",
+          ],
+        );
+      }),
   );
 });
