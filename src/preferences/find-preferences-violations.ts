@@ -1,5 +1,7 @@
 import { Array, Effect, FileSystem, Path } from "effect";
 import FilePath from "../helpers/file-path.js";
+import findDuplicateViolations from "./find-duplicate-violations.js";
+import findMatchOrderingViolations from "./find-match-ordering-violations.js";
 import findSchemaViolations from "./find-schema-violations.js";
 import findResumeViolations from "./find-resume-violations.js";
 import PreferencesViolation from "./preferences-violation.js";
@@ -25,6 +27,8 @@ const findPreferencesViolations = (
 > =>
   Effect.all([
     Effect.sync(() => findSchemaViolations(input)),
+    Effect.sync(() => findMatchOrderingViolations(input)),
+    Effect.sync(() => findDuplicateViolations(input)),
     findResumeViolations(path, input),
   ]).pipe(Effect.map(Array.flatten));
 
