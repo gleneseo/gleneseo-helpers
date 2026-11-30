@@ -51,7 +51,7 @@ const Preferences = Schema.Struct({
       Schema.String.check(
         Schema.isPattern(/^[A-Za-z0-9 +-]+$/, {
           expected:
-            "a job title of only letters, numbers, spaces, hyphens and plus signs",
+            "a non-empty job title of only letters, numbers, spaces, hyphens and plus signs",
         }),
       ),
     ),
@@ -65,8 +65,10 @@ const Preferences = Schema.Struct({
   /** California cities, without commas, that are too far away */
   inStateTooFar: Schema.optionalKey(
     Schema.Array(
-      Schema.NonEmptyString.check(
-        Schema.isPattern(/^[^,]+$/, { expected: "a city name without commas" }),
+      Schema.String.check(
+        Schema.isPattern(/^[^,]+$/, {
+          expected: "a non-empty city name without commas",
+        }),
       ),
     ),
   ),

@@ -232,7 +232,7 @@ describe("findPreferencesViolations", () => {
           ignoredTitles: ["Engineering Manager", ""],
         }),
         [
-          "ignoredTitles/1 Expected a job title of only letters, numbers, spaces, hyphens and plus signs",
+          "ignoredTitles/1 Expected a non-empty job title of only letters, numbers, spaces, hyphens and plus signs",
         ],
       );
     }),
@@ -248,7 +248,7 @@ describe("findPreferencesViolations", () => {
             ignoredTitles: ["Engineering Manager", title],
           }),
           [
-            "ignoredTitles/1 Expected a job title of only letters, numbers, spaces, hyphens and plus signs",
+            "ignoredTitles/1 Expected a non-empty job title of only letters, numbers, spaces, hyphens and plus signs",
           ],
         );
       }),
@@ -258,7 +258,16 @@ describe("findPreferencesViolations", () => {
     Effect.gen(function* () {
       assert.deepStrictEqual(
         yield* linesFor({ ...valid, inStateTooFar: ["San Francisco, CA"] }),
-        ["inStateTooFar/0 Expected a city name without commas"],
+        ["inStateTooFar/0 Expected a non-empty city name without commas"],
+      );
+    }),
+  );
+
+  it.effect("should report an empty in-state city on a single line", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(
+        yield* linesFor({ ...valid, inStateTooFar: ["San Diego", ""] }),
+        ["inStateTooFar/1 Expected a non-empty city name without commas"],
       );
     }),
   );
