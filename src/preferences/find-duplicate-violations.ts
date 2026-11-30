@@ -46,13 +46,17 @@ const listAt = (input: unknown, field: string): readonly unknown[] =>
 const findRepeats = (keys: readonly Option.Option<string>[]) => {
   const firstIndexes = new Map<string, number>();
   return Array.filterMap(keys, (key, index) =>
-    Option.flatMap(key, (value) => {
-      const first = Option.fromUndefinedOr(firstIndexes.get(value));
-      if (Option.isNone(first)) {
-        firstIndexes.set(value, index);
-      }
-      return Option.map(first, (firstIndex) => ({ index, first: firstIndex }));
-    }).pipe(Result.fromOption(() => undefined)),
+    Option.match(key, {
+      onNone: () => Result.failVoid,
+      onSome: (value) =>
+        Option.match(Option.fromUndefinedOr(firstIndexes.get(value)), {
+          onNone: () => {
+            firstIndexes.set(value, index);
+            return Result.failVoid;
+          },
+          onSome: (first) => Result.succeed({ index, first }),
+        }),
+    }),
   );
 };
 

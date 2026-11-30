@@ -35,11 +35,14 @@ const findResumeViolations = (
       return [];
     }
 
-    const raw = resume.value.resume;
+    const declaredResumePath = resume.value.resume;
     const resumePath = FilePath.make(
-      raw === "~" || raw.startsWith("~/")
-        ? path.join(yield* pathInspector.homeDirectory(), raw.slice(1))
-        : path.resolve(path.dirname(preferencesPath), raw),
+      declaredResumePath === "~" || declaredResumePath.startsWith("~/")
+        ? path.join(
+            yield* pathInspector.homeDirectory(),
+            declaredResumePath.slice(1),
+          )
+        : path.resolve(path.dirname(preferencesPath), declaredResumePath),
     );
     const inspection = yield* pathInspector.inspectFile(resumePath);
 
