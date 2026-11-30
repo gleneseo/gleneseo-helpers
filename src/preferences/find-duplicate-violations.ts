@@ -10,6 +10,12 @@ const caseInsensitiveUniqueFields = [
   "inStateTooFar",
 ] as const;
 
+/** The lists of strings in which no two items may be identical */
+const caseSensitiveUniqueFields = [
+  "blacklistReasons",
+  "ignoredTitleReasons",
+] as const;
+
 /**
  * Reads a field of the raw input as a list
  *
@@ -42,25 +48,27 @@ const findRepeats = (keys: readonly Option.Option<string>[]) =>
   );
 
 /**
- * Finds the case-insensitive duplicates in one list of strings
+ * Finds the duplicates in one list of strings
  *
  * @param input - The parsed JSON of the Preferences file
  * @param field - The key of the list at the root of the file
+ * @param ignoreCase - Whether items that differ only in case are duplicates
  * @returns One violation per item that repeats an earlier item
  */
-const findCaseInsensitiveDuplicates = (
+const findStringDuplicates = (
   input: unknown,
   field: string,
+  ignoreCase: boolean,
 ): readonly PreferencesViolation[] =>
   findRepeats(
     listAt(input, field).map((item) =>
       Predicate.isString(item)
-        ? Option.some(item.toLowerCase())
+        ? Option.some(ignoreCase ? item.toLowerCase() : item)
         : Option.none(),
     ),
   ).map(({ index, first }) => ({
     path: [field, index],
-    message: `Duplicates ${field}/${String(first)} (ignoring case)`,
+    message: `Duplicates ${field}/${String(first)}${ignoreCase ? " (ignoring case)" : ""}`,
   }));
 
 /**
@@ -86,7 +94,9 @@ const findRepeatedAliasNames = (
 /**
  * Checks the parsed contents of a Preferences file for repeated entries:
  * case-insensitive duplicates in `domains`, `blacklist`, `ignoredTitles`,
- * `automaticLow` and `inStateTooFar`, and a repeated `aliases[].name`. Input
+ * `automaticLow` and `inStateTooFar`, case-sensitive duplicates in
+ * `blacklistReasons` and `ignoredTitleReasons`, and a repeated
+ * `aliases[].name`. Input
  * that is not the expected shape is ignored, since the schema rule reports it.
  *
  * @param input - The parsed JSON of the Preferences file
@@ -97,7 +107,10 @@ const findDuplicateViolations = (
   input: unknown,
 ): readonly PreferencesViolation[] => [
   ...caseInsensitiveUniqueFields.flatMap((field) =>
-    findCaseInsensitiveDuplicates(input, field),
+    findStringDuplicates(input, field, true),
+  ),
+  ...caseSensitiveUniqueFields.flatMap((field) =>
+    findStringDuplicates(input, field, false),
   ),
   ...findRepeatedAliasNames(input),
 ];

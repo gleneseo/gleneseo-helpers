@@ -19,6 +19,16 @@ describe("findDuplicateViolations", () => {
     ]);
   });
 
+  it.each(["blacklistReasons", "ignoredTitleReasons"])(
+    "should report a case-sensitive duplicate in %s",
+    (field) => {
+      assert.deepStrictEqual(
+        linesFor({ [field]: ["Same", "same", "Other", "Same"] }),
+        [`${field}/3 Duplicates ${field}/0`],
+      );
+    },
+  );
+
   it("should report each duplicate on its own line", () => {
     assert.deepStrictEqual(
       linesFor({ blacklist: ["Acme", "ACME", "Other", "acme"] }),

@@ -236,12 +236,15 @@ describe("findPreferencesViolations", () => {
   );
 
   it.effect.each(["blacklistReasons", "ignoredTitleReasons"])(
-    "should report repeated items in %s, which must be unique",
+    "should report each repeated item in %s once, even when another item is invalid",
     (field) =>
       Effect.gen(function* () {
         assert.deepStrictEqual(
-          yield* linesFor({ ...valid, [field]: ["Same", "Same"] }),
-          [`${field} Expected an array with unique items`],
+          yield* linesFor({ ...valid, [field]: ["Same", "Same", ""] }),
+          [
+            `${field}/2 Expected a value with a length of at least 1`,
+            `${field}/1 Duplicates ${field}/0`,
+          ],
         );
       }),
   );

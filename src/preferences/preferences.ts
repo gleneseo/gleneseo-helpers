@@ -9,9 +9,6 @@ const MatchPercentage = Schema.Int.check(
 /** A list of non-empty strings */
 const NonEmptyStrings = Schema.Array(Schema.NonEmptyString);
 
-/** A list of non-empty strings in which no string repeats */
-const UniqueNonEmptyStrings = Schema.UniqueArray(Schema.NonEmptyString);
-
 /**
  * The contents of a Preferences file. Decoding it with
  * `onExcessProperty: "error"` also rejects keys the format does not define.
@@ -58,10 +55,10 @@ const Preferences = Schema.Struct({
       ),
     ),
   ),
-  /** Reasons offered when blacklisting a company */
-  blacklistReasons: Schema.optionalKey(UniqueNonEmptyStrings),
-  /** Reasons offered when ignoring a title */
-  ignoredTitleReasons: Schema.optionalKey(UniqueNonEmptyStrings),
+  /** Reasons offered when blacklisting a company (the duplicates rule rejects repeats) */
+  blacklistReasons: Schema.optionalKey(NonEmptyStrings),
+  /** Reasons offered when ignoring a title (the duplicates rule rejects repeats) */
+  ignoredTitleReasons: Schema.optionalKey(NonEmptyStrings),
   /** Topics that make a posting a Low match when they are a primary requirement */
   automaticLow: Schema.optionalKey(NonEmptyStrings),
   /** California cities, without commas, that are too far away */
