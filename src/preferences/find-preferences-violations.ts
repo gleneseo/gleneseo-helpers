@@ -1,4 +1,5 @@
-import { Array, Effect, FileSystem, Path } from "effect";
+import { Array, Effect, Path } from "effect";
+import WellKnownFileLocator from "../config/well-known-file-locator.js";
 import FilePath from "../helpers/file-path.js";
 import findDuplicateViolations from "./find-duplicate-violations.js";
 import findMatchOrderingViolations from "./find-match-ordering-violations.js";
@@ -23,7 +24,7 @@ const findPreferencesViolations = (
 ): Effect.Effect<
   readonly PreferencesViolation[],
   never,
-  FileSystem.FileSystem | Path.Path
+  WellKnownFileLocator | Path.Path
 > =>
   Effect.all([
     Effect.sync(() => findSchemaViolations(input)),

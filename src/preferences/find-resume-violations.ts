@@ -1,25 +1,10 @@
-import os from "node:os";
-import { Config, Effect, FileSystem, Option, Path, Schema } from "effect";
+import { Effect, Option, Path, Schema } from "effect";
+import WellKnownFileLocator from "../config/well-known-file-locator.js";
 import FilePath from "../helpers/file-path.js";
 import PreferencesViolation from "./preferences-violation.js";
 
 /** The part of a Preferences file this rule reads: a usable `resume` path */
-const WithResume = Schema.Struct({ resume: Schema.NonEmptyString });
-
-/**
- * Finds the current user's home directory: `HOME` when it is set to a
- * non-empty value, otherwise the one the operating system reports
- */
-const homeDirectory = Config.String("HOME").pipe(
-  Config.option,
-  Effect.orDie,
-  Effect.map((home) =>
-    home.pipe(
-      Option.filter((x) => x !== ""),
-      Option.getOrElse(() => os.homedir()),
-    ),
-  ),
-);
+const WithResume = Schema.Struct({ resume: FilePath });
 
 /**
  * Checks that the `resume` of a Preferences file points at a regular file. A
@@ -30,8 +15,8 @@ const homeDirectory = Config.String("HOME").pipe(
  * @param preferencesPath - Path to the Preferences file the input was read from
  * @param input - The parsed JSON of the Preferences file
  * @returns An effect that resolves with one violation when nothing at the
- * resume path is a regular file; empty when it is, or when `resume` is not a
- * non-empty string
+ * resume path is a regular file, or when the path cannot be checked; empty
+ * when it is a regular file, or when `resume` is not a non-empty string
  */
 const findResumeViolations = (
   preferencesPath: typeof FilePath.Type,
@@ -39,10 +24,10 @@ const findResumeViolations = (
 ): Effect.Effect<
   readonly PreferencesViolation[],
   never,
-  FileSystem.FileSystem | Path.Path
+  WellKnownFileLocator | Path.Path
 > =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
+    const locator = yield* WellKnownFileLocator;
     const path = yield* Path.Path;
 
     const resume = Schema.decodeUnknownOption(WithResume)(input);
@@ -51,23 +36,32 @@ const findResumeViolations = (
     }
 
     const raw = resume.value.resume;
-    const resumePath =
+    const resumePath = FilePath.make(
       raw === "~" || raw.startsWith("~/")
-        ? path.join(yield* homeDirectory, raw.slice(1))
-        : path.resolve(path.dirname(preferencesPath), raw);
-    const isRegularFile = yield* fileSystem.stat(resumePath).pipe(
-      Effect.map((info) => info.type === "File"),
-      Effect.orElseSucceed(() => false),
+        ? path.join(yield* locator.homeDirectory(), raw.slice(1))
+        : path.resolve(path.dirname(preferencesPath), raw),
     );
+    const inspection = yield* locator.inspectFile(resumePath);
 
-    return isRegularFile
-      ? []
-      : [
+    switch (inspection._tag) {
+      case "RegularFile":
+        return [];
+      case "Uncheckable":
+        return [
+          {
+            path: ["resume"],
+            message: `Could not check the resume file at ${resumePath} (${inspection.error.reason._tag})`,
+          },
+        ];
+      case "NotRegularFile":
+      case "Missing":
+        return [
           {
             path: ["resume"],
             message: `No resume file found at ${resumePath}`,
           },
         ];
+    }
   });
 
 export default findResumeViolations;

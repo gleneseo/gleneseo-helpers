@@ -13,6 +13,7 @@ import PreferencesFileReadError from "../../../../src/preferences/preferences-fi
 import PreferencesFileParseError from "../../../../src/preferences/preferences-file-parse-error.js";
 import PreferencesViolationsError from "../../../../src/preferences/preferences-violations-error.js";
 import FilePath from "../../../../src/helpers/file-path.js";
+import WellKnownFileLocator from "../../../../src/config/well-known-file-locator.js";
 
 const path = FilePath.make("/config/preferences.json");
 
@@ -56,19 +57,23 @@ const notFound = (method: string, pathOrDescriptor: string) =>
  */
 const provideTestDoubles = (contents?: string) =>
   Effect.provide(
-    Layer.mergeAll(
-      FileSystem.layerNoop({
-        readFileString: (filePath) =>
-          contents === undefined
-            ? Effect.fail(notFound("readFileString", filePath))
-            : Effect.succeed(contents),
-        stat: (filePath) =>
-          filePath === valid.resume
-            ? Effect.succeed({ type: "File" } as FileSystem.File.Info)
-            : Effect.fail(notFound("stat", filePath)),
-      }),
-      Path.layer,
-      TestConsole.layer,
+    WellKnownFileLocator.layerWith(() => "/home/test").pipe(
+      Layer.provideMerge(
+        Layer.mergeAll(
+          FileSystem.layerNoop({
+            readFileString: (filePath) =>
+              contents === undefined
+                ? Effect.fail(notFound("readFileString", filePath))
+                : Effect.succeed(contents),
+            stat: (filePath) =>
+              filePath === valid.resume
+                ? Effect.succeed({ type: "File" } as FileSystem.File.Info)
+                : Effect.fail(notFound("stat", filePath)),
+          }),
+          Path.layer,
+          TestConsole.layer,
+        ),
+      ),
     ),
   );
 
