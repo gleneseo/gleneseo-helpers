@@ -210,20 +210,21 @@ A request that exceeds `--timeout` fails with the same error and exit code its u
 
 ## Scripts
 
-| Script                     | Description                                                                             |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| `npm run build`            | Clean, check formatting, lint, compile, and test. Requires Docker.                      |
-| `npm run build:tsc`        | Compile TypeScript.                                                                     |
-| `npm start`                | Run the CLI.                                                                            |
-| `npm run start:env`        | Run the CLI with `.env.example` loaded, exporting traces to the local `otel-collector`. |
-| `npm test`                 | Run every test project. Requires Docker.                                                |
-| `npm run test:coverage`    | Run every test project with coverage. Requires Docker.                                  |
-| `npm run test:unit`        | Run the unit project only. No Docker required.                                          |
-| `npm run test:integration` | Run the integration project only. Requires Docker.                                      |
-| `npm run lint`             | Run ESLint.                                                                             |
-| `npm run prettier:check`   | Check formatting.                                                                       |
-| `npm run prettier:write`   | Apply formatting.                                                                       |
-| `npm run clean`            | Remove build and coverage output.                                                       |
+| Script                     | Description                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------- |
+| `npm run build`            | Clean, check formatting, lint, compile, and test. Requires Docker.                        |
+| `npm run build:tsc`        | Compile TypeScript.                                                                       |
+| `npm run typecheck`        | Type-check without emitting output files (only updates the incremental cache in `dist/`). |
+| `npm start`                | Run the CLI.                                                                              |
+| `npm run start:env`        | Run the CLI with `.env.example` loaded, exporting traces to the local `otel-collector`.   |
+| `npm test`                 | Run every test project. Requires Docker.                                                  |
+| `npm run test:coverage`    | Run every test project with coverage. Requires Docker.                                    |
+| `npm run test:unit`        | Run the unit project only. No Docker required.                                            |
+| `npm run test:integration` | Run the integration project only. Requires Docker.                                        |
+| `npm run lint`             | Run ESLint.                                                                               |
+| `npm run prettier:check`   | Check formatting.                                                                         |
+| `npm run prettier:write`   | Apply formatting.                                                                         |
+| `npm run clean`            | Remove build and coverage output.                                                         |
 
 ## Testing
 
