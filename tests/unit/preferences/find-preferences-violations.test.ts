@@ -122,15 +122,18 @@ describe("findPreferencesViolations", () => {
     }),
   );
 
-  it.effect.each<[number, string]>([
-    [0, "Expected a value between 1 and 100"],
-    [101, "Expected a value between 1 and 100"],
-    [60.5, "Expected an integer"],
-  ])("should report a match percentage of %s", ([medium, message]) =>
+  it.effect.each<[string, number, string]>([
+    ["medium", 0, "Expected a value between 1 and 100"],
+    ["high", 101, "Expected a value between 1 and 100"],
+    ["medium", 60.5, "Expected an integer"],
+  ])("should report a match percentage %s of %s", ([key, value, message]) =>
     Effect.gen(function* () {
       assert.deepStrictEqual(
-        yield* linesFor({ ...valid, matchPercentages: { medium, high: 80 } }),
-        [`matchPercentages/medium ${message}`],
+        yield* linesFor({
+          ...valid,
+          matchPercentages: { ...valid.matchPercentages, [key]: value },
+        }),
+        [`matchPercentages/${key} ${message}`],
       );
     }),
   );
@@ -149,7 +152,7 @@ describe("findPreferencesViolations", () => {
 
   it.effect.each<[string, string, number, string]>([
     ["matchLimits", "high", -1, "Expected a value greater than or equal to 0"],
-    ["matchLimits", "medium", 1.5, "Expected an integer"],
+    ["matchLimits", "high", 1.5, "Expected an integer"],
     [
       "minimumSalary",
       "yearly",
@@ -169,12 +172,12 @@ describe("findPreferencesViolations", () => {
     }),
   );
 
-  it.effect("should accept limits and salaries of 0", () =>
+  it.effect("should accept a High match limit and salaries of 0", () =>
     Effect.gen(function* () {
       assert.deepStrictEqual(
         yield* linesFor({
           ...valid,
-          matchLimits: { medium: 0, high: 0 },
+          matchLimits: { medium: 1, high: 0 },
           minimumSalary: { hourly: 0, yearly: 0 },
         }),
         [],
@@ -279,5 +282,25 @@ describe("findPreferencesViolations", () => {
         ],
       );
     }),
+  );
+
+  it.effect(
+    "should report match values that are not strictly ordered alongside the schema violations",
+    () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* linesFor({
+            ...valid,
+            resume: "",
+            matchPercentages: { medium: 80, high: 80 },
+            matchLimits: { medium: 2, high: 4 },
+          }),
+          [
+            "resume Expected a value with a length of at least 1",
+            "matchPercentages Expected medium to be below high",
+            "matchLimits Expected high to be below medium",
+          ],
+        );
+      }),
   );
 });
