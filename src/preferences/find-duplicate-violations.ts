@@ -1,4 +1,5 @@
 import { Array, Option, Record, Result, Schema } from "effect";
+import { formatViolationPath } from "./format-preferences-violation.js";
 import PreferencesViolation from "./preferences-violation.js";
 
 /** The lists of strings in which no two items may match, ignoring case */
@@ -76,7 +77,7 @@ const findStringDuplicates = (
     ),
   ).map(({ index, first }) => ({
     path: [field, index],
-    message: `Duplicates ${field}/${String(first)}${ignoreCase ? " (ignoring case)" : ""}`,
+    message: `Duplicates ${formatViolationPath([field, first])}${ignoreCase ? " (ignoring case)" : ""}`,
   }));
 
 /**
@@ -97,7 +98,7 @@ const findRepeatedAliasNames = (
     ),
   ).map(({ index, first }) => ({
     path: ["aliases", index, "name"],
-    message: `Duplicates aliases/${String(first)}/name (ignoring case)`,
+    message: `Duplicates ${formatViolationPath(["aliases", first, "name"])} (ignoring case)`,
   }));
 
 /**
