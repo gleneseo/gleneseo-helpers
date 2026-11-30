@@ -1,9 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, FileSystem, Layer, Path, PlatformError, Record } from "effect";
+import { Effect, FileSystem, Layer, Path, Record } from "effect";
 import findPreferencesViolations from "../../../src/preferences/find-preferences-violations.js";
 import formatPreferencesViolation from "../../../src/preferences/format-preferences-violation.js";
 import FilePath from "../../../src/helpers/file-path.js";
 import WellKnownFileLocator from "../../../src/config/well-known-file-locator.js";
+import statFiles from "../setup/stat-files.js";
 
 /** A Preferences file that follows every rule, covering every optional key */
 const valid = {
@@ -36,17 +37,7 @@ const linesFor = (input: unknown) =>
         Layer.provideMerge(
           Layer.mergeAll(
             FileSystem.layerNoop({
-              stat: (path) =>
-                path === valid.resume
-                  ? Effect.succeed({ type: "File" } as FileSystem.File.Info)
-                  : Effect.fail(
-                      PlatformError.systemError({
-                        _tag: "NotFound",
-                        module: "FileSystem",
-                        method: "stat",
-                        pathOrDescriptor: path,
-                      }),
-                    ),
+              stat: statFiles({ [valid.resume]: "File" }),
             }),
             Path.layer,
           ),

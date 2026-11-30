@@ -1,20 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  ConfigProvider,
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  PlatformError,
-} from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
 import { NodePath } from "@effect/platform-node";
 import WellKnownFileLocator from "../../../src/config/well-known-file-locator.js";
 import FilePath from "../../../src/helpers/file-path.js";
+import statFiles, { type StatOutcome } from "../setup/stat-files.js";
 
 const home = FilePath.make("/home/test");
-
-/** What a stat of a path finds: an entry of the given type, or a failure */
-type StatOutcome = "File" | "Directory" | "PermissionDenied";
 
 /**
  * Makes a file system in which only the given paths exist, with the given
@@ -22,23 +13,7 @@ type StatOutcome = "File" | "Directory" | "PermissionDenied";
  */
 const makeLayer = (files: Record<string, StatOutcome>) =>
   WellKnownFileLocator.layerWith(() => home).pipe(
-    Layer.provide(
-      FileSystem.layerNoop({
-        stat: (path) => {
-          const outcome = files[path];
-          return outcome === "File" || outcome === "Directory"
-            ? Effect.succeed({ type: outcome } as FileSystem.File.Info)
-            : Effect.fail(
-                PlatformError.systemError({
-                  _tag: outcome ?? "NotFound",
-                  module: "FileSystem",
-                  method: "stat",
-                  pathOrDescriptor: path,
-                }),
-              );
-        },
-      }),
-    ),
+    Layer.provide(FileSystem.layerNoop({ stat: statFiles(files) })),
     Layer.provide(NodePath.layer),
   );
 

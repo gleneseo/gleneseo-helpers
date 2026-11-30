@@ -1,12 +1,5 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import {
-  Effect,
-  FileSystem,
-  Layer,
-  Path,
-  PlatformError,
-  Runtime,
-} from "effect";
+import { Effect, FileSystem, Layer, Path, Runtime } from "effect";
 import { TestConsole } from "effect/testing";
 import handleValidatePreferencesCommand from "../../../../src/cli/command-handlers/handle-validate-preferences-command.js";
 import PreferencesFileReadError from "../../../../src/preferences/preferences-file-read-error.js";
@@ -14,6 +7,7 @@ import PreferencesFileParseError from "../../../../src/preferences/preferences-f
 import PreferencesViolationsError from "../../../../src/preferences/preferences-violations-error.js";
 import FilePath from "../../../../src/helpers/file-path.js";
 import WellKnownFileLocator from "../../../../src/config/well-known-file-locator.js";
+import statFiles, { systemError } from "../../setup/stat-files.js";
 
 const path = FilePath.make("/config/preferences.json");
 
@@ -40,15 +34,6 @@ const violationErrorLines = [
   "matchPercentages/medium Expected a value between 1 and 100",
 ];
 
-/** A `NotFound` system error for the given file system method and path */
-const notFound = (method: string, pathOrDescriptor: string) =>
-  PlatformError.systemError({
-    _tag: "NotFound",
-    module: "FileSystem",
-    method,
-    pathOrDescriptor,
-  });
-
 /**
  * Provides a file system whose `readFileString` returns the given contents,
  * or fails with a `NotFound` system error when `contents` is omitted, so a
@@ -63,12 +48,11 @@ const provideTestDoubles = (contents?: string) =>
           FileSystem.layerNoop({
             readFileString: (filePath) =>
               contents === undefined
-                ? Effect.fail(notFound("readFileString", filePath))
+                ? Effect.fail(
+                    systemError("NotFound", "readFileString", filePath),
+                  )
                 : Effect.succeed(contents),
-            stat: (filePath) =>
-              filePath === valid.resume
-                ? Effect.succeed({ type: "File" } as FileSystem.File.Info)
-                : Effect.fail(notFound("stat", filePath)),
+            stat: statFiles({ [valid.resume]: "File" }),
           }),
           Path.layer,
           TestConsole.layer,

@@ -1,15 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, FileSystem, Layer, Path, PlatformError } from "effect";
+import { Effect, FileSystem, Layer, Path } from "effect";
 import findResumeViolations from "../../../src/preferences/find-resume-violations.js";
 import formatPreferencesViolation from "../../../src/preferences/format-preferences-violation.js";
 import WellKnownFileLocator from "../../../src/config/well-known-file-locator.js";
 import FilePath from "../../../src/helpers/file-path.js";
+import statFiles, { type StatOutcome } from "../setup/stat-files.js";
 
 const preferencesPath = FilePath.make("/config/preferences.json");
 const home = FilePath.make("/home/test");
-
-/** What a stat of a path finds: an entry of the given type, or a failure */
-type StatOutcome = "File" | "Directory" | "PermissionDenied";
 
 /**
  * Finds the resume violations in the given input, formatted as printed lines,
@@ -23,23 +21,7 @@ const linesFor = (input: unknown, files: Record<string, StatOutcome>) =>
     Effect.provide(
       Layer.mergeAll(
         WellKnownFileLocator.layerWith(() => home).pipe(
-          Layer.provide(
-            FileSystem.layerNoop({
-              stat: (path) => {
-                const outcome = files[path];
-                return outcome === "File" || outcome === "Directory"
-                  ? Effect.succeed({ type: outcome } as FileSystem.File.Info)
-                  : Effect.fail(
-                      PlatformError.systemError({
-                        _tag: outcome ?? "NotFound",
-                        module: "FileSystem",
-                        method: "stat",
-                        pathOrDescriptor: path,
-                      }),
-                    );
-              },
-            }),
-          ),
+          Layer.provide(FileSystem.layerNoop({ stat: statFiles(files) })),
           Layer.provide(Path.layer),
         ),
         Path.layer,
