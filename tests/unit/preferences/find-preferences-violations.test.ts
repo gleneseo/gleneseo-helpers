@@ -210,6 +210,20 @@ describe("findPreferencesViolations", () => {
     }),
   );
 
+  it.effect("should report an empty ignored title on a single line", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(
+        yield* linesFor({
+          ...valid,
+          ignoredTitles: ["Engineering Manager", ""],
+        }),
+        [
+          "ignoredTitles/1 Expected a job title of only letters, numbers, spaces, hyphens and plus signs",
+        ],
+      );
+    }),
+  );
+
   it.effect.each(["Engineering, Manager", "Lead_Engineer", "Ingeniero/a"])(
     "should report the ignored title %s that breaks the pattern",
     (title) =>

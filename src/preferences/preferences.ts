@@ -47,7 +47,7 @@ const Preferences = Schema.Struct({
   /** Job titles to ignore: letters, numbers, spaces, hyphens and plus signs only */
   ignoredTitles: Schema.optionalKey(
     Schema.Array(
-      Schema.NonEmptyString.check(
+      Schema.String.check(
         Schema.isPattern(/^[A-Za-z0-9 +-]+$/, {
           expected:
             "a job title of only letters, numbers, spaces, hyphens and plus signs",
