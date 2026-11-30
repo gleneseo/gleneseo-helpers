@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import FilePath from "../helpers/file-path.js";
 import Sender from "../helpers/sender.js";
 
 /** A match percentage: an integer from 1 to 100 */
@@ -15,7 +16,7 @@ const NonEmptyStrings = Schema.Array(Schema.NonEmptyString);
  */
 const Preferences = Schema.Struct({
   /** Path to the file holding the resume data */
-  resume: Schema.NonEmptyString,
+  resume: FilePath,
   /** Minimum percentage of posting requirements met for a Medium and a High match */
   matchPercentages: Schema.Struct({
     medium: MatchPercentage,
