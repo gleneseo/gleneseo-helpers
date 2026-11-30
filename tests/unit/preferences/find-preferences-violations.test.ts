@@ -3,7 +3,7 @@ import { Effect, FileSystem, Layer, Path, Record } from "effect";
 import findPreferencesViolations from "../../../src/preferences/find-preferences-violations.js";
 import formatPreferencesViolation from "../../../src/preferences/format-preferences-violation.js";
 import FilePath from "../../../src/helpers/file-path.js";
-import WellKnownFileLocator from "../../../src/config/well-known-file-locator.js";
+import PathInspector from "../../../src/config/path-inspector.js";
 import statFiles from "../setup/stat-files.js";
 
 /** A Preferences file that follows every rule, covering every optional key */
@@ -33,7 +33,7 @@ const linesFor = (input: unknown) =>
   ).pipe(
     Effect.map((violations) => violations.map(formatPreferencesViolation)),
     Effect.provide(
-      WellKnownFileLocator.layerWith(() => FilePath.make("/home/test")).pipe(
+      PathInspector.layerWith(() => FilePath.make("/home/test")).pipe(
         Layer.provideMerge(
           Layer.mergeAll(
             FileSystem.layerNoop({

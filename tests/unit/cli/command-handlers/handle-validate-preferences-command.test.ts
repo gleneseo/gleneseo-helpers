@@ -6,7 +6,7 @@ import PreferencesFileReadError from "../../../../src/preferences/preferences-fi
 import PreferencesFileParseError from "../../../../src/preferences/preferences-file-parse-error.js";
 import PreferencesViolationsError from "../../../../src/preferences/preferences-violations-error.js";
 import FilePath from "../../../../src/helpers/file-path.js";
-import WellKnownFileLocator from "../../../../src/config/well-known-file-locator.js";
+import PathInspector from "../../../../src/config/path-inspector.js";
 import statFiles, { systemError } from "../../setup/stat-files.js";
 
 const path = FilePath.make("/config/preferences.json");
@@ -42,7 +42,7 @@ const violationErrorLines = [
  */
 const provideTestDoubles = (contents?: string) =>
   Effect.provide(
-    WellKnownFileLocator.layerWith(() => FilePath.make("/home/test")).pipe(
+    PathInspector.layerWith(() => FilePath.make("/home/test")).pipe(
       Layer.provideMerge(
         Layer.mergeAll(
           FileSystem.layerNoop({

@@ -1,7 +1,7 @@
 import { Array, Console, Effect, FileSystem, Path, Schema } from "effect";
 import printBanner from "../print-banner.js";
 import FilePath from "../../helpers/file-path.js";
-import WellKnownFileLocator from "../../config/well-known-file-locator.js";
+import PathInspector from "../../config/path-inspector.js";
 import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
 import PreferencesFileParseError from "../../preferences/preferences-file-parse-error.js";
 import PreferencesViolationsError from "../../preferences/preferences-violations-error.js";
@@ -37,7 +37,7 @@ const handleValidatePreferencesCommand: (
 ) => Effect.Effect<
   void,
   ValidatePreferencesError,
-  FileSystem.FileSystem | Path.Path | WellKnownFileLocator
+  FileSystem.FileSystem | Path.Path | PathInspector
 > = (path, quiet) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;

@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import findResumeViolations from "../../../src/preferences/find-resume-violations.js";
 import formatPreferencesViolation from "../../../src/preferences/format-preferences-violation.js";
-import WellKnownFileLocator from "../../../src/config/well-known-file-locator.js";
+import PathInspector from "../../../src/config/path-inspector.js";
 import FilePath from "../../../src/helpers/file-path.js";
 import statFiles, { type StatOutcome } from "../setup/stat-files.js";
 
@@ -20,9 +20,8 @@ const linesFor = (input: unknown, files: Record<string, StatOutcome>) =>
     Effect.map((violations) => violations.map(formatPreferencesViolation)),
     Effect.provide(
       Layer.mergeAll(
-        WellKnownFileLocator.layerWith(() => home).pipe(
+        PathInspector.layerWith(() => home).pipe(
           Layer.provide(FileSystem.layerNoop({ stat: statFiles(files) })),
-          Layer.provide(Path.layer),
         ),
         Path.layer,
       ),

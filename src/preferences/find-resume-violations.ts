@@ -1,5 +1,5 @@
 import { Effect, Option, Path, Schema } from "effect";
-import WellKnownFileLocator from "../config/well-known-file-locator.js";
+import PathInspector from "../config/path-inspector.js";
 import FilePath from "../helpers/file-path.js";
 import PreferencesViolation from "./preferences-violation.js";
 
@@ -24,10 +24,10 @@ const findResumeViolations = (
 ): Effect.Effect<
   readonly PreferencesViolation[],
   never,
-  WellKnownFileLocator | Path.Path
+  PathInspector | Path.Path
 > =>
   Effect.gen(function* () {
-    const locator = yield* WellKnownFileLocator;
+    const pathInspector = yield* PathInspector;
     const path = yield* Path.Path;
 
     const resume = Schema.decodeUnknownOption(WithResume)(input);
@@ -38,10 +38,10 @@ const findResumeViolations = (
     const raw = resume.value.resume;
     const resumePath = FilePath.make(
       raw === "~" || raw.startsWith("~/")
-        ? path.join(yield* locator.homeDirectory(), raw.slice(1))
+        ? path.join(yield* pathInspector.homeDirectory(), raw.slice(1))
         : path.resolve(path.dirname(preferencesPath), raw),
     );
-    const inspection = yield* locator.inspectFile(resumePath);
+    const inspection = yield* pathInspector.inspectFile(resumePath);
 
     switch (inspection._tag) {
       case "RegularFile":
