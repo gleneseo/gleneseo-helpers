@@ -32,7 +32,7 @@ const linesFor = (input: unknown) =>
   ).pipe(
     Effect.map((violations) => violations.map(formatPreferencesViolation)),
     Effect.provide(
-      WellKnownFileLocator.layerWith(() => "/home/test").pipe(
+      WellKnownFileLocator.layerWith(() => FilePath.make("/home/test")).pipe(
         Layer.provideMerge(
           Layer.mergeAll(
             FileSystem.layerNoop({

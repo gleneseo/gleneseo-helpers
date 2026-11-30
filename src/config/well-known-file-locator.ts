@@ -85,7 +85,7 @@ class WellKnownFileLocator extends Context.Service<
      *
      * @returns An effect that resolves to the home directory's path
      */
-    readonly homeDirectory: () => Effect.Effect<string>;
+    readonly homeDirectory: () => Effect.Effect<typeof FilePath.Type>;
 
     /**
      * Checks what is at a path, telling a regular file apart from anything
@@ -104,7 +104,7 @@ class WellKnownFileLocator extends Context.Service<
    *
    * @param homeDirectory - Returns the current user's home directory
    */
-  static readonly layerWith = (homeDirectory: () => string) =>
+  static readonly layerWith = (homeDirectory: () => typeof FilePath.Type) =>
     Layer.effect(
       WellKnownFileLocator,
       Effect.gen(function* () {
@@ -171,7 +171,9 @@ class WellKnownFileLocator extends Context.Service<
       }),
     );
 
-  static readonly layer = WellKnownFileLocator.layerWith(os.homedir);
+  static readonly layer = WellKnownFileLocator.layerWith(() =>
+    FilePath.make(os.homedir()),
+  );
 }
 
 export type { FileInspection };

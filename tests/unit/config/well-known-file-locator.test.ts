@@ -11,7 +11,7 @@ import { NodePath } from "@effect/platform-node";
 import WellKnownFileLocator from "../../../src/config/well-known-file-locator.js";
 import FilePath from "../../../src/helpers/file-path.js";
 
-const home = "/home/test";
+const home = FilePath.make("/home/test");
 
 /** What a stat of a path finds: an entry of the given type, or a failure */
 type StatOutcome = "File" | "Directory" | "PermissionDenied";
@@ -274,7 +274,9 @@ describe("WellKnownFileLocator", () => {
   it.effect("should report the home directory it was built with", () =>
     Effect.gen(function* () {
       const locator = yield* WellKnownFileLocator;
-      assert.strictEqual(yield* locator.homeDirectory(), home);
+      const homeDirectory: typeof FilePath.Type =
+        yield* locator.homeDirectory();
+      assert.strictEqual(homeDirectory, home);
     }).pipe(Effect.provide(makeLayer({}))),
   );
 

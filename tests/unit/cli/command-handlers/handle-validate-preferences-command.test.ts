@@ -57,7 +57,7 @@ const notFound = (method: string, pathOrDescriptor: string) =>
  */
 const provideTestDoubles = (contents?: string) =>
   Effect.provide(
-    WellKnownFileLocator.layerWith(() => "/home/test").pipe(
+    WellKnownFileLocator.layerWith(() => FilePath.make("/home/test")).pipe(
       Layer.provideMerge(
         Layer.mergeAll(
           FileSystem.layerNoop({

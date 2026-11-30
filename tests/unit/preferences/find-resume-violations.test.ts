@@ -6,7 +6,7 @@ import WellKnownFileLocator from "../../../src/config/well-known-file-locator.js
 import FilePath from "../../../src/helpers/file-path.js";
 
 const preferencesPath = FilePath.make("/config/preferences.json");
-const home = "/home/test";
+const home = FilePath.make("/home/test");
 
 /** What a stat of a path finds: an entry of the given type, or a failure */
 type StatOutcome = "File" | "Directory" | "PermissionDenied";
