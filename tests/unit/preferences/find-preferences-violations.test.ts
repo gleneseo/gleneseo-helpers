@@ -207,27 +207,31 @@ describe("findPreferencesViolations", () => {
     }),
   );
 
-  it.effect.each(["domains", "blacklistReasons", "ignoredTitleReasons"])(
+  it.effect.each(["blacklistReasons", "ignoredTitleReasons"])(
     "should report repeated items in %s, which must be unique",
     (field) =>
       Effect.gen(function* () {
         assert.deepStrictEqual(
-          yield* linesFor({ ...valid, [field]: ["a.com", "a.com"] }),
+          yield* linesFor({ ...valid, [field]: ["Same", "Same"] }),
           [`${field} Expected an array with unique items`],
         );
       }),
   );
 
   it.effect.each([
+    "domains",
     "blacklist",
     "automaticLow",
     "ignoredTitles",
     "inStateTooFar",
-  ])("should accept repeated items in %s, which need not be unique", (field) =>
+  ])("should report each repeated item in %s once, ignoring case", (field) =>
     Effect.gen(function* () {
       assert.deepStrictEqual(
-        yield* linesFor({ ...valid, [field]: ["Same", "Same"] }),
-        [],
+        yield* linesFor({ ...valid, [field]: ["Same", "Same", "SAME"] }),
+        [
+          `${field}/1 Duplicates ${field}/0 (ignoring case)`,
+          `${field}/2 Duplicates ${field}/0 (ignoring case)`,
+        ],
       );
     }),
   );

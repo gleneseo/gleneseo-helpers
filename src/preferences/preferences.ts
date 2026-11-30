@@ -29,8 +29,8 @@ const Preferences = Schema.Struct({
     medium: Schema.Natural,
     high: Schema.Natural,
   }),
-  /** Senders whose emails are downloaded: at least one, none repeated */
-  domains: Schema.UniqueArray(Sender).check(Schema.isMinLength(1)),
+  /** Senders whose emails are downloaded: at least one (the duplicates rule rejects repeats, ignoring case) */
+  domains: Schema.Array(Sender).check(Schema.isMinLength(1)),
   /** Minimum acceptable hourly rate and yearly salary */
   minimumSalary: Schema.Struct({
     hourly: Schema.Natural,
