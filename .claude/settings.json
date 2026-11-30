@@ -6,6 +6,12 @@
         "hooks": [
           {
             "type": "command",
+            "command": "jq -r '.tool_input.file_path // empty' | { read -r f; [ -n \"$f\" ] && cd \"$CLAUDE_PROJECT_DIR\" && npx prettier --write --no-editorconfig --ignore-unknown \"$f\" 1>&2; exit 0; }",
+            "timeout": 30,
+            "statusMessage": "Formatting..."
+          },
+          {
+            "type": "command",
             "command": "jq -r '.tool_input.file_path // empty' | { read -r f; case \"$f\" in *.ts|*.tsx) cd \"$CLAUDE_PROJECT_DIR\" && npm run typecheck --silent 1>&2 || exit 2;; esac; }",
             "timeout": 120,
             "statusMessage": "Typechecking..."
