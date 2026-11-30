@@ -1,43 +1,28 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  ConfigProvider,
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  PlatformError,
-} from "effect";
+import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
 import { NodePath } from "@effect/platform-node";
+import PathInspector from "../../../src/config/path-inspector.js";
 import WellKnownFileLocator from "../../../src/config/well-known-file-locator.js";
 import FilePath from "../../../src/helpers/file-path.js";
+import statFiles, { type StatOutcome } from "../setup/stat-files.js";
 
-const home = "/home/test";
+const home = FilePath.make("/home/test");
 
-/** Makes a file system in which only the given paths exist, with the given types */
-const makeLayer = (files: Record<string, "File" | "Directory">) =>
-  WellKnownFileLocator.layerWith(() => home).pipe(
-    Layer.provide(
-      FileSystem.layerNoop({
-        stat: (path) =>
-          path in files
-            ? Effect.succeed({ type: files[path] } as FileSystem.File.Info)
-            : Effect.fail(
-                PlatformError.systemError({
-                  _tag: "NotFound",
-                  module: "FileSystem",
-                  method: "stat",
-                  pathOrDescriptor: path,
-                }),
-              ),
-      }),
-    ),
+/**
+ * Makes a file system in which only the given paths exist, with the given
+ * types, or fail to stat with the given error
+ */
+const makeLayer = (files: Record<string, StatOutcome>) =>
+  WellKnownFileLocator.layer.pipe(
+    Layer.provide(PathInspector.layerWith(() => home)),
+    Layer.provide(FileSystem.layerNoop({ stat: statFiles(files) })),
     Layer.provide(NodePath.layer),
   );
 
 const locate = (
   explicit: Option.Option<typeof FilePath.Type>,
   env: Record<string, string>,
-  files: Record<string, "File" | "Directory">,
+  files: Record<string, StatOutcome>,
   fileName = "job-postings.json",
   directory: "config" | "data" = "config",
 ) =>
@@ -253,6 +238,18 @@ describe("WellKnownFileLocator", () => {
         result.path,
         `${home}/.local/share/gleneseo-helpers/gmail.sqlite`,
       );
+    }),
+  );
+
+  it.effect("should report a path it cannot stat as not existing", () =>
+    Effect.gen(function* () {
+      const result = yield* locate(
+        Option.some(FilePath.make("/k.json")),
+        {},
+        { "/k.json": "PermissionDenied" },
+      );
+
+      assert.isFalse(result.exists);
     }),
   );
 });

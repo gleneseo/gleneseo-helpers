@@ -6,7 +6,7 @@ A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-h
 | ---------------------- | ---------------------------------------------------------------------------------------- |
 | `job-postings`         | Downloads a Google Sheet of job postings, sorts it, and prints it to standard out as CSV |
 | `gmail`                | Downloads inbox emails into SQLite and prints them to standard out as a table            |
-| `validate-preferences` | Checks that the Preferences file at the given path exists and contains valid JSON        |
+| `validate-preferences` | Checks that the Preferences file at the given path is valid JSON that follows its rules  |
 | `help`                 | Shows the application help                                                               |
 
 ## Requirements
@@ -142,13 +142,25 @@ Each file is named `<Gmail message ID> - <subject>.txt` (or `.html`), e.g. `18c3
 
 ### `validate-preferences`
 
-Reads the Preferences file at the given path and checks that it exists and contains valid JSON, printing a success message when it does. The path is a required argument and has no well-known location, so it must always be given.
+Reads the Preferences file at the given path and checks that it exists, contains valid JSON, and follows the Preferences rules, printing a success message when it does. The path is a required argument and has no well-known location, so it must always be given.
+
+The rules are: the keys `resume`, `matchPercentages`, `matchLimits`, `domains` and `minimumSalary` are required, and no key outside the format is allowed (at the root or inside a nested object); `matchPercentages.medium` and `matchPercentages.high` are integers from 1 to 100; `matchLimits` and `minimumSalary` values are non-negative integers; strings are non-empty; each `ignoredTitles` entry is non-empty and contains only letters, numbers, spaces, hyphens and plus signs, and each `inStateTooFar` entry is non-empty and contains no commas; `domains` holds at least one Sender; `blacklistReasons` and `ignoredTitleReasons` repeat no item, and `domains`, `blacklist`, `ignoredTitles`, `automaticLow` and `inStateTooFar` repeat no item, ignoring case (in every list, each repeat is reported at its own index); no two `aliases` entries share a `name`, ignoring case. `matchPercentages.medium` is strictly below `matchPercentages.high`, and `matchLimits.high` is strictly below `matchLimits.medium` (a High match allows fewer potential problems than a Medium one).
+
+The `resume` path must point at a regular file (only its existence is checked, not its contents). A relative path is resolved against the Preferences file's directory, a leading `~` is expanded to the home directory, and an absolute path is used as is. A path that cannot be checked (e.g. permission denied) is reported with the reason, as in `resume Could not check the resume file at /path/to/resume.json (PermissionDenied)`.
 
 ```sh
 npm start -- validate-preferences ./preferences.json
 ```
 
-A missing or unreadable file fails with `PreferencesFileReadError` (exit `70`), and a file that is not valid JSON fails with `PreferencesFileParseError` (exit `71`); see [Exit codes](#exit-codes). Pass `--quiet`/`-q` to suppress the banner and the success message, leaving only error output.
+A missing or unreadable file fails with `PreferencesFileReadError` (exit `70`), a file that is not valid JSON fails with `PreferencesFileParseError` (exit `71`), and a file that breaks any rule fails with `PreferencesViolationsError` (exit `72`); see [Exit codes](#exit-codes). Every Preferences violation in the file is reported in the same run, one per line, as the field path followed by what is wrong with it:
+
+```text
+❌ Preferences file [./preferences.json] is invalid. Fix each field listed below and try again:
+resume Missing key
+matchPercentages/medium Expected a value between 1 and 100
+```
+
+Pass `--quiet`/`-q` to suppress the banner and the success message, leaving only error output; violations are still printed.
 
 | Flag            | Description                            | Default |
 | --------------- | -------------------------------------- | ------- |
@@ -204,6 +216,7 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `61`      | `EmailFilesWriteError`         | Writing the email files failed.                                    |
 | `70`      | `PreferencesFileReadError`     | The Preferences file does not exist or could not be read.          |
 | `71`      | `PreferencesFileParseError`    | The Preferences file does not contain valid JSON.                  |
+| `72`      | `PreferencesViolationsError`   | The Preferences file breaks one or more Preferences rules.         |
 | `130`     | —                              | Interrupted (e.g. `Ctrl+C`).                                       |
 
 A request that exceeds `--timeout` fails with the same error and exit code its underlying call would otherwise use (e.g. a folder search that times out is a `FolderSearchError`, exit `10`, and a Gmail message fetch that times out is a `GmailFetchError`, exit `52`) — timing out doesn't introduce a separate code. The same holds for the `gmail` browser consent page's fixed 5-minute limit, which fails with `GmailAuthError`, exit `50`.

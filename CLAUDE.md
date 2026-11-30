@@ -49,6 +49,7 @@ The review-time coding standards, including test naming and code documentation, 
 | `src/helpers/`                                           | Pure utility functions (e.g. CSV formatting, sorting) and shared Schema / branded types (e.g. `FilePath`, `FolderName`, `SheetIndex`).                                                                                                  |
 | `scripts/`                                               | Standalone build scripts run with `tsx` from `package.json` scripts (e.g. `check-test-mirror.ts`, run by `npm run lint`). Plain TypeScript, not Effect; any logic worth unit testing lives in `src/` so its test can mirror the source. |
 | `tests/unit/`                                            | Unit tests organized mirroring the `src/` directory hierarchy (e.g. `tests/unit/cli/command-handlers/`, `tests/unit/google/`, `tests/unit/helpers/`).                                                                                   |
+| `tests/unit/setup/`                                      | Shared unit-test helpers and test doubles (e.g. `stat-files.ts`, which stubs `FileSystem.stat`). Not mirrored to `src/`; the mirror check only looks at `*.test.ts`.                                                                    |
 | `tests/integration/`                                     | Integration tests and test environment setup (e.g. testcontainers, database fixtures in `tests/integration/setup/`).                                                                                                                    |
 
 ## Agent skills

@@ -21,7 +21,7 @@ const validatePreferencesCommand = Command.make(
   ({ path, quiet }) => handleValidatePreferencesCommand(path, quiet),
 ).pipe(
   Command.withDescription(
-    "Check that the Preferences file at the given path exists and contains valid JSON",
+    "Check that the Preferences file at the given path exists, contains valid JSON and follows the Preferences rules, listing every violation",
   ),
 );
 

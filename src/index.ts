@@ -9,6 +9,7 @@ import { CliConfig, Command, GlobalFlag } from "effect/cli";
 import { OtlpSerialization, OtlpTracer } from "effect/observability";
 import packageJson from "../package.json" with { type: "json" };
 import gleneseoHelpersCommand from "./cli/commands/gleneseo-helpers-command.js";
+import PathInspector from "./config/path-inspector.js";
 import WellKnownFileLocator from "./config/well-known-file-locator.js";
 import CredentialsFileResolver from "./config/credentials-file-resolver.js";
 import KeyFileResolver from "./config/key-file-resolver.js";
@@ -56,6 +57,7 @@ Command.run(gleneseoHelpersCommand, { version: packageJson.version }).pipe(
       CliConfigLayer,
     ).pipe(
       Layer.provideMerge(WellKnownFileLocator.layer),
+      Layer.provideMerge(PathInspector.layer),
       Layer.provideMerge(NodeServices.layer),
     ),
   ),

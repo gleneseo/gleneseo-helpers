@@ -34,9 +34,23 @@ _Avoid_: Cache, inbox
 The ID Gmail gives each message, which the `gmail` Helper uses to tell emails apart and to find them in the Email database. It is Gmail's own identifier for the message, not the standard `Message-ID` email header, which the sender sets and which holds a different value.
 _Avoid_: Message-ID (the standard email header), thread ID
 
+**Sender**:
+An email address or a domain to search for in the `from:` field of Gmail messages (e.g. `jobs@example.com` or `example.com`). The `gmail` Helper takes them with `--sender`, and the `domains` list of a Preferences file holds them.
+_Avoid_: Domain (a Sender may be a full address)
+
 **Preferences file**:
 The JSON file that holds the user's job-search preferences, which the `validate-preferences` Helper checks. Its path is always given explicitly, so it has no Well-known location.
 _Avoid_: Config file, settings file, prefs
+
+**Preferences violation**:
+One way in which a Preferences file breaks a rule it must follow (e.g. a missing required key or an out-of-range value), located by the path of the field it concerns. The `validate-preferences` Helper reports every violation in a file in one list, one per line.
+_Avoid_: Validation error, schema error
+
+**Medium match**:
+A job posting that fits the user's preferences well enough to be worth a look: it meets at least `matchPercentages.medium` percent of the posting's requirements and has at most `matchLimits.medium` potential problems. A Medium match tolerates more problems than a High match.
+
+**High match**:
+A job posting that fits the user's preferences strongly: it meets at least `matchPercentages.high` percent of the posting's requirements and has at most `matchLimits.high` potential problems. A High match demands a higher percentage and allows fewer problems than a Medium match.
 
 **Well-known location**:
 The place a Helper looks for one of its files when the user doesn't give a path. It is the file's name inside the Config directory or the Data directory, depending on whether the file is configuration or generated data. The home of each directory comes from an environment variable when that is set to an absolute path, and otherwise falls back to a default under the user's home directory.
