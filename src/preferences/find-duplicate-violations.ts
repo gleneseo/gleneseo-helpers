@@ -34,18 +34,18 @@ const listAt = (input: unknown, field: string): readonly unknown[] =>
  * @returns The index of each repeating item paired with the index of the
  * first item with the same key
  */
-const findRepeats = (keys: readonly Option.Option<string>[]) =>
-  Array.filterMap(keys, (key, index) =>
-    Option.flatMap(key, (value) =>
-      Array.findFirstIndex(keys, (other) =>
-        Option.exists(other, (otherValue) => otherValue === value),
-      ),
-    ).pipe(
-      Option.filter((first) => first < index),
-      Option.map((first) => ({ index, first })),
-      Result.fromOption(() => undefined),
-    ),
+const findRepeats = (keys: readonly Option.Option<string>[]) => {
+  const firstIndexes = new Map<string, number>();
+  return Array.filterMap(keys, (key, index) =>
+    Option.flatMap(key, (value) => {
+      const first = Option.fromUndefinedOr(firstIndexes.get(value));
+      if (Option.isNone(first)) {
+        firstIndexes.set(value, index);
+      }
+      return Option.map(first, (firstIndex) => ({ index, first: firstIndex }));
+    }).pipe(Result.fromOption(() => undefined)),
   );
+};
 
 /**
  * Finds the duplicates in one list of strings
