@@ -77,7 +77,19 @@ describe("findDuplicateViolations", () => {
           { name: "Example Corp", aliases: ["Example Inc"] },
         ],
       }),
-      ["aliases/2/name Duplicates aliases/0/name"],
+      ["aliases/2/name Duplicates aliases/0/name (ignoring case)"],
+    );
+  });
+
+  it("should report an aliases entry whose name repeats ignoring case", () => {
+    assert.deepStrictEqual(
+      linesFor({
+        aliases: [
+          { name: "Acme", aliases: [] },
+          { name: "acme", aliases: [] },
+        ],
+      }),
+      ["aliases/1/name Duplicates aliases/0/name (ignoring case)"],
     );
   });
 });

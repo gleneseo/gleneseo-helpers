@@ -72,7 +72,8 @@ const findStringDuplicates = (
   }));
 
 /**
- * Finds the `aliases` entries whose name repeats an earlier entry's name
+ * Finds the `aliases` entries whose name repeats an earlier entry's name,
+ * ignoring case
  *
  * @param input - The parsed JSON of the Preferences file
  * @returns One violation per entry whose name repeats
@@ -83,21 +84,21 @@ const findRepeatedAliasNames = (
   findRepeats(
     listAt(input, "aliases").map((entry) =>
       Predicate.isObject(entry) && Predicate.isString(entry["name"])
-        ? Option.some(entry["name"])
+        ? Option.some(entry["name"].toLowerCase())
         : Option.none(),
     ),
   ).map(({ index, first }) => ({
     path: ["aliases", index, "name"],
-    message: `Duplicates aliases/${String(first)}/name`,
+    message: `Duplicates aliases/${String(first)}/name (ignoring case)`,
   }));
 
 /**
  * Checks the parsed contents of a Preferences file for repeated entries:
  * case-insensitive duplicates in `domains`, `blacklist`, `ignoredTitles`,
  * `automaticLow` and `inStateTooFar`, case-sensitive duplicates in
- * `blacklistReasons` and `ignoredTitleReasons`, and a repeated
- * `aliases[].name`. Input
- * that is not the expected shape is ignored, since the schema rule reports it.
+ * `blacklistReasons` and `ignoredTitleReasons`, and a case-insensitively
+ * repeated `aliases[].name`. Input that is not the expected shape is ignored,
+ * since the schema rule reports it.
  *
  * @param input - The parsed JSON of the Preferences file
  * @returns One violation per repeated entry, located at the entry that
