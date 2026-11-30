@@ -121,6 +121,24 @@ describe("findPreferencesViolations", () => {
     }),
   );
 
+  it.effect("should report an extra key inside an aliases entry", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(
+        yield* linesFor({
+          ...valid,
+          aliases: [
+            {
+              name: "Example Corp",
+              aliases: ["Example Corp, Inc."],
+              note: "Acquired",
+            },
+          ],
+        }),
+        ["aliases/0/note Expected no excess property"],
+      );
+    }),
+  );
+
   it.effect("should report a Preferences file that is not an object", () =>
     Effect.gen(function* () {
       assert.deepStrictEqual(yield* linesFor([]), ["(root) Expected object"]);
