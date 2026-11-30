@@ -4,9 +4,33 @@ import { TestConsole } from "effect/testing";
 import handleValidatePreferencesCommand from "../../../../src/cli/command-handlers/handle-validate-preferences-command.js";
 import PreferencesFileReadError from "../../../../src/preferences/preferences-file-read-error.js";
 import PreferencesFileParseError from "../../../../src/preferences/preferences-file-parse-error.js";
+import PreferencesViolationsError from "../../../../src/preferences/preferences-violations-error.js";
 import FilePath from "../../../../src/helpers/file-path.js";
 
 const path = FilePath.make("/config/preferences.json");
+
+/** A Preferences file that follows every rule */
+const valid = {
+  resume: "/path/to/resume.json",
+  matchPercentages: { medium: 60, high: 80 },
+  matchLimits: { medium: 4, high: 2 },
+  domains: ["@linkedin.com"],
+  minimumSalary: { hourly: 85, yearly: 180000 },
+};
+const validContents = JSON.stringify(valid);
+
+/** Valid JSON that breaks two rules: a missing key and an out-of-range value */
+const invalidContents = JSON.stringify({
+  ...valid,
+  resume: undefined,
+  matchPercentages: { medium: 0, high: 80 },
+});
+
+const violationErrorLines = [
+  `❌ Preferences file [${path}] is invalid. Fix each field listed below and try again:`,
+  "resume Missing key",
+  "matchPercentages/medium Expected a value between 1 and 100",
+];
 
 /**
  * Provides a file system whose `readFileString` returns the given contents,
@@ -39,7 +63,7 @@ describe("handleValidatePreferencesCommand", () => {
     () =>
       Effect.gen(function* () {
         yield* handleValidatePreferencesCommand(path, false).pipe(
-          provideTestDoubles('{"resume":"cv.pdf"}'),
+          provideTestDoubles(validContents),
         );
 
         assert.deepStrictEqual(yield* TestConsole.logLines, [
@@ -54,7 +78,7 @@ describe("handleValidatePreferencesCommand", () => {
     () =>
       Effect.gen(function* () {
         yield* handleValidatePreferencesCommand(path, true).pipe(
-          provideTestDoubles('{"resume":"cv.pdf"}'),
+          provideTestDoubles(validContents),
         );
 
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
@@ -114,6 +138,44 @@ describe("handleValidatePreferencesCommand", () => {
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           `❌ Preferences file [${path}] is not valid JSON. Fix the JSON and try again.`,
         ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with a distinct exit code and list every violation when the Preferences file breaks the rules",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* handleValidatePreferencesCommand(
+          path,
+          false,
+        ).pipe(provideTestDoubles(invalidContents), Effect.flip);
+
+        expect(failure._tag).toBe("PreferencesViolationsError");
+        expect(failure).toBeInstanceOf(PreferencesViolationsError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(72);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        assert.deepStrictEqual(
+          yield* TestConsole.errorLines,
+          violationErrorLines,
+        );
+      }),
+  );
+
+  it.effect(
+    "should still list every violation when quiet is set and the Preferences file breaks the rules",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* handleValidatePreferencesCommand(
+          path,
+          true,
+        ).pipe(provideTestDoubles(invalidContents), Effect.flip);
+
+        expect(failure).toBeInstanceOf(PreferencesViolationsError);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        assert.deepStrictEqual(
+          yield* TestConsole.errorLines,
+          violationErrorLines,
+        );
       }),
   );
 });

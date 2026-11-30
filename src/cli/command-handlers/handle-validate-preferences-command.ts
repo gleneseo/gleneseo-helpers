@@ -1,8 +1,11 @@
-import { Console, Effect, FileSystem, Schema } from "effect";
+import { Array, Console, Effect, FileSystem, Schema } from "effect";
 import printBanner from "../print-banner.js";
 import FilePath from "../../helpers/file-path.js";
 import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
 import PreferencesFileParseError from "../../preferences/preferences-file-parse-error.js";
+import PreferencesViolationsError from "../../preferences/preferences-violations-error.js";
+import findPreferencesViolations from "../../preferences/find-preferences-violations.js";
+import formatPreferencesViolation from "../../preferences/format-preferences-violation.js";
 
 /**
  * The domain errors that can end a {@link handleValidatePreferencesCommand}
@@ -10,16 +13,19 @@ import PreferencesFileParseError from "../../preferences/preferences-file-parse-
  * with a code specific to the failure that occurred.
  */
 type ValidatePreferencesError =
-  PreferencesFileReadError | PreferencesFileParseError;
+  | PreferencesFileReadError
+  | PreferencesFileParseError
+  | PreferencesViolationsError;
 
 /**
  * Reads the Preferences file at the given path and checks that it contains
- * valid JSON, printing the banner and a success message when it does, and,
- * for a domain error, a human-readable message before failing with it
+ * valid JSON that follows every Preferences rule, printing the banner and a
+ * success message when it does, and, for a domain error, a human-readable
+ * message (with one line per violation) before failing with it
  *
  * @param path - Path to the Preferences file to validate
  * @param quiet - When true, suppresses the banner and the success message;
- * errors are still printed
+ * errors and violations are still printed
  * @returns An effect that resolves once the Preferences file has been
  * validated, or fails with the {@link ValidatePreferencesError} that stopped
  * it, after logging why
@@ -47,13 +53,19 @@ const handleValidatePreferencesCommand: (
         ),
       );
 
-    yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(
-      text,
-    ).pipe(
+    const json = yield* Schema.decodeUnknownEffect(
+      Schema.fromJsonString(Schema.Unknown),
+    )(text).pipe(
       Effect.mapError(
         (cause) => new PreferencesFileParseError({ path, cause }),
       ),
     );
+
+    const violations = yield* findPreferencesViolations(json);
+
+    if (Array.isReadonlyArrayNonEmpty(violations)) {
+      return yield* new PreferencesViolationsError({ path, violations });
+    }
 
     yield* logStatus(`✅ Preferences file [${path}] is valid.`);
   }).pipe(
@@ -66,6 +78,15 @@ const handleValidatePreferencesCommand: (
       PreferencesFileParseError: (e) =>
         Console.error(
           `❌ Preferences file [${e.path}] is not valid JSON. Fix the JSON and try again.`,
+        ).pipe(Effect.andThen(() => Effect.fail(e))),
+      PreferencesViolationsError: (e) =>
+        Effect.forEach(
+          [
+            `❌ Preferences file [${e.path}] is invalid. Fix each field listed below and try again:`,
+            ...e.violations.map(formatPreferencesViolation),
+          ],
+          (line) => Console.error(line),
+          { discard: true },
         ).pipe(Effect.andThen(() => Effect.fail(e))),
     }),
   );
