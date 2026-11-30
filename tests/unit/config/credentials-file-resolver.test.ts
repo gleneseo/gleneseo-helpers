@@ -12,7 +12,7 @@ const makeLocator = (exists: boolean) => {
     directory: string;
     fileName: string;
   }[] = [];
-  const layer = Layer.mock(WellKnownFileLocator, {
+  const layer = Layer.succeed(WellKnownFileLocator, {
     locate: (explicitPath, directory, fileName) => {
       calls.push({ explicitPath, directory, fileName });
       return Effect.succeed({

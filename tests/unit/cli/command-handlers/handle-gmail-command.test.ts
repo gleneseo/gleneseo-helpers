@@ -160,7 +160,7 @@ const provideDoubles =
             Layer.succeed(CredentialsFileResolver, {
               resolve: doubles.resolve,
             }),
-            Layer.mock(WellKnownFileLocator, { locate: doubles.locate }),
+            Layer.succeed(WellKnownFileLocator, { locate: doubles.locate }),
             Layer.succeed(GmailTools, {
               authorize: doubles.authorize,
               listMessageIds: doubles.listMessageIds,
