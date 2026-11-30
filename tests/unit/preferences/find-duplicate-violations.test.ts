@@ -68,6 +68,35 @@ describe("findDuplicateViolations", () => {
     assert.deepStrictEqual(linesFor(input), []);
   });
 
+  it("should locate a duplicate by its index among items that are not strings", () => {
+    assert.deepStrictEqual(
+      linesFor({ blacklist: ["Same", 5, "", "", "same"] }),
+      [
+        "blacklist/3 Duplicates blacklist/2 (ignoring case)",
+        "blacklist/4 Duplicates blacklist/0 (ignoring case)",
+      ],
+    );
+  });
+
+  it("should report duplicates in a list when another list is not an array", () => {
+    assert.deepStrictEqual(
+      linesFor({ domains: "@linkedin.com", blacklist: ["Same", "same"] }),
+      ["blacklist/1 Duplicates blacklist/0 (ignoring case)"],
+    );
+  });
+
+  it("should compare aliases entries by name whatever their other keys", () => {
+    assert.deepStrictEqual(
+      linesFor({
+        aliases: [
+          { name: "Acme", note: "Acquired" },
+          { name: "acme", aliases: 1 },
+        ],
+      }),
+      ["aliases/1/name Duplicates aliases/0/name (ignoring case)"],
+    );
+  });
+
   it("should report an aliases entry whose name repeats", () => {
     assert.deepStrictEqual(
       linesFor({
