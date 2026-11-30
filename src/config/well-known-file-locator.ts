@@ -102,9 +102,10 @@ class WellKnownFileLocator extends Context.Service<
   /**
    * Builds a layer that resolves `~` with the given home directory lookup
    *
-   * @param homeDirectory - Returns the current user's home directory
+   * @param homeDirectory - Returns the current user's home directory, which
+   * the layer brands as a `FilePath`
    */
-  static readonly layerWith = (homeDirectory: () => typeof FilePath.Type) =>
+  static readonly layerWith = (homeDirectory: () => string) =>
     Layer.effect(
       WellKnownFileLocator,
       Effect.gen(function* () {
@@ -148,7 +149,7 @@ class WellKnownFileLocator extends Context.Service<
         const getHomeDirectory = Effect.fn(
           "well-known-file-locator.home-directory",
         )(function* () {
-          return yield* Effect.sync(homeDirectory);
+          return yield* Effect.sync(() => FilePath.make(homeDirectory()));
         });
 
         const locate = Effect.fn("well-known-file-locator.locate")(function* (
@@ -171,9 +172,7 @@ class WellKnownFileLocator extends Context.Service<
       }),
     );
 
-  static readonly layer = WellKnownFileLocator.layerWith(() =>
-    FilePath.make(os.homedir()),
-  );
+  static readonly layer = WellKnownFileLocator.layerWith(os.homedir);
 }
 
 export type { FileInspection };
