@@ -7,6 +7,7 @@ import {
   Layer,
   Option,
   Path,
+  PlatformError,
 } from "effect";
 import FilePath from "../helpers/file-path.js";
 
@@ -19,6 +20,21 @@ interface LocatedFile {
   readonly source: "flag" | "well-known location";
   readonly exists: boolean;
 }
+
+/**
+ * What is at a path: a regular file, something other than a regular file
+ * (such as a directory), nothing, or an error that kept the path from being
+ * checked (such as a permission denied)
+ */
+type FileInspection =
+  | { readonly _tag: "RegularFile" }
+  | { readonly _tag: "NotRegularFile" }
+  | { readonly _tag: "Missing" }
+  | {
+      readonly _tag: "Uncheckable";
+      /** Why the path could not be checked */
+      readonly error: PlatformError.PlatformError;
+    };
 
 /**
  * The well-known directories under which Helpers keep their files: the
@@ -63,6 +79,24 @@ class WellKnownFileLocator extends Context.Service<
       directory: WellKnownDirectory,
       fileName: string,
     ) => Effect.Effect<LocatedFile>;
+
+    /**
+     * Finds the current user's home directory, the one `~` stands for
+     *
+     * @returns An effect that resolves to the home directory's path
+     */
+    readonly homeDirectory: () => Effect.Effect<string>;
+
+    /**
+     * Checks what is at a path, telling a regular file apart from anything
+     * else, from nothing, and from a path that cannot be checked
+     *
+     * @param filePath - The path to check
+     * @returns An effect that resolves to what is at the path
+     */
+    readonly inspectFile: (
+      filePath: typeof FilePath.Type,
+    ) => Effect.Effect<FileInspection>;
   }
 >()("@app/WellKnownFileLocator") {
   /**
@@ -92,11 +126,30 @@ class WellKnownFileLocator extends Context.Service<
           return FilePath.make(path.join(home, "gleneseo-helpers", fileName));
         });
 
-        const isRegularFile = (filePath: typeof FilePath.Type) =>
-          fileSystem.stat(filePath).pipe(
-            Effect.map((info) => info.type === "File"),
-            Effect.orElseSucceed(() => false),
-          );
+        const inspectFile = Effect.fn("well-known-file-locator.inspect-file")(
+          function* (filePath: typeof FilePath.Type) {
+            return yield* fileSystem.stat(filePath).pipe(
+              Effect.map((info): FileInspection =>
+                info.type === "File"
+                  ? { _tag: "RegularFile" }
+                  : { _tag: "NotRegularFile" },
+              ),
+              Effect.catch((error): Effect.Effect<FileInspection> =>
+                Effect.succeed(
+                  error.reason._tag === "NotFound"
+                    ? { _tag: "Missing" }
+                    : { _tag: "Uncheckable", error },
+                ),
+              ),
+            );
+          },
+        );
+
+        const getHomeDirectory = Effect.fn(
+          "well-known-file-locator.home-directory",
+        )(function* () {
+          return yield* Effect.sync(homeDirectory);
+        });
 
         const locate = Effect.fn("well-known-file-locator.locate")(function* (
           explicitPath: Option.Option<typeof FilePath.Type>,
@@ -110,14 +163,16 @@ class WellKnownFileLocator extends Context.Service<
                 source: "well-known location" as const,
               };
 
-          return { ...located, exists: yield* isRegularFile(located.path) };
+          const inspection = yield* inspectFile(located.path);
+          return { ...located, exists: inspection._tag === "RegularFile" };
         });
 
-        return { locate };
+        return { locate, homeDirectory: getHomeDirectory, inspectFile };
       }),
     );
 
   static readonly layer = WellKnownFileLocator.layerWith(os.homedir);
 }
 
+export type { FileInspection };
 export default WellKnownFileLocator;

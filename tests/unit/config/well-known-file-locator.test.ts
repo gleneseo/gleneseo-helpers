@@ -13,22 +13,30 @@ import FilePath from "../../../src/helpers/file-path.js";
 
 const home = "/home/test";
 
-/** Makes a file system in which only the given paths exist, with the given types */
-const makeLayer = (files: Record<string, "File" | "Directory">) =>
+/** What a stat of a path finds: an entry of the given type, or a failure */
+type StatOutcome = "File" | "Directory" | "PermissionDenied";
+
+/**
+ * Makes a file system in which only the given paths exist, with the given
+ * types, or fail to stat with the given error
+ */
+const makeLayer = (files: Record<string, StatOutcome>) =>
   WellKnownFileLocator.layerWith(() => home).pipe(
     Layer.provide(
       FileSystem.layerNoop({
-        stat: (path) =>
-          path in files
-            ? Effect.succeed({ type: files[path] } as FileSystem.File.Info)
+        stat: (path) => {
+          const outcome = files[path];
+          return outcome === "File" || outcome === "Directory"
+            ? Effect.succeed({ type: outcome } as FileSystem.File.Info)
             : Effect.fail(
                 PlatformError.systemError({
-                  _tag: "NotFound",
+                  _tag: outcome ?? "NotFound",
                   module: "FileSystem",
                   method: "stat",
                   pathOrDescriptor: path,
                 }),
-              ),
+              );
+        },
       }),
     ),
     Layer.provide(NodePath.layer),
@@ -37,7 +45,7 @@ const makeLayer = (files: Record<string, "File" | "Directory">) =>
 const locate = (
   explicit: Option.Option<typeof FilePath.Type>,
   env: Record<string, string>,
-  files: Record<string, "File" | "Directory">,
+  files: Record<string, StatOutcome>,
   fileName = "job-postings.json",
   directory: "config" | "data" = "config",
 ) =>
@@ -52,6 +60,13 @@ const locate = (
       ),
     ),
   );
+
+/** Inspects the given path in a file system holding only the given files */
+const inspect = (path: string, files: Record<string, StatOutcome>) =>
+  Effect.gen(function* () {
+    const locator = yield* WellKnownFileLocator;
+    return yield* locator.inspectFile(FilePath.make(path));
+  }).pipe(Effect.provide(makeLayer(files)));
 
 const wellKnown = "gleneseo-helpers/job-postings.json";
 
@@ -253,6 +268,51 @@ describe("WellKnownFileLocator", () => {
         result.path,
         `${home}/.local/share/gleneseo-helpers/gmail.sqlite`,
       );
+    }),
+  );
+
+  it.effect("should report the home directory it was built with", () =>
+    Effect.gen(function* () {
+      const locator = yield* WellKnownFileLocator;
+      assert.strictEqual(yield* locator.homeDirectory(), home);
+    }).pipe(Effect.provide(makeLayer({}))),
+  );
+
+  it.effect.each<[string, StatOutcome | undefined, string]>([
+    ["a regular file", "File", "RegularFile"],
+    ["a directory", "Directory", "NotRegularFile"],
+    ["a missing path", undefined, "Missing"],
+  ])("should inspect %s", ([, outcome, tag]) =>
+    Effect.gen(function* () {
+      const inspection = yield* inspect(
+        "/f",
+        outcome === undefined ? {} : { "/f": outcome },
+      );
+      assert.strictEqual(inspection._tag, tag);
+    }),
+  );
+
+  it.effect(
+    "should report a path it cannot stat with the reason it could not",
+    () =>
+      Effect.gen(function* () {
+        const inspection = yield* inspect("/f", { "/f": "PermissionDenied" });
+        assert.strictEqual(inspection._tag, "Uncheckable");
+        if (inspection._tag === "Uncheckable") {
+          assert.strictEqual(inspection.error.reason._tag, "PermissionDenied");
+        }
+      }),
+  );
+
+  it.effect("should report a path it cannot stat as not existing", () =>
+    Effect.gen(function* () {
+      const result = yield* locate(
+        Option.some(FilePath.make("/k.json")),
+        {},
+        { "/k.json": "PermissionDenied" },
+      );
+
+      assert.isFalse(result.exists);
     }),
   );
 });
