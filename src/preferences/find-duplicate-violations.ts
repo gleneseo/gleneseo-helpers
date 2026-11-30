@@ -1,4 +1,4 @@
-import { Array, Option, Predicate, Result } from "effect";
+import { Array, Option, Record, Result, Schema } from "effect";
 import PreferencesViolation from "./preferences-violation.js";
 
 /** The lists of strings in which no two items may match, ignoring case */
@@ -16,16 +16,24 @@ const caseSensitiveUniqueFields = [
   "ignoredTitleReasons",
 ] as const;
 
+/** An `aliases` entry, ignoring every key but its name */
+const NamedEntry = Schema.Struct({ name: Schema.String });
+
 /**
  * Reads a field of the raw input as a list
  *
  * @param input - The parsed JSON of the Preferences file
  * @param field - The key of the field at the root of the file
- * @returns The field's items, or an empty list when the input or the field
- * is not the expected shape
+ * @returns The field's items, whatever their types, or an empty list when the
+ * input or the field is not the expected shape
  */
 const listAt = (input: unknown, field: string): readonly unknown[] =>
-  Predicate.isObject(input) && Array.isArray(input[field]) ? input[field] : [];
+  Schema.decodeUnknownOption(
+    Schema.Struct({ [field]: Schema.Array(Schema.Unknown) }),
+  )(input).pipe(
+    Option.flatMap(Record.get(field)),
+    Option.getOrElse(() => []),
+  );
 
 /**
  * Finds the items whose key matches the key of an earlier item
@@ -62,9 +70,9 @@ const findStringDuplicates = (
 ): readonly PreferencesViolation[] =>
   findRepeats(
     listAt(input, field).map((item) =>
-      Predicate.isString(item)
-        ? Option.some(ignoreCase ? item.toLowerCase() : item)
-        : Option.none(),
+      Schema.decodeUnknownOption(Schema.String)(item).pipe(
+        Option.map((value) => (ignoreCase ? value.toLowerCase() : value)),
+      ),
     ),
   ).map(({ index, first }) => ({
     path: [field, index],
@@ -83,9 +91,9 @@ const findRepeatedAliasNames = (
 ): readonly PreferencesViolation[] =>
   findRepeats(
     listAt(input, "aliases").map((entry) =>
-      Predicate.isObject(entry) && Predicate.isString(entry["name"])
-        ? Option.some(entry["name"].toLowerCase())
-        : Option.none(),
+      Schema.decodeUnknownOption(NamedEntry)(entry).pipe(
+        Option.map(({ name }) => name.toLowerCase()),
+      ),
     ),
   ).map(({ index, first }) => ({
     path: ["aliases", index, "name"],
