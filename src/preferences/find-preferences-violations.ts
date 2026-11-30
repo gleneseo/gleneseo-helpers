@@ -1,4 +1,5 @@
 import { Array, Effect } from "effect";
+import findMatchOrderingViolations from "./find-match-ordering-violations.js";
 import findSchemaViolations from "./find-schema-violations.js";
 import PreferencesViolation from "./preferences-violation.js";
 
@@ -15,8 +16,9 @@ import PreferencesViolation from "./preferences-violation.js";
 const findPreferencesViolations = (
   input: unknown,
 ): Effect.Effect<readonly PreferencesViolation[]> =>
-  Effect.all([Effect.sync(() => findSchemaViolations(input))]).pipe(
-    Effect.map(Array.flatten),
-  );
+  Effect.all([
+    Effect.sync(() => findSchemaViolations(input)),
+    Effect.sync(() => findMatchOrderingViolations(input)),
+  ]).pipe(Effect.map(Array.flatten));
 
 export default findPreferencesViolations;
