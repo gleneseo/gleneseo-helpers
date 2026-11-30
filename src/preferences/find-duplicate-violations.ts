@@ -17,6 +17,9 @@ const caseSensitiveUniqueFields = [
   "ignoredTitleReasons",
 ] as const;
 
+/** How two items are compared to tell whether one repeats the other */
+type Comparison = "case-sensitive" | "ignoring case";
+
 /** An `aliases` entry, ignoring every key but its name */
 const NamedEntry = Schema.Struct({ name: Schema.String });
 
@@ -65,23 +68,25 @@ const findRepeats = (keys: readonly Option.Option<string>[]) => {
  *
  * @param input - The parsed JSON of the Preferences file
  * @param field - The key of the list at the root of the file
- * @param ignoreCase - Whether items that differ only in case are duplicates
+ * @param comparison - Whether items that differ only in case are duplicates
  * @returns One violation per item that repeats an earlier item
  */
 const findStringDuplicates = (
   input: unknown,
   field: string,
-  ignoreCase: boolean,
+  comparison: Comparison,
 ): readonly PreferencesViolation[] =>
   findRepeats(
     listAt(input, field).map((item) =>
       Schema.decodeUnknownOption(Schema.String)(item).pipe(
-        Option.map((value) => (ignoreCase ? value.toLowerCase() : value)),
+        Option.map((value) =>
+          comparison === "ignoring case" ? value.toLowerCase() : value,
+        ),
       ),
     ),
   ).map(({ index, first }) => ({
     path: [field, index],
-    message: `Duplicates ${formatViolationPath([field, first])}${ignoreCase ? " (ignoring case)" : ""}`,
+    message: `Duplicates ${formatViolationPath([field, first])}${comparison === "ignoring case" ? " (ignoring case)" : ""}`,
   }));
 
 /**
@@ -121,10 +126,10 @@ const findDuplicateViolations = (
   input: unknown,
 ): readonly PreferencesViolation[] => [
   ...caseInsensitiveUniqueFields.flatMap((field) =>
-    findStringDuplicates(input, field, true),
+    findStringDuplicates(input, field, "ignoring case"),
   ),
   ...caseSensitiveUniqueFields.flatMap((field) =>
-    findStringDuplicates(input, field, false),
+    findStringDuplicates(input, field, "case-sensitive"),
   ),
   ...findRepeatedAliasNames(input),
 ];

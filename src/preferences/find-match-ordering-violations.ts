@@ -14,36 +14,44 @@ const MatchPercentagesPart = Schema.Struct({ matchPercentages: MediumAndHigh });
 const MatchLimitsPart = Schema.Struct({ matchLimits: MediumAndHigh });
 
 /**
- * Which of a Medium and High pair must be strictly below the other: the
- * `lower` one below the `higher` one. Only the two real orderings are
- * allowed, so a key can never be ordered against itself.
+ * A Medium and High pair of a Preferences file and the ordering it must
+ * follow: the `lower` value strictly below the `higher` one. Each root key
+ * has one ordering, so a key can never be paired with the wrong one, or
+ * ordered against itself.
  */
-type Ordering =
-  | { readonly lower: "medium"; readonly higher: "high" }
-  | { readonly lower: "high"; readonly higher: "medium" };
+type OrderedPair =
+  | {
+      readonly key: "matchPercentages";
+      readonly lower: "medium";
+      readonly higher: "high";
+    }
+  | {
+      readonly key: "matchLimits";
+      readonly lower: "high";
+      readonly higher: "medium";
+    };
 
 /**
  * Checks that a Medium and High pair is strictly ordered
  *
  * @param pair - The pair, or none when it could not be read from the file
- * @param key - The root key holding the pair, which the violation points at
- * @param order - Which of the pair must be strictly below the other
+ * @param rule - The root key holding the pair, which the violation points at,
+ * and which of the pair must be strictly below the other
  * @returns One violation when the pair is not strictly ordered; empty
  * otherwise or when there is no pair
  */
 const findOrderingViolation = (
   pair: Option.Option<typeof MediumAndHigh.Type>,
-  key: "matchPercentages" | "matchLimits",
-  order: Ordering,
+  rule: OrderedPair,
 ): readonly PreferencesViolation[] =>
   pair.pipe(
-    Option.filter((values) => values[order.lower] >= values[order.higher]),
+    Option.filter((values) => values[rule.lower] >= values[rule.higher]),
     Option.match({
       onNone: () => [],
       onSome: () => [
         {
-          path: [key],
-          message: `Expected ${order.lower} to be below ${order.higher}`,
+          path: [rule.key],
+          message: `Expected ${rule.lower} to be below ${rule.higher}`,
         },
       ],
     }),
@@ -67,15 +75,13 @@ const findMatchOrderingViolations = (
     Schema.decodeUnknownOption(MatchPercentagesPart)(input).pipe(
       Option.map((part) => part.matchPercentages),
     ),
-    "matchPercentages",
-    { lower: "medium", higher: "high" },
+    { key: "matchPercentages", lower: "medium", higher: "high" },
   ),
   ...findOrderingViolation(
     Schema.decodeUnknownOption(MatchLimitsPart)(input).pipe(
       Option.map((part) => part.matchLimits),
     ),
-    "matchLimits",
-    { lower: "high", higher: "medium" },
+    { key: "matchLimits", lower: "high", higher: "medium" },
   ),
 ];
 
