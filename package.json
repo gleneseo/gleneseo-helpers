@@ -10,6 +10,7 @@
     "clean": "rimraf dist .coverage .eslint",
     "build": "npm-run-all clean prettier:check lint build:tsc test:coverage proof",
     "build:tsc": "tsc",
+    "typecheck": "tsc --noEmit",
     "start": "tsx src/index.ts",
     "start:env": "tsx --env-file=.env.example src/index.ts",
     "test": "vitest --run",
