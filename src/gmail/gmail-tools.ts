@@ -195,6 +195,7 @@ class GmailTools extends Context.Service<
         tokenPath: typeof FilePath.Type,
         timeout: Duration.Duration,
       ) {
+        // Validate the file up front for a clear error; `authenticate` reads it again
         yield* readCredentials(credentialsPath);
         // `authenticate` takes no signal, so a timeout fails the Effect but its
         // local callback server may keep running until the process exits

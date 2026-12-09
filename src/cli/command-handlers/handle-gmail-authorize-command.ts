@@ -84,7 +84,7 @@ const handleGmailAuthorizeCommand: (
       ).pipe(Effect.andThen(() => Effect.fail(e))),
     GmailAuthError: (e) =>
       Console.error(
-        `❌ Error while authorizing with Gmail (${describeCause(e.cause)}). Please check your setup and try again.`,
+        `❌ Error while authorizing with Gmail for OAuth token [${e.tokenPath}] (${describeCause(e.cause)}). If it timed out, raise --timeout. Please try again.`,
       ).pipe(Effect.andThen(() => Effect.fail(e))),
   }),
 );

@@ -251,7 +251,7 @@ describe("handleGmailAuthorizeCommand", () => {
         expect(failure).toStrictEqual(error);
         expect(Runtime.getErrorExitCode(failure)).toBe(50);
         assert.deepStrictEqual((yield* TestConsole.errorLines).slice(-1), [
-          `❌ Error while authorizing with Gmail (timed out). Please check your setup and try again.`,
+          `❌ Error while authorizing with Gmail for OAuth token [${token}] (timed out). If it timed out, raise --timeout. Please try again.`,
         ]);
       }),
   );

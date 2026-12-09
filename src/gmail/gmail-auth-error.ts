@@ -6,7 +6,7 @@ import { Runtime, Schema } from "effect";
 class GmailAuthError extends Schema.TaggedError<GmailAuthError>()(
   "GmailAuthError",
   {
-    /** The path of the cached OAuth token */
+    /** The path of the OAuth token */
     tokenPath: Schema.NonEmptyString,
     /** The underlying error that caused the authorization to fail */
     cause: Schema.Defect(),
