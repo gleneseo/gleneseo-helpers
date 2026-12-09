@@ -6,6 +6,7 @@ A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-h
 | ---------------------- | ---------------------------------------------------------------------------------------- |
 | `job-postings`         | Downloads a Google Sheet of job postings, sorts it, and prints it to standard out as CSV |
 | `gmail`                | Downloads inbox emails into SQLite and prints them to standard out as a table            |
+| `gmail-authorize`      | Opens the browser consent page and saves the OAuth token that `gmail` uses               |
 | `validate-preferences` | Checks that the Preferences file at the given path exists and contains valid JSON        |
 | `help`                 | Shows the application help                                                               |
 
@@ -15,7 +16,7 @@ A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-h
 - npm `^12.2.2`
 - A running Docker daemon — required by the integration tests (and therefore by `npm test`, `npm run test:coverage`, and `npm run build`). See [Testing](#testing).
 - For the `job-postings` subcommand: a Google Cloud service account with the Drive and Sheets APIs enabled, its JSON key file downloaded locally, and read access to the target Drive folder (share the folder with the service account's email). See [Usage](#usage).
-- For the `gmail` subcommand: a Google OAuth client (Desktop app) with the Gmail API enabled, its JSON credentials file downloaded locally. See [Google OAuth client setup](#google-oauth-client-setup).
+- For the `gmail` subcommand: a Google OAuth client (Desktop app) with the Gmail API enabled, its JSON credentials file downloaded locally, and an OAuth token saved by `gmail-authorize`. See [Google OAuth client setup](#google-oauth-client-setup).
 
 ## Getting started
 
@@ -41,7 +42,7 @@ With that done, save the key file where `job-postings` looks for it by default, 
 
 ## Google OAuth client setup
 
-Unlike `job-postings`, the `gmail` subcommand needs an OAuth client rather than a service account, because it reads your own mailbox. Create one once, for free:
+Unlike `job-postings`, the `gmail` and `gmail-authorize` subcommands need an OAuth client rather than a service account, because they read your own mailbox. Create one once, for free:
 
 1. In the [Google Cloud Console](https://console.cloud.google.com/), select or create a project and enable the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) for it.
 2. Open **APIs & Services → OAuth consent screen** (or **Google Auth Platform**), click **Get started**, and choose **External** as the audience (**Internal** only for a Google Workspace mailbox that belongs to your organization).
@@ -55,6 +56,8 @@ mv ~/Downloads/client_secret_*.json "${XDG_CONFIG_HOME:-$HOME/.config}/gleneseo-
 ```
 
 Treat this file as a secret.
+
+6. Run [`gmail-authorize`](#gmail-authorize) once to approve access in your browser and save the OAuth token.
 
 ## Usage
 
