@@ -17,6 +17,7 @@ import EmailStoreError from "../../gmail/email-store-error.js";
 import GmailAuthError from "../../gmail/gmail-auth-error.js";
 import GmailFetchError from "../../gmail/gmail-fetch-error.js";
 import GmailListError from "../../gmail/gmail-list-error.js";
+import GmailTokenMissingError from "../../gmail/gmail-token-missing-error.js";
 import GmailTools from "../../gmail/gmail-tools.js";
 import saveEmailFiles from "../../gmail/save-email-files.js";
 import buildGmailQuery from "../../helpers/build-gmail-query.js";
@@ -38,7 +39,18 @@ type GmailError =
   | EmailStoreError
   | GmailAuthError
   | GmailFetchError
-  | GmailListError;
+  | GmailListError
+  | GmailTokenMissingError;
+
+/**
+ * Advice to end a Gmail API failure message with: when Google rejected the
+ * authorization (`invalid_grant`), to authorize again, otherwise to check the
+ * setup
+ */
+const retryAdvice = (cause: unknown) =>
+  describeCause(cause).includes("invalid_grant")
+    ? "Authorization expired. Run `gleneseo-helpers gmail-authorize`."
+    : "Please check your setup and try again.";
 
 /**
  * Downloads the inbox emails from the given senders (or every inbox email if
@@ -53,8 +65,8 @@ type GmailError =
  * otherwise the well-known location is used
  * @param database - Path of the SQLite database of downloaded emails, if given;
  * otherwise `gmail.sqlite` in the Config directory is used
- * @param token - Path of the cached OAuth token, if given; otherwise
- * `gmail-token.json` in the Config directory is used
+ * @param token - Path of the OAuth token written by `gmail-authorize`, if
+ * given; otherwise `gmail-token.json` in the Data directory is used
  * @param output - Directory to also save each email to as a file, or none
  * to skip saving files
  * @param quiet - When true, suppresses the banner and status messages;
@@ -117,9 +129,9 @@ const handleGmailCommand: (
     const query = buildGmailQuery(senders);
 
     yield* logStatus(
-      `Authorizing with OAuth2 credentials file [${credentialsFile.path}] (${credentialsFile.source}).`,
+      `Loading OAuth token [${tokenFile.path}] with OAuth2 credentials file [${credentialsFile.path}] (${credentialsFile.source}).`,
     );
-    const auth = yield* gmailTools.authorize(
+    const auth = yield* gmailTools.loadClient(
       credentialsFile.path,
       tokenFile.path,
     );
@@ -174,15 +186,19 @@ const handleGmailCommand: (
       ).pipe(Effect.andThen(() => Effect.fail(e))),
     GmailAuthError: (e) =>
       Console.error(
-        `❌ Error while authorizing with Gmail (${describeCause(e.cause)}). If your authorization has expired, delete the token file [${e.tokenPath}] and try again.`,
+        `❌ Error while loading the OAuth token [${e.tokenPath}] (${describeCause(e.cause)}). Run \`gleneseo-helpers gmail-authorize\` to authorize again.`,
+      ).pipe(Effect.andThen(() => Effect.fail(e))),
+    GmailTokenMissingError: (e) =>
+      Console.error(
+        `❌ Could not find the OAuth token [${e.tokenPath}]. Run \`gleneseo-helpers gmail-authorize\` first.`,
       ).pipe(Effect.andThen(() => Effect.fail(e))),
     GmailFetchError: (e) =>
       Console.error(
-        `❌ Error while fetching message [${e.messageId}] (${describeCause(e.cause)}). Please check your setup and try again.`,
+        `❌ Error while fetching message [${e.messageId}] (${describeCause(e.cause)}). ${retryAdvice(e.cause)}`,
       ).pipe(Effect.andThen(() => Effect.fail(e))),
     GmailListError: (e) =>
       Console.error(
-        `❌ Error while searching Gmail (${describeCause(e.cause)}). Please check your setup and try again.`,
+        `❌ Error while searching Gmail (${describeCause(e.cause)}). ${retryAdvice(e.cause)}`,
       ).pipe(Effect.andThen(() => Effect.fail(e))),
   }),
 );

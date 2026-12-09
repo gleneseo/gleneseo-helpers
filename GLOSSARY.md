@@ -22,8 +22,12 @@ _Avoid_: Credentials, API key
 The JSON file holding the OAuth2 credentials that let the `gmail` Helper act as the application when accessing the user's Gmail. It is not a Service account key file. It is either given explicitly or, by default, found in the Config directory as `gmail.json`.
 _Avoid_: Access file, key file, service account key
 
+**Authorize**:
+The act of the user consenting, in the browser, to let the Helpers read their mailbox and add existing Labels to messages. Only the `gmail-authorize` Helper does it, and it asks for consent every time it runs. The `gmail` Helper never authorizes: without an OAuth token it stops and tells the user to run `gmail-authorize`.
+_Avoid_: Login, sign in
+
 **OAuth token**:
-The cached result of the user consenting, in the browser, to let the `gmail` Helper read their mailbox, so later runs don't ask again. It is either given explicitly or, by default, kept in the Data directory as `gmail-token.json`.
+The result of the user authorizing, saved so the Helpers can read their mailbox and add Labels on later runs without asking again. The `gmail-authorize` Helper writes it and the `gmail` Helper only uses it. It is either given explicitly or, by default, kept in the Data directory as `gmail-token.json`.
 _Avoid_: Credentials, access token file
 
 **Email database**:
@@ -33,6 +37,10 @@ _Avoid_: Cache, inbox
 **Gmail message ID**:
 The ID Gmail gives each message, which the `gmail` Helper uses to tell emails apart and to find them in the Email database. It is Gmail's own identifier for the message, not the standard `Message-ID` email header, which the sender sets and which holds a different value.
 _Avoid_: Message-ID (the standard email header), thread ID
+
+**Label**:
+A user-created Gmail label, such as `processed` or `Professional/Jobs`, that the `gmail-label` Helper adds to a message. It is named by its full name, matched exactly and case-sensitively, and must already exist: Helpers never create Labels. Gmail's built-in labels, such as `INBOX` or `STARRED`, are not Labels.
+_Avoid_: Tag, folder, category, system label
 
 **Preferences file**:
 The JSON file that holds the user's job-search preferences, which the `validate-preferences` Helper checks. Its path is always given explicitly, so it has no Well-known location.
