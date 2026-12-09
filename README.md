@@ -7,6 +7,7 @@ A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-h
 | `job-postings`         | Downloads a Google Sheet of job postings, sorts it, and prints it to standard out as CSV |
 | `gmail`                | Downloads inbox emails into SQLite and prints them to standard out as a table            |
 | `gmail-authorize`      | Opens the browser consent page and saves the OAuth token that `gmail` uses               |
+| `gmail-label`          | Adds an existing user-created Gmail label to a message                                   |
 | `validate-preferences` | Checks that the Preferences file at the given path exists and contains valid JSON        |
 | `help`                 | Shows the application help                                                               |
 
@@ -110,7 +111,7 @@ Downloads inbox emails from one or more senders (an address like `jobs@example.c
 npm start -- gmail [flags]
 ```
 
-The subcommand only reads your mail: it never modifies or deletes it. (The token it uses is authorized with the `gmail.modify` scope, so that the planned `gmail-label` Helper can add existing labels; `gmail-authorize` is what requests it.) Progress messages are logged to standard error, keeping standard out free for the table. It only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser: without a token it fails with `GmailTokenMissingError` (exit `53`) and tells you to run `gmail-authorize`.
+The subcommand only reads your mail: it never modifies or deletes it. (The token it uses is authorized with the `gmail.modify` scope, so that the [`gmail-label`](#gmail-label) Helper can add existing labels; `gmail-authorize` is what requests it.) Progress messages are logged to standard error, keeping standard out free for the table. It only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser: without a token it fails with `GmailTokenMissingError` (exit `53`) and tells you to run `gmail-authorize`.
 
 **File lookup.** The OAuth2 credentials file is found like the `job-postings` key file: `--credentials` if given, otherwise `gleneseo-helpers/gmail.json` in the Config directory, failing if no regular file exists there. The OAuth token and the SQLite database are generated data, so they default to `gleneseo-helpers/gmail-token.json` and `gleneseo-helpers/gmail.sqlite` in the Data directory: `$XDG_DATA_HOME`, falling back to `~/.local/share` when it is unset, empty, or not an absolute path. The token is written by `gmail-authorize`, and the database is only created after the token loads, so a run without a token doesn't leave an empty database behind.
 
@@ -197,39 +198,61 @@ Progress and the final `✅ Saved OAuth token to [path].` line go to standard er
 | `--quiet`, `-q`       | Suppress the banner and status messages; errors print                        | `false`                                              |
 | `--timeout`           | How long to wait, in seconds, for you to approve in the browser consent page | `300`                                                |
 
+### `gmail-label`
+
+Adds an existing user-created Gmail label (a Label) to one message, given its Gmail message ID (the one in the file names `gmail --output` saves). Adding a Label the message already has succeeds, so rerunning the command is safe. It never creates a Label: the Label must already exist in Gmail, and is matched by its full name, exactly and case-sensitively (e.g. `Professional/Jobs`). Gmail's built-in labels such as `INBOX` or `STARRED` are not Labels.
+
+```sh
+npm start -- gmail-label <gmail-message-id> <label> [flags]
+```
+
+Like `gmail`, it only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser. The token needs the `gmail.modify` scope; a token saved before that scope was requested fails with `GmailInsufficientScopeError` (exit `57`), which tells you to delete the token file and run `gmail-authorize` again. The `Added label "<label>" to message <id>` status line goes to standard error; nothing is printed to standard out.
+
+| Flag                  | Description                                                     | Default                                              |
+| --------------------- | --------------------------------------------------------------- | ---------------------------------------------------- |
+| `--credentials`, `-c` | Path to the OAuth2 credentials JSON file, found as for `gmail`  | `gleneseo-helpers/gmail.json`                        |
+| `--token`, `-t`       | Where the OAuth token is read from (saved by `gmail-authorize`) | `gleneseo-helpers/gmail-token.json` (Data directory) |
+| `--quiet`, `-q`       | Suppress the banner and status messages; errors print           | `false`                                              |
+| `--timeout`           | Network request timeout, in seconds, for each Gmail API call    | `10`                                                 |
+
 ### Exit codes
 
 Each domain error a subcommand can fail with exits with its own code, so scripts can distinguish failure causes without parsing the printed message:
 
-| Exit code | Error                          | Meaning                                                               |
-| --------- | ------------------------------ | --------------------------------------------------------------------- |
-| `0`       | —                              | Success.                                                              |
-| `1`       | —                              | Unexpected failure not covered by the codes below.                    |
-| `10`      | `FolderSearchError`            | The Drive folder search request failed.                               |
-| `11`      | `FolderNotFoundError`          | No folder matched `--folder`.                                         |
-| `12`      | `DuplicateFoldersFoundError`   | More than one folder matched `--folder`.                              |
-| `13`      | `MissingFolderIdError`         | The matched folder is missing an ID.                                  |
-| `20`      | `FileSearchError`              | The Drive file search request failed.                                 |
-| `21`      | `FileNotFoundError`            | No file matched `--file` in the resolved folder.                      |
-| `22`      | `DuplicateFilesFoundError`     | More than one file matched `--file`.                                  |
-| `23`      | `MissingFileIdError`           | The matched file is missing an ID.                                    |
-| `30`      | `TabsFetchError`               | Fetching the file's tabs failed.                                      |
-| `31`      | `InvalidTabIndexError`         | `--tab` is outside the range of available tabs.                       |
-| `32`      | `TabValuesFetchError`          | Fetching the target tab's values failed.                              |
-| `33`      | `NoTabDataError`               | The target tab does not contain any rows.                             |
-| `40`      | `KeyFileNotFoundError`         | No key file exists at the given or well-known path.                   |
-| `41`      | `CredentialsFileNotFoundError` | No OAuth2 credentials file exists at the given or well-known path.    |
-| `42`      | `CredentialsReadError`         | The OAuth2 credentials file is not a valid OAuth client file.         |
-| `43`      | `KeyFileReadError`             | The key file is not a valid service account key file.                 |
-| `50`      | `GmailAuthError`               | Authorizing with Gmail, or reading or saving the OAuth token, failed. |
-| `51`      | `GmailListError`               | Searching Gmail for matching messages failed.                         |
-| `52`      | `GmailFetchError`              | Fetching or parsing a message failed.                                 |
-| `53`      | `GmailTokenMissingError`       | The OAuth token file doesn't exist; run `gmail-authorize`.            |
-| `60`      | `EmailStoreError`              | Reading or writing the SQLite email database failed.                  |
-| `61`      | `EmailFilesWriteError`         | Writing the email files failed.                                       |
-| `70`      | `PreferencesFileReadError`     | The Preferences file does not exist or could not be read.             |
-| `71`      | `PreferencesFileParseError`    | The Preferences file does not contain valid JSON.                     |
-| `130`     | —                              | Interrupted (e.g. `Ctrl+C`).                                          |
+| Exit code | Error                          | Meaning                                                                                     |
+| --------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
+| `0`       | —                              | Success.                                                                                    |
+| `1`       | —                              | Unexpected failure not covered by the codes below.                                          |
+| `10`      | `FolderSearchError`            | The Drive folder search request failed.                                                     |
+| `11`      | `FolderNotFoundError`          | No folder matched `--folder`.                                                               |
+| `12`      | `DuplicateFoldersFoundError`   | More than one folder matched `--folder`.                                                    |
+| `13`      | `MissingFolderIdError`         | The matched folder is missing an ID.                                                        |
+| `20`      | `FileSearchError`              | The Drive file search request failed.                                                       |
+| `21`      | `FileNotFoundError`            | No file matched `--file` in the resolved folder.                                            |
+| `22`      | `DuplicateFilesFoundError`     | More than one file matched `--file`.                                                        |
+| `23`      | `MissingFileIdError`           | The matched file is missing an ID.                                                          |
+| `30`      | `TabsFetchError`               | Fetching the file's tabs failed.                                                            |
+| `31`      | `InvalidTabIndexError`         | `--tab` is outside the range of available tabs.                                             |
+| `32`      | `TabValuesFetchError`          | Fetching the target tab's values failed.                                                    |
+| `33`      | `NoTabDataError`               | The target tab does not contain any rows.                                                   |
+| `40`      | `KeyFileNotFoundError`         | No key file exists at the given or well-known path.                                         |
+| `41`      | `CredentialsFileNotFoundError` | No OAuth2 credentials file exists at the given or well-known path.                          |
+| `42`      | `CredentialsReadError`         | The OAuth2 credentials file is not a valid OAuth client file.                               |
+| `43`      | `KeyFileReadError`             | The key file is not a valid service account key file.                                       |
+| `50`      | `GmailAuthError`               | Authorizing with Gmail, or reading or saving the OAuth token, failed.                       |
+| `51`      | `GmailListError`               | Searching Gmail for matching messages failed.                                               |
+| `52`      | `GmailFetchError`              | Fetching or parsing a message failed.                                                       |
+| `53`      | `GmailTokenMissingError`       | The OAuth token file doesn't exist; run `gmail-authorize`.                                  |
+| `54`      | `GmailLabelNotFoundError`      | No Gmail label has the given name; `gmail-label` never creates Labels.                      |
+| `55`      | `GmailBuiltInLabelError`       | The name is a built-in Gmail label such as `INBOX`; only user-created Labels are supported. |
+| `56`      | `GmailMessageNotFoundError`    | Gmail has no message with the given ID.                                                     |
+| `57`      | `GmailInsufficientScopeError`  | The OAuth token lacks the `gmail.modify` scope; delete it and run `gmail-authorize`.        |
+| `58`      | `GmailLabelError`              | Listing the Gmail labels or adding a Label to the message failed for another reason.        |
+| `60`      | `EmailStoreError`              | Reading or writing the SQLite email database failed.                                        |
+| `61`      | `EmailFilesWriteError`         | Writing the email files failed.                                                             |
+| `70`      | `PreferencesFileReadError`     | The Preferences file does not exist or could not be read.                                   |
+| `71`      | `PreferencesFileParseError`    | The Preferences file does not contain valid JSON.                                           |
+| `130`     | —                              | Interrupted (e.g. `Ctrl+C`).                                                                |
 
 A request that exceeds `--timeout` fails with the same error and exit code its underlying call would otherwise use (e.g. a folder search that times out is a `FolderSearchError`, exit `10`, and a Gmail message fetch that times out is a `GmailFetchError`, exit `52`) — timing out doesn't introduce a separate code. The same holds for the `gmail-authorize` consent wait bounded by its `--timeout`, which fails with `GmailAuthError`, exit `50`.
 

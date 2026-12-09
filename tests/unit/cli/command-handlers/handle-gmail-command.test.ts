@@ -165,6 +165,8 @@ const provideDoubles =
             Layer.succeed(GmailTools, {
               requestToken: vi.fn(() => Effect.die("gmail never authorizes")),
               loadClient: doubles.loadClient,
+              findLabelId: () => Effect.die("gmail never labels"),
+              addLabel: () => Effect.die("gmail never labels"),
               listMessageIds: doubles.listMessageIds,
               fetchEmails: doubles.fetchEmails,
             }),

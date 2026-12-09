@@ -17,13 +17,21 @@ import { type Auth, type gmail_v1, google } from "googleapis";
 import { simpleParser, type AddressObject } from "mailparser";
 import CredentialsReadError from "./credentials-read-error.js";
 import GmailAuthError from "./gmail-auth-error.js";
+import GmailBuiltInLabelError from "./gmail-built-in-label-error.js";
 import GmailFetchError from "./gmail-fetch-error.js";
+import GmailInsufficientScopeError from "./gmail-insufficient-scope-error.js";
+import GmailLabelError from "./gmail-label-error.js";
+import GmailLabelNotFoundError from "./gmail-label-not-found-error.js";
 import GmailListError from "./gmail-list-error.js";
+import GmailMessageNotFoundError from "./gmail-message-not-found-error.js";
 import GmailTokenMissingError from "./gmail-token-missing-error.js";
 import type Email from "../helpers/email.js";
 import orEmpty from "../helpers/or-empty.js";
 import orEmptyArray from "../helpers/or-empty-array.js";
 import type FilePath from "../helpers/file-path.js";
+import type GmailMessageId from "../helpers/gmail-message-id.js";
+import LabelId from "../helpers/label-id.js";
+import type LabelName from "../helpers/label-name.js";
 import RequestLabel from "../helpers/request-label.js";
 import tryRequest from "../helpers/try-request.js";
 
@@ -65,6 +73,33 @@ const Token = Schema.Struct({
  */
 const nonEmpty = (value: string | null | undefined) =>
   Option.fromNullishOr(value).pipe(Option.filter(String.isNonEmpty));
+
+/**
+ * The HTTP status of a failed Gmail request, or `none` when the failure is
+ * not an HTTP response (a timeout, a network error)
+ */
+const httpStatus = (cause: unknown) =>
+  Predicate.hasProperty(cause, "status") && Predicate.isNumber(cause.status)
+    ? Option.some(cause.status)
+    : Option.none();
+
+/**
+ * Whether Google refused a request because the OAuth token's scope is too
+ * narrow, which it signals with an `insufficientPermissions` reason or an
+ * `ACCESS_TOKEN_SCOPE_INSUFFICIENT` detail in the response body
+ */
+const isInsufficientScope = (cause: unknown) => {
+  if (
+    !Predicate.hasProperty(cause, "response") ||
+    !Predicate.hasProperty(cause.response, "data")
+  ) {
+    return false;
+  }
+  const body = JSON.stringify(cause.response.data);
+  return ["insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"].some(
+    (marker) => body.includes(marker),
+  );
+};
 
 /**
  * Takes the first address in a parsed `From` or `To` header as an email's
@@ -139,6 +174,49 @@ class GmailTools extends Context.Service<
       query: string,
       timeout: Duration.Duration,
     ) => Effect.Effect<Set<string>, GmailListError>;
+
+    /**
+     * Finds the ID of the Label with the given name, matching its full name
+     * exactly and case-sensitively. Never creates a Label.
+     *
+     * @param auth - Authorized Gmail client
+     * @param name - The full name of the Label, e.g. `Professional/Jobs`
+     * @param timeout - Maximum time to wait for the label list request
+     * @returns An Effect that resolves to the Label's ID, or fails with
+     * `GmailLabelNotFoundError` when no label has that name and
+     * `GmailBuiltInLabelError` when the name is a built-in Gmail label
+     */
+    readonly findLabelId: (
+      auth: Auth.OAuth2Client,
+      name: typeof LabelName.Type,
+      timeout: Duration.Duration,
+    ) => Effect.Effect<
+      typeof LabelId.Type,
+      GmailLabelNotFoundError | GmailBuiltInLabelError | GmailLabelError
+    >;
+
+    /**
+     * Adds a Label to a message. Adding a Label the message already has
+     * succeeds.
+     *
+     * @param auth - Authorized Gmail client
+     * @param messageId - The ID of the message to label
+     * @param labelId - The ID of the Label, from `findLabelId`
+     * @param timeout - Maximum time to wait for the modify request
+     * @returns An Effect that resolves once the message has the Label, or
+     * fails with `GmailMessageNotFoundError` when Gmail has no such message
+     * and `GmailInsufficientScopeError` when the OAuth token lacks the
+     * `gmail.modify` scope
+     */
+    readonly addLabel: (
+      auth: Auth.OAuth2Client,
+      messageId: typeof GmailMessageId.Type,
+      labelId: typeof LabelId.Type,
+      timeout: Duration.Duration,
+    ) => Effect.Effect<
+      void,
+      GmailMessageNotFoundError | GmailInsufficientScopeError | GmailLabelError
+    >;
 
     /**
      * Fetches and parses the messages with the given IDs, a few at a time
@@ -295,6 +373,77 @@ class GmailTools extends Context.Service<
         },
       );
 
+      const findLabelId = Effect.fn("gmail-tools.find-label-id")(function* (
+        auth: Auth.OAuth2Client,
+        name: typeof LabelName.Type,
+        timeout: Duration.Duration,
+      ) {
+        const gmail = google.gmail({ version: "v1", auth });
+        const { data } = yield* tryRequest({
+          try: (signal) =>
+            gmail.users.labels.list({ userId: "me" }, { signal }),
+          label: RequestLabel.make("Label list"),
+          toError: (cause) => new GmailLabelError({ cause }),
+          timeout,
+        });
+        const matches = orEmptyArray(data.labels).filter(
+          (label) => label.name === name,
+        );
+        const userLabel = Array.findFirst(
+          matches,
+          (label) => label.type === "user",
+        );
+        if (Option.isSome(userLabel)) {
+          return yield* nonEmpty(userLabel.value.id).pipe(
+            Option.map((id) => LabelId.make(id)),
+            Option.match({
+              onNone: () =>
+                Effect.fail(
+                  new GmailLabelError({
+                    cause: new Error(`Label [${name}] has no ID`),
+                  }),
+                ),
+              onSome: Effect.succeed,
+            }),
+          );
+        }
+        return yield* Array.isReadonlyArrayNonEmpty(matches)
+          ? new GmailBuiltInLabelError({ label: name })
+          : new GmailLabelNotFoundError({ label: name });
+      });
+
+      const addLabel = Effect.fn("gmail-tools.add-label")(function* (
+        auth: Auth.OAuth2Client,
+        messageId: typeof GmailMessageId.Type,
+        labelId: typeof LabelId.Type,
+        timeout: Duration.Duration,
+      ) {
+        const gmail = google.gmail({ version: "v1", auth });
+        yield* tryRequest({
+          try: (signal) =>
+            gmail.users.messages.modify(
+              {
+                userId: "me",
+                id: messageId,
+                requestBody: { addLabelIds: [labelId] },
+              },
+              { signal },
+            ),
+          label: RequestLabel.make("Label add"),
+          toError: (cause) => {
+            const status = httpStatus(cause);
+            if (Option.contains(status, 404)) {
+              return new GmailMessageNotFoundError({ messageId });
+            }
+            if (Option.contains(status, 403) && isInsufficientScope(cause)) {
+              return new GmailInsufficientScopeError({ messageId, cause });
+            }
+            return new GmailLabelError({ cause });
+          },
+          timeout,
+        });
+      });
+
       const fetchEmail = (
         gmail: gmail_v1.Gmail,
         id: string,
@@ -368,6 +517,8 @@ class GmailTools extends Context.Service<
       return GmailTools.of({
         requestToken,
         loadClient,
+        findLabelId,
+        addLabel,
         listMessageIds,
         fetchEmails,
       });

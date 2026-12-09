@@ -24,6 +24,7 @@ import buildGmailQuery from "../../helpers/build-gmail-query.js";
 import createEmailTableRows from "../../helpers/create-email-table-rows.js";
 import describeCause from "../../helpers/describe-cause.js";
 import FilePath from "../../helpers/file-path.js";
+import retryAdvice from "../../helpers/retry-advice.js";
 import Sender from "../../helpers/sender.js";
 import type TimeoutSeconds from "../../helpers/timeout-seconds.js";
 
@@ -41,16 +42,6 @@ type GmailError =
   | GmailFetchError
   | GmailListError
   | GmailTokenMissingError;
-
-/**
- * Advice to end a Gmail API failure message with: when Google rejected the
- * authorization (`invalid_grant`), to authorize again, otherwise to check the
- * setup
- */
-const retryAdvice = (cause: unknown) =>
-  describeCause(cause).includes("invalid_grant")
-    ? "Authorization expired. Run `gleneseo-helpers gmail-authorize`."
-    : "Please check your setup and try again.";
 
 /**
  * Downloads the inbox emails from the given senders (or every inbox email if

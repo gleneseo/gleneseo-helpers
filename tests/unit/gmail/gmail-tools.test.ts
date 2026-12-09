@@ -22,6 +22,9 @@ import { TestClock } from "effect/testing";
 import { type Auth, google } from "googleapis";
 import GmailTools from "../../../src/gmail/gmail-tools.js";
 import FilePath from "../../../src/helpers/file-path.js";
+import GmailMessageId from "../../../src/helpers/gmail-message-id.js";
+import LabelId from "../../../src/helpers/label-id.js";
+import LabelName from "../../../src/helpers/label-name.js";
 
 // The browser consent flow never answers, as when the user walks away from
 // it; tests that reach it rely on its timeout
@@ -122,13 +125,22 @@ type Reply =
  * `respond`
  */
 const fakeAuth = (
-  respond: (url: string, params: Record<string, unknown>) => Reply,
+  respond: (
+    url: string,
+    params: Record<string, unknown>,
+    body: unknown,
+  ) => Reply,
 ): Auth.OAuth2Client => {
   const auth = new google.auth.OAuth2();
-  auth.request = ((opts: { url: string; params?: Record<string, unknown> }) => {
+  auth.request = ((opts: {
+    url: string;
+    params?: Record<string, unknown>;
+    data?: unknown;
+  }) => {
     const reply = respond(
       opts.url,
       Option.fromNullishOr(opts.params).pipe(Option.getOrElse(() => ({}))),
+      opts.data,
     );
     return Match.value(reply).pipe(
       Match.when(
@@ -197,6 +209,37 @@ const listMessageIds = (auth: Auth.OAuth2Client) =>
     const gmailTools = yield* GmailTools;
     return yield* gmailTools.listMessageIds(auth, "in:inbox", timeout);
   }).pipe(Effect.provide(NoFileSystemLayer));
+
+const findLabelId = (auth: Auth.OAuth2Client, name: string) =>
+  Effect.gen(function* () {
+    const gmailTools = yield* GmailTools;
+    return yield* gmailTools.findLabelId(auth, LabelName.make(name), timeout);
+  }).pipe(Effect.provide(NoFileSystemLayer));
+
+const addLabel = (
+  auth: Auth.OAuth2Client,
+  messageId = "msg-1",
+  labelId = "Label_1",
+) =>
+  Effect.gen(function* () {
+    const gmailTools = yield* GmailTools;
+    return yield* gmailTools.addLabel(
+      auth,
+      GmailMessageId.make(messageId),
+      LabelId.make(labelId),
+      timeout,
+    );
+  }).pipe(Effect.provide(NoFileSystemLayer));
+
+/**
+ * The error googleapis rejects with for an HTTP failure: an `Error` carrying
+ * the response's status and body
+ */
+const httpFailure = (status: number, body: unknown, message: string) =>
+  Object.assign(new Error(message), {
+    status,
+    response: { status, data: body },
+  });
 
 const fetchEmails = (auth: Auth.OAuth2Client, ids: readonly string[]) =>
   Effect.gen(function* () {
@@ -724,6 +767,241 @@ describe("GmailTools", () => {
           assert.strictEqual(
             failure.cause.message,
             "Message fetch timed out after 10s",
+          );
+        }),
+    );
+  });
+
+  describe("findLabelId", () => {
+    const labels = {
+      data: {
+        labels: [
+          { id: "INBOX", name: "INBOX", type: "system" },
+          { id: "Label_1", name: "processed", type: "user" },
+          { id: "Label_2", name: "Professional/Jobs", type: "user" },
+        ],
+      },
+    };
+
+    it.effect("should resolve the ID of the user label with that name", () =>
+      Effect.gen(function* () {
+        const auth = fakeAuth(() => labels);
+
+        const id = yield* findLabelId(auth, "processed");
+
+        assert.strictEqual(id, LabelId.make("Label_1"));
+      }),
+    );
+
+    it.effect("should match a nested label by its full path", () =>
+      Effect.gen(function* () {
+        const auth = fakeAuth(() => labels);
+
+        const id = yield* findLabelId(auth, "Professional/Jobs");
+
+        assert.strictEqual(id, LabelId.make("Label_2"));
+      }),
+    );
+
+    it.effect(
+      "should fail with a GmailLabelNotFoundError when the name differs only in case",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => labels);
+
+          const failure = yield* findLabelId(auth, "Processed").pipe(
+            Effect.flip,
+          );
+
+          assert.strictEqual(failure._tag, "GmailLabelNotFoundError");
+        }),
+    );
+
+    it.effect(
+      "should fail with a GmailLabelNotFoundError naming the label when no label has that name, never creating one",
+      () =>
+        Effect.gen(function* () {
+          const requested: string[] = [];
+          const auth = fakeAuth((url) => {
+            requested.push(url);
+            return labels;
+          });
+
+          const failure = yield* findLabelId(auth, "missing").pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailLabelNotFoundError");
+          expect(failure).toMatchObject({ label: "missing" });
+          assert.strictEqual(requested.length, 1);
+        }),
+    );
+
+    it.effect(
+      "should fail with a GmailBuiltInLabelError when the name is a built-in Gmail label",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => labels);
+
+          const failure = yield* findLabelId(auth, "INBOX").pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailBuiltInLabelError");
+        }),
+    );
+
+    it.effect("should fail with a GmailLabelError when listing fails", () =>
+      Effect.gen(function* () {
+        const auth = fakeAuth(() => ({ error: new Error("Quota exceeded") }));
+
+        const failure = yield* findLabelId(auth, "processed").pipe(Effect.flip);
+
+        assert.strictEqual(failure._tag, "GmailLabelError");
+      }),
+    );
+
+    it.effect(
+      "should fail with a GmailLabelError wrapping a timeout when listing outlasts the timeout",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({ pending: true }));
+
+          const fiber = yield* findLabelId(auth, "processed").pipe(
+            Effect.flip,
+            Effect.forkChild,
+          );
+          yield* TestClock.adjust(Duration.seconds(11));
+          const failure = yield* Fiber.join(fiber);
+
+          assert.strictEqual(failure._tag, "GmailLabelError");
+          assert.instanceOf(failure.cause, Cause.TimeoutError);
+          assert.strictEqual(
+            failure.cause.message,
+            "Label list timed out after 10s",
+          );
+        }),
+    );
+  });
+
+  describe("addLabel", () => {
+    it.effect(
+      "should ask Gmail to add only that label to only that message",
+      () =>
+        Effect.gen(function* () {
+          const requests: { url: string; body: unknown }[] = [];
+          const auth = fakeAuth((url, _, body) => {
+            requests.push({ url, body });
+            return { data: { id: "msg-1" } };
+          });
+
+          yield* addLabel(auth, "msg-1", "Label_1");
+
+          assert.strictEqual(requests.length, 1);
+          expect(requests[0]?.url).toMatch(/\/messages\/msg-1\/modify$/);
+          assert.deepStrictEqual(requests[0]?.body, {
+            addLabelIds: ["Label_1"],
+          });
+        }),
+    );
+
+    it.effect(
+      "should succeed each time when the message already has the label",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({ data: { id: "msg-1" } }));
+
+          yield* addLabel(auth);
+          yield* addLabel(auth);
+        }),
+    );
+
+    it.effect(
+      "should fail with a GmailMessageNotFoundError naming the message when Gmail answers 404",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({
+            error: httpFailure(404, {}, "Requested entity was not found."),
+          }));
+
+          const failure = yield* addLabel(auth, "gone").pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailMessageNotFoundError");
+          expect(failure).toMatchObject({ messageId: "gone" });
+        }),
+    );
+
+    it.effect(
+      "should fail with a GmailInsufficientScopeError when Gmail answers 403 because the token's scope is too narrow",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({
+            error: httpFailure(
+              403,
+              {
+                error: {
+                  code: 403,
+                  message: "Request had insufficient authentication scopes.",
+                  errors: [
+                    { reason: "insufficientPermissions", domain: "global" },
+                  ],
+                  status: "PERMISSION_DENIED",
+                  details: [{ reason: "ACCESS_TOKEN_SCOPE_INSUFFICIENT" }],
+                },
+              },
+              "Request had insufficient authentication scopes.",
+            ),
+          }));
+
+          const failure = yield* addLabel(auth, "msg-1").pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailInsufficientScopeError");
+          expect(failure).toMatchObject({ messageId: "msg-1" });
+        }),
+    );
+
+    it.effect(
+      "should fail with a GmailLabelError when Gmail answers 403 for another reason",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({
+            error: httpFailure(
+              403,
+              { error: { errors: [{ reason: "rateLimitExceeded" }] } },
+              "Rate limit exceeded",
+            ),
+          }));
+
+          const failure = yield* addLabel(auth).pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailLabelError");
+        }),
+    );
+
+    it.effect("should fail with a GmailLabelError when the request fails", () =>
+      Effect.gen(function* () {
+        const auth = fakeAuth(() => ({ error: new Error("Quota exceeded") }));
+
+        const failure = yield* addLabel(auth).pipe(Effect.flip);
+
+        assert.strictEqual(failure._tag, "GmailLabelError");
+      }),
+    );
+
+    it.effect(
+      "should fail with a GmailLabelError wrapping a timeout when the request outlasts the timeout",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({ pending: true }));
+
+          const fiber = yield* addLabel(auth).pipe(
+            Effect.flip,
+            Effect.forkChild,
+          );
+          yield* TestClock.adjust(Duration.seconds(11));
+          const failure = yield* Fiber.join(fiber);
+
+          assert.strictEqual(failure._tag, "GmailLabelError");
+          assert.instanceOf(failure.cause, Cause.TimeoutError);
+          assert.strictEqual(
+            failure.cause.message,
+            "Label add timed out after 10s",
           );
         }),
     );

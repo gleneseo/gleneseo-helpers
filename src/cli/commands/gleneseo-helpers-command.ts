@@ -3,11 +3,13 @@ import { type CliError, Command } from "effect/cli";
 import handleGleneseoHelpersCommand from "../command-handlers/handle-gleneseo-helpers-command.js";
 import handleGmailAuthorizeCommand from "../command-handlers/handle-gmail-authorize-command.js";
 import handleGmailCommand from "../command-handlers/handle-gmail-command.js";
+import handleGmailLabelCommand from "../command-handlers/handle-gmail-label-command.js";
 import handleJobPostingsCommand from "../command-handlers/handle-job-postings-command.js";
 import handleValidatePreferencesCommand from "../command-handlers/handle-validate-preferences-command.js";
 import printBanner from "../print-banner.js";
 import gmailAuthorizeCommand from "./gmail-authorize-command.js";
 import gmailCommand from "./gmail-command.js";
+import gmailLabelCommand from "./gmail-label-command.js";
 import jobPostingsCommand from "./job-postings-command.js";
 import validatePreferencesCommand from "./validate-preferences-command.js";
 import packageJson from "../../../package.json" with { type: "json" };
@@ -17,6 +19,7 @@ type GmailHandlerEffect = ReturnType<typeof handleGmailCommand>;
 type GmailAuthorizeHandlerEffect = ReturnType<
   typeof handleGmailAuthorizeCommand
 >;
+type GmailLabelHandlerEffect = ReturnType<typeof handleGmailLabelCommand>;
 type ValidatePreferencesHandlerEffect = ReturnType<
   typeof handleValidatePreferencesCommand
 >;
@@ -32,6 +35,7 @@ const helpCommand = Command.make(
     | Effect.Error<JobPostingsHandlerEffect>
     | Effect.Error<GmailHandlerEffect>
     | Effect.Error<GmailAuthorizeHandlerEffect>
+    | Effect.Error<GmailLabelHandlerEffect>
     | Effect.Error<ValidatePreferencesHandlerEffect>
     | CliError.CliError,
     | Effect.Services<JobPostingsHandlerEffect>
@@ -56,6 +60,7 @@ const gleneseoHelpersCommand = Command.make("gleneseo-helpers", {}, () =>
   Command.withSubcommands([
     gmailCommand,
     gmailAuthorizeCommand,
+    gmailLabelCommand,
     jobPostingsCommand,
     validatePreferencesCommand,
     helpCommand,

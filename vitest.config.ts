@@ -33,6 +33,7 @@ export default defineConfig({
         "src/cli/commands/gleneseo-helpers-command.ts",
         "src/cli/commands/gmail-authorize-command.ts",
         "src/cli/commands/gmail-command.ts",
+        "src/cli/commands/gmail-label-command.ts",
         "src/cli/commands/job-postings-command.ts",
         "src/cli/commands/validate-preferences-command.ts",
         "src/cli/commands/helpers/credentials-flag.ts",
