@@ -27,7 +27,11 @@ import type FilePath from "../helpers/file-path.js";
 import RequestLabel from "../helpers/request-label.js";
 import tryRequest from "../helpers/try-request.js";
 
-const SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"];
+/**
+ * Read and modify access (so the `gmail-label` Helper can add existing
+ * Labels to messages) without permanent deletion or sending
+ */
+const SCOPES = ["https://www.googleapis.com/auth/gmail.modify"];
 const MAX_RESULTS_PER_PAGE = 500;
 const FETCH_CONCURRENCY = 5;
 
@@ -88,8 +92,8 @@ class GmailTools extends Context.Service<
   GmailTools,
   {
     /**
-     * Authorizes: opens the browser for the user to consent to read-only
-     * Gmail access, waiting up to the timeout, then saves the OAuth token
+     * Authorizes: opens the browser for the user to consent to read and
+     * modify access (reading mail and adding existing Labels), waiting up to the timeout, then saves the OAuth token
      * (owner-only, creating its directory if needed), overwriting any existing
      * one. Nothing is written unless consent succeeds.
      *

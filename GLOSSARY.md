@@ -23,11 +23,11 @@ The JSON file holding the OAuth2 credentials that let the `gmail` Helper act as 
 _Avoid_: Access file, key file, service account key
 
 **Authorize**:
-The act of the user consenting, in the browser, to let the `gmail` Helper read their mailbox. Only the `gmail-authorize` Helper does it, and it asks for consent every time it runs. The `gmail` Helper never authorizes: without an OAuth token it stops and tells the user to run `gmail-authorize`.
+The act of the user consenting, in the browser, to let the Helpers read their mailbox and add existing Labels to messages. Only the `gmail-authorize` Helper does it, and it asks for consent every time it runs. The `gmail` Helper never authorizes: without an OAuth token it stops and tells the user to run `gmail-authorize`.
 _Avoid_: Login, sign in
 
 **OAuth token**:
-The result of the user authorizing, saved so the `gmail` Helper can read their mailbox on later runs without asking again. The `gmail-authorize` Helper writes it and the `gmail` Helper only uses it. It is either given explicitly or, by default, kept in the Data directory as `gmail-token.json`.
+The result of the user authorizing, saved so the Helpers can read their mailbox and add Labels on later runs without asking again. The `gmail-authorize` Helper writes it and the `gmail` Helper only uses it. It is either given explicitly or, by default, kept in the Data directory as `gmail-token.json`.
 _Avoid_: Credentials, access token file
 
 **Email database**:

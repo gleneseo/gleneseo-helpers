@@ -107,7 +107,7 @@ Downloads inbox emails from one or more senders (an address like `jobs@example.c
 npm start -- gmail [flags]
 ```
 
-The subcommand is read-only: it requests only the `gmail.readonly` scope and never modifies or deletes your mail. Progress messages are logged to standard error, keeping standard out free for the table. It only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser: without a token it fails with `GmailTokenMissingError` (exit `53`) and tells you to run `gmail-authorize`.
+The subcommand only reads your mail: it never modifies or deletes it. (The token it uses is authorized with the `gmail.modify` scope, so that the planned `gmail-label` Helper can add existing labels; `gmail-authorize` is what requests it.) Progress messages are logged to standard error, keeping standard out free for the table. It only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser: without a token it fails with `GmailTokenMissingError` (exit `53`) and tells you to run `gmail-authorize`.
 
 **File lookup.** The OAuth2 credentials file is found like the `job-postings` key file: `--credentials` if given, otherwise `gleneseo-helpers/gmail.json` in the Config directory, failing if no regular file exists there. The OAuth token and the SQLite database are generated data, so they default to `gleneseo-helpers/gmail-token.json` and `gleneseo-helpers/gmail.sqlite` in the Data directory: `$XDG_DATA_HOME`, falling back to `~/.local/share` when it is unset, empty, or not an absolute path. The token is written by `gmail-authorize`, and the database is only created after the token loads, so a run without a token doesn't leave an empty database behind.
 
@@ -181,7 +181,9 @@ Authorizes: opens your browser to a Google consent page and saves the OAuth toke
 npm start -- gmail-authorize [flags]
 ```
 
-Choose the test user, click **Advanced → Go to <app name> (unsafe)** past the "Google hasn't verified this app" warning (expected, since you created the app), and approve read-only access before `--timeout` runs out. While the consent screen is in "Testing" status, Google expires the token after about 7 days; run `gmail-authorize` again to re-authorize.
+Choose the test user, click **Advanced → Go to <app name> (unsafe)** past the "Google hasn't verified this app" warning (expected, since you created the app), and approve access to read and modify your mail (the `gmail.modify` scope, which lets Helpers add existing labels to messages but not permanently delete mail or send mail) before `--timeout` runs out. While the consent screen is in "Testing" status, Google expires the token after about 7 days; run `gmail-authorize` again to re-authorize.
+
+A token saved before this scope change only has read access, so rerun `gmail-authorize` once to get one that can add labels.
 
 Progress and the final `✅ Saved OAuth token to [path].` line go to standard error; nothing is printed to standard out. The Data directory is created if needed and the token is saved with owner-only permissions.
 

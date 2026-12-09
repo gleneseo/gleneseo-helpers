@@ -313,7 +313,7 @@ describe("GmailTools", () => {
 
           expect(authenticate).toHaveBeenLastCalledWith({
             keyfilePath: credentialsPath,
-            scopes: ["https://www.googleapis.com/auth/gmail.readonly"],
+            scopes: ["https://www.googleapis.com/auth/gmail.modify"],
           });
           expect(subject.makeDirectory).toHaveBeenCalledExactlyOnceWith(
             "/config",
