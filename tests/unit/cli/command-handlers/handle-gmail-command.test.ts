@@ -24,6 +24,7 @@ import EmailStoreError from "../../../../src/gmail/email-store-error.js";
 import GmailAuthError from "../../../../src/gmail/gmail-auth-error.js";
 import GmailFetchError from "../../../../src/gmail/gmail-fetch-error.js";
 import GmailListError from "../../../../src/gmail/gmail-list-error.js";
+import GmailTokenMissingError from "../../../../src/gmail/gmail-token-missing-error.js";
 import GmailTools from "../../../../src/gmail/gmail-tools.js";
 import type Email from "../../../../src/helpers/email.js";
 import FilePath from "../../../../src/helpers/file-path.js";
@@ -63,9 +64,9 @@ const makeDoubles = (
       },
       CredentialsFileNotFoundError
     >;
-    authorize?: () => Effect.Effect<
+    loadClient?: () => Effect.Effect<
       Auth.OAuth2Client,
-      CredentialsReadError | GmailAuthError
+      CredentialsReadError | GmailAuthError | GmailTokenMissingError
     >;
     listMessageIds?: () => Effect.Effect<Set<string>, GmailListError>;
     fetchEmails?: () => Effect.Effect<(typeof Email.Type)[], GmailFetchError>;
@@ -106,7 +107,7 @@ const makeDoubles = (
     () => Effect.void,
   ),
   writeFileString: vi.fn(overrides.writeFileString ?? (() => Effect.void)),
-  authorize: vi.fn(overrides.authorize ?? (() => Effect.succeed(fakeAuth))),
+  loadClient: vi.fn(overrides.loadClient ?? (() => Effect.succeed(fakeAuth))),
   listMessageIds: vi.fn(
     overrides.listMessageIds ??
       (() => Effect.succeed(new Set(["new", "saved"]))),
@@ -162,7 +163,8 @@ const provideDoubles =
             }),
             Layer.succeed(WellKnownFileLocator, { locate: doubles.locate }),
             Layer.succeed(GmailTools, {
-              authorize: doubles.authorize,
+              requestToken: vi.fn(() => Effect.die("gmail never authorizes")),
+              loadClient: doubles.loadClient,
               listMessageIds: doubles.listMessageIds,
               fetchEmails: doubles.fetchEmails,
             }),
@@ -203,7 +205,7 @@ describe("handleGmailCommand", () => {
           Option.some(credentials),
         );
         expect(doubles.getSavedIds).toHaveBeenCalledExactlyOnceWith(db);
-        expect(doubles.authorize).toHaveBeenCalledExactlyOnceWith(
+        expect(doubles.loadClient).toHaveBeenCalledExactlyOnceWith(
           credentials,
           token,
         );
@@ -230,7 +232,7 @@ describe("handleGmailCommand", () => {
           ["Subject saved", "Subject new"],
         );
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
-          `Authorizing with OAuth2 credentials file [${credentials}] (flag).`,
+          `Loading OAuth token [${token}] with OAuth2 credentials file [${credentials}] (flag).`,
           "Searching Gmail for [in:inbox from:example.com].",
           "Found 2 message(s), 1 already saved.",
         ]);
@@ -289,13 +291,13 @@ describe("handleGmailCommand", () => {
         expect(doubles.getSavedIds).toHaveBeenCalledExactlyOnceWith(
           wellKnown("gmail.sqlite"),
         );
-        expect(doubles.authorize).toHaveBeenCalledExactlyOnceWith(
+        expect(doubles.loadClient).toHaveBeenCalledExactlyOnceWith(
           wellKnown("gmail.json"),
           wellKnown("gmail-token.json"),
         );
         assert.strictEqual(
           (yield* TestConsole.errorLines)[0],
-          `Authorizing with OAuth2 credentials file [${wellKnown("gmail.json")}] (well-known location).`,
+          `Loading OAuth token [${wellKnown("gmail-token.json")}] with OAuth2 credentials file [${wellKnown("gmail.json")}] (well-known location).`,
         );
       }),
   );
@@ -424,7 +426,7 @@ describe("handleGmailCommand", () => {
         ).pipe(provideDoubles(doubles, []), Effect.flip);
 
         expect(doubles.getSavedIds).not.toHaveBeenCalled();
-        expect(doubles.authorize).not.toHaveBeenCalled();
+        expect(doubles.loadClient).not.toHaveBeenCalled();
         expect(failure).toStrictEqual(notFound);
         expect(Runtime.getErrorExitCode(failure)).toBe(41);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
@@ -441,7 +443,7 @@ describe("handleGmailCommand", () => {
           path: credentials,
           cause: new Error("bad json"),
         });
-        const doubles = makeDoubles({ authorize: () => Effect.fail(error) });
+        const doubles = makeDoubles({ loadClient: () => Effect.fail(error) });
 
         const failure = yield* handleGmailCommand(
           senders,
@@ -470,7 +472,7 @@ describe("handleGmailCommand", () => {
           tokenPath: token,
           cause: new Error("invalid_grant"),
         });
-        const doubles = makeDoubles({ authorize: () => Effect.fail(error) });
+        const doubles = makeDoubles({ loadClient: () => Effect.fail(error) });
 
         const failure = yield* handleGmailCommand(
           senders,
@@ -486,7 +488,85 @@ describe("handleGmailCommand", () => {
         expect(failure).toStrictEqual(error);
         expect(Runtime.getErrorExitCode(failure)).toBe(50);
         assert.deepStrictEqual((yield* TestConsole.errorLines).slice(-1), [
-          `❌ Error while authorizing with Gmail (invalid_grant). If your authorization has expired, delete the token file [${token}] and try again.`,
+          `❌ Error while loading the OAuth token [${token}] (invalid_grant). Run \`gleneseo-helpers gmail-authorize\` to authorize again.`,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with a distinct exit code naming gmail-authorize when the OAuth token is missing, without creating the database",
+    () =>
+      Effect.gen(function* () {
+        const error = new GmailTokenMissingError({ tokenPath: token });
+        const doubles = makeDoubles({ loadClient: () => Effect.fail(error) });
+
+        const failure = yield* handleGmailCommand(
+          senders,
+          Option.some(credentials),
+          Option.some(db),
+          Option.some(token),
+          Option.none(),
+          false,
+          timeoutSeconds,
+        ).pipe(provideDoubles(doubles, []), Effect.flip);
+
+        expect(doubles.getSavedIds).not.toHaveBeenCalled();
+        expect(doubles.saveEmails).not.toHaveBeenCalled();
+        expect(failure).toStrictEqual(error);
+        expect(Runtime.getErrorExitCode(failure)).toBe(53);
+        assert.deepStrictEqual((yield* TestConsole.errorLines).slice(-1), [
+          `❌ Could not find the OAuth token [${token}]. Run \`gleneseo-helpers gmail-authorize\` first.`,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should tell the user to run gmail-authorize when Google rejects an expired authorization while searching",
+    () =>
+      Effect.gen(function* () {
+        const error = new GmailListError({ cause: new Error("invalid_grant") });
+        const doubles = makeDoubles({
+          listMessageIds: () => Effect.fail(error),
+        });
+
+        yield* handleGmailCommand(
+          senders,
+          Option.some(credentials),
+          Option.some(db),
+          Option.some(token),
+          Option.none(),
+          false,
+          timeoutSeconds,
+        ).pipe(provideDoubles(doubles, []), Effect.flip);
+
+        assert.deepStrictEqual((yield* TestConsole.errorLines).slice(-1), [
+          "❌ Error while searching Gmail (invalid_grant). Authorization expired. Run `gleneseo-helpers gmail-authorize`.",
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should tell the user to run gmail-authorize when Google rejects an expired authorization while fetching",
+    () =>
+      Effect.gen(function* () {
+        const error = new GmailFetchError({
+          messageId: "new",
+          cause: new Error("invalid_grant"),
+        });
+        const doubles = makeDoubles({ fetchEmails: () => Effect.fail(error) });
+
+        yield* handleGmailCommand(
+          senders,
+          Option.some(credentials),
+          Option.some(db),
+          Option.some(token),
+          Option.none(),
+          false,
+          timeoutSeconds,
+        ).pipe(provideDoubles(doubles, []), Effect.flip);
+
+        assert.deepStrictEqual((yield* TestConsole.errorLines).slice(-1), [
+          "❌ Error while fetching message [new] (invalid_grant). Authorization expired. Run `gleneseo-helpers gmail-authorize`.",
         ]);
       }),
   );
@@ -548,7 +628,7 @@ describe("handleGmailCommand", () => {
   );
 
   it.effect(
-    "should fail with a distinct exit code on a database failure after authorizing and logging it",
+    "should fail with a distinct exit code on a database failure after loading the token and logging it",
     () =>
       Effect.gen(function* () {
         const error = new EmailStoreError({
@@ -567,7 +647,7 @@ describe("handleGmailCommand", () => {
           timeoutSeconds,
         ).pipe(provideDoubles(doubles, []), Effect.flip);
 
-        expect(doubles.authorize).toHaveBeenCalledOnce();
+        expect(doubles.loadClient).toHaveBeenCalledOnce();
         expect(doubles.listMessageIds).not.toHaveBeenCalled();
         expect(failure).toStrictEqual(error);
         expect(Runtime.getErrorExitCode(failure)).toBe(60);

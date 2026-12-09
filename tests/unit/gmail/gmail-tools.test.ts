@@ -17,7 +17,8 @@ import {
   PlatformError,
   Record,
 } from "effect";
-import { TestClock, TestConsole } from "effect/testing";
+import { authenticate } from "@google-cloud/local-auth";
+import { TestClock } from "effect/testing";
 import { type Auth, google } from "googleapis";
 import GmailTools from "../../../src/gmail/gmail-tools.js";
 import FilePath from "../../../src/helpers/file-path.js";
@@ -35,35 +36,74 @@ const credentials = JSON.stringify({
 });
 
 /**
- * Authorizes against a file system holding only the given files, so no
- * network call or browser consent flow happens as long as a token is cached
+ * A file system holding only the given files, recording what is written and
+ * created so tests can check that nothing was
  */
-const authorize = (files: Record<string, string>) =>
-  Effect.gen(function* () {
-    const gmailTools = yield* GmailTools;
-    return yield* gmailTools.authorize(credentialsPath, tokenPath);
-  }).pipe(
-    Effect.provide(
-      GmailTools.layer.pipe(
-        Layer.provide(
-          FileSystem.layerNoop({
-            readFileString: (path) =>
-              path in files
-                ? Effect.succeed(files[path] ?? "")
-                : Effect.fail(
-                    PlatformError.systemError({
-                      _tag: "NotFound",
-                      module: "FileSystem",
-                      method: "readFileString",
-                      pathOrDescriptor: path,
-                    }),
-                  ),
-          }),
-        ),
-        Layer.provide(Path.layer),
-      ),
-    ),
+const makeFileSystem = (files: Record<string, string>) => {
+  const writeFileString = vi.fn<FileSystem.FileSystem["writeFileString"]>(
+    () => Effect.void,
   );
+  const makeDirectory = vi.fn<FileSystem.FileSystem["makeDirectory"]>(
+    () => Effect.void,
+  );
+  const layer = GmailTools.layer.pipe(
+    Layer.provide(
+      FileSystem.layerNoop({
+        readFileString: (path) =>
+          path in files
+            ? Effect.succeed(files[path] ?? "")
+            : Effect.fail(
+                PlatformError.systemError({
+                  _tag: "NotFound",
+                  module: "FileSystem",
+                  method: "readFileString",
+                  pathOrDescriptor: path,
+                }),
+              ),
+        writeFileString,
+        makeDirectory,
+      }),
+    ),
+    Layer.provide(Path.layer),
+  );
+  return { layer, writeFileString, makeDirectory };
+};
+
+/**
+ * Loads the client against a file system holding only the given files, so no
+ * network call or browser consent flow happens
+ */
+const loadClient = (files: Record<string, string>) => {
+  const fileSystem = makeFileSystem(files);
+  return {
+    ...fileSystem,
+    effect: Effect.gen(function* () {
+      const gmailTools = yield* GmailTools;
+      return yield* gmailTools.loadClient(credentialsPath, tokenPath);
+    }).pipe(Effect.provide(fileSystem.layer)),
+  };
+};
+
+const consentTimeout = Duration.minutes(5);
+
+/**
+ * Requests a token against a file system holding only the given files; the
+ * browser consent flow is whatever the mocked `authenticate` does
+ */
+const requestToken = (files: Record<string, string>) => {
+  const fileSystem = makeFileSystem(files);
+  return {
+    ...fileSystem,
+    effect: Effect.gen(function* () {
+      const gmailTools = yield* GmailTools;
+      return yield* gmailTools.requestToken(
+        credentialsPath,
+        tokenPath,
+        consentTimeout,
+      );
+    }).pipe(Effect.provide(fileSystem.layer)),
+  };
+};
 
 /**
  * A Gmail API response, an error to reject the request with, `pending` for a
@@ -165,17 +205,17 @@ const fetchEmails = (auth: Auth.OAuth2Client, ids: readonly string[]) =>
   }).pipe(Effect.provide(NoFileSystemLayer));
 
 describe("GmailTools", () => {
-  describe("authorize", () => {
-    it.effect("should use the cached token when it is valid", () =>
+  describe("loadClient", () => {
+    it.effect("should build a client from the saved token", () =>
       Effect.gen(function* () {
-        const client = yield* authorize({
+        const client = yield* loadClient({
           [credentialsPath]: credentials,
           [tokenPath]: JSON.stringify({
             access_token: "access",
             refresh_token: "refresh",
             expiry_date: 1,
           }),
-        });
+        }).effect;
 
         assert.deepStrictEqual(client.credentials, {
           access_token: "access",
@@ -186,13 +226,32 @@ describe("GmailTools", () => {
     );
 
     it.effect(
+      "should fail with a GmailTokenMissingError naming the token file, without opening the browser or writing, when there is no token file",
+      () =>
+        Effect.gen(function* () {
+          vi.mocked(authenticate).mockClear();
+          const subject = loadClient({ [credentialsPath]: credentials });
+
+          const failure = yield* subject.effect.pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailTokenMissingError");
+          if (failure._tag === "GmailTokenMissingError") {
+            assert.strictEqual(failure.tokenPath, tokenPath);
+          }
+          expect(authenticate).not.toHaveBeenCalled();
+          expect(subject.writeFileString).not.toHaveBeenCalled();
+          expect(subject.makeDirectory).not.toHaveBeenCalled();
+        }),
+    );
+
+    it.effect(
       "should fail with a GmailAuthError naming the token file when the token is not valid JSON",
       () =>
         Effect.gen(function* () {
-          const failure = yield* authorize({
+          const failure = yield* loadClient({
             [credentialsPath]: credentials,
             [tokenPath]: "not json",
-          }).pipe(Effect.flip);
+          }).effect.pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailAuthError");
           if (failure._tag === "GmailAuthError") {
@@ -206,10 +265,10 @@ describe("GmailTools", () => {
       "should fail with a GmailAuthError when the token is not shaped like a token",
       () =>
         Effect.gen(function* () {
-          const failure = yield* authorize({
+          const failure = yield* loadClient({
             [credentialsPath]: credentials,
             [tokenPath]: JSON.stringify({ expiry_date: "soon" }),
-          }).pipe(Effect.flip);
+          }).effect.pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailAuthError");
         }),
@@ -219,9 +278,9 @@ describe("GmailTools", () => {
       "should fail with a CredentialsReadError when the credentials file is not valid JSON",
       () =>
         Effect.gen(function* () {
-          const failure = yield* authorize({
+          const failure = yield* loadClient({
             [credentialsPath]: "not json",
-          }).pipe(Effect.flip);
+          }).effect.pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "CredentialsReadError");
         }),
@@ -231,21 +290,81 @@ describe("GmailTools", () => {
       "should fail with a CredentialsReadError when the credentials file has neither an installed nor a web client",
       () =>
         Effect.gen(function* () {
-          const failure = yield* authorize({
+          const failure = yield* loadClient({
             [credentialsPath]: JSON.stringify({}),
-          }).pipe(Effect.flip);
+          }).effect.pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "CredentialsReadError");
         }),
     );
+  });
 
+  describe("requestToken", () => {
     it.effect(
-      "should fail with a GmailAuthError wrapping a timeout when browser consent takes longer than 5 minutes",
+      "should create the Data directory and save the token with owner-only permissions after consent",
       () =>
         Effect.gen(function* () {
-          const fiber = yield* authorize({
+          vi.mocked(authenticate).mockResolvedValueOnce({
+            credentials: { access_token: "access", refresh_token: "refresh" },
+          } as Awaited<ReturnType<typeof authenticate>>);
+          const subject = requestToken({ [credentialsPath]: credentials });
+
+          yield* subject.effect;
+
+          expect(authenticate).toHaveBeenLastCalledWith({
+            keyfilePath: credentialsPath,
+            scopes: ["https://www.googleapis.com/auth/gmail.readonly"],
+          });
+          expect(subject.makeDirectory).toHaveBeenCalledExactlyOnceWith(
+            "/config",
+            { recursive: true },
+          );
+          expect(subject.writeFileString).toHaveBeenCalledExactlyOnceWith(
+            tokenPath,
+            JSON.stringify({
+              access_token: "access",
+              refresh_token: "refresh",
+            }),
+            { mode: 0o600 },
+          );
+        }),
+    );
+
+    it.effect(
+      "should overwrite the token without reading it when one already exists",
+      () =>
+        Effect.gen(function* () {
+          vi.mocked(authenticate).mockResolvedValueOnce({
+            credentials: { access_token: "new" },
+          } as Awaited<ReturnType<typeof authenticate>>);
+          const subject = requestToken({
             [credentialsPath]: credentials,
-          }).pipe(Effect.flip, Effect.forkChild);
+            [tokenPath]: JSON.stringify({ access_token: "old" }),
+          });
+
+          yield* subject.effect;
+
+          expect(authenticate).toHaveBeenCalled();
+          expect(subject.writeFileString).toHaveBeenCalledExactlyOnceWith(
+            tokenPath,
+            JSON.stringify({ access_token: "new" }),
+            { mode: 0o600 },
+          );
+        }),
+    );
+
+    it.effect(
+      "should fail with a GmailAuthError wrapping a timeout, writing nothing, when consent takes longer than the timeout",
+      () =>
+        Effect.gen(function* () {
+          const subject = requestToken({
+            [credentialsPath]: credentials,
+            [tokenPath]: JSON.stringify({ access_token: "old" }),
+          });
+          const fiber = yield* subject.effect.pipe(
+            Effect.flip,
+            Effect.forkChild,
+          );
           yield* TestClock.adjust(Duration.seconds(299));
           assert.isUndefined(fiber.pollUnsafe());
 
@@ -261,21 +380,65 @@ describe("GmailTools", () => {
               "Gmail consent timed out after 5m",
             );
           }
+          expect(subject.writeFileString).not.toHaveBeenCalled();
+          expect(subject.makeDirectory).not.toHaveBeenCalled();
         }),
     );
 
     it.effect(
-      "should tell the user how long browser consent may take before opening the browser",
+      "should fail with a GmailAuthError, writing nothing, when consent is cancelled",
       () =>
         Effect.gen(function* () {
-          yield* authorize({ [credentialsPath]: credentials }).pipe(
-            Effect.forkChild,
-          );
-          yield* TestClock.adjust(Duration.seconds(1));
+          vi.mocked(authenticate).mockRejectedValueOnce(new Error("denied"));
+          const subject = requestToken({ [credentialsPath]: credentials });
 
-          assert.deepStrictEqual(yield* TestConsole.errorLines, [
-            "Opening browser to authorize Gmail access (waiting up to 5m)...",
-          ]);
+          const failure = yield* subject.effect.pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailAuthError");
+          expect(subject.writeFileString).not.toHaveBeenCalled();
+        }),
+    );
+
+    it.effect(
+      "should fail with a GmailAuthError naming the token file when the token can't be written",
+      () =>
+        Effect.gen(function* () {
+          vi.mocked(authenticate).mockResolvedValueOnce({
+            credentials: { access_token: "access" },
+          } as Awaited<ReturnType<typeof authenticate>>);
+          const subject = requestToken({ [credentialsPath]: credentials });
+          subject.writeFileString.mockReturnValue(
+            Effect.fail(
+              PlatformError.systemError({
+                _tag: "PermissionDenied",
+                module: "FileSystem",
+                method: "writeFileString",
+                pathOrDescriptor: tokenPath,
+              }),
+            ),
+          );
+
+          const failure = yield* subject.effect.pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailAuthError");
+          if (failure._tag === "GmailAuthError") {
+            assert.strictEqual(failure.tokenPath, tokenPath);
+          }
+        }),
+    );
+
+    it.effect(
+      "should fail with a CredentialsReadError without opening the browser when the credentials file is not valid JSON",
+      () =>
+        Effect.gen(function* () {
+          vi.mocked(authenticate).mockClear();
+
+          const failure = yield* requestToken({
+            [credentialsPath]: "not json",
+          }).effect.pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "CredentialsReadError");
+          expect(authenticate).not.toHaveBeenCalled();
         }),
     );
   });

@@ -3,7 +3,9 @@ import handleGmailCommand from "../command-handlers/handle-gmail-command.js";
 import FilePath from "../../helpers/file-path.js";
 import Sender from "../../helpers/sender.js";
 import TimeoutSeconds from "../../helpers/timeout-seconds.js";
+import credentialsFlag from "./helpers/credentials-flag.js";
 import timeoutFlag from "./helpers/timeout-flag.js";
+import tokenFlag from "./helpers/token-flag.js";
 
 const senders = Flag.String("sender").pipe(
   Flag.withSchema(Sender),
@@ -14,30 +16,12 @@ const senders = Flag.String("sender").pipe(
   ),
 );
 
-const credentials = Flag.File("credentials").pipe(
-  Flag.withSchema(FilePath),
-  Flag.withAlias("c"),
-  Flag.optional,
-  Flag.withDescription(
-    "The path to the OAuth2 credentials JSON file (default: gleneseo-helpers/gmail.json in $XDG_CONFIG_HOME, or ~/.config if unset)",
-  ),
-);
-
 const database = Flag.File("database").pipe(
   Flag.withSchema(FilePath),
   Flag.withAlias("d"),
   Flag.optional,
   Flag.withDescription(
     "The SQLite file to write emails to (default: gleneseo-helpers/gmail.sqlite in $XDG_DATA_HOME, or ~/.local/share if unset)",
-  ),
-);
-
-const token = Flag.File("token").pipe(
-  Flag.withSchema(FilePath),
-  Flag.withAlias("t"),
-  Flag.optional,
-  Flag.withDescription(
-    "Where to cache the OAuth token (default: gleneseo-helpers/gmail-token.json in $XDG_DATA_HOME, or ~/.local/share if unset)",
   ),
 );
 
@@ -62,7 +46,15 @@ const timeoutSeconds = timeoutFlag(TimeoutSeconds.make(10), "Gmail");
 
 const gmailCommand = Command.make(
   "gmail",
-  { senders, credentials, database, token, output, quiet, timeoutSeconds },
+  {
+    senders,
+    credentials: credentialsFlag,
+    database,
+    token: tokenFlag,
+    output,
+    quiet,
+    timeoutSeconds,
+  },
   ({ senders, credentials, database, token, output, quiet, timeoutSeconds }) =>
     handleGmailCommand(
       senders,
@@ -75,7 +67,7 @@ const gmailCommand = Command.make(
     ),
 ).pipe(
   Command.withDescription(
-    "Download inbox emails from the given senders into SQLite and print them as a table",
+    "Download inbox emails from the given senders into SQLite and print them as a table, using the OAuth token saved by gmail-authorize",
   ),
 );
 

@@ -1,7 +1,7 @@
 import { Runtime, Schema } from "effect";
 
 /**
- * Raised when authorizing with Gmail fails, whether reading or writing the cached token or running the browser consent flow
+ * Raised when authorizing with Gmail fails: reading the OAuth token, or running the browser consent flow and saving the OAuth token
  */
 class GmailAuthError extends Schema.TaggedError<GmailAuthError>()(
   "GmailAuthError",

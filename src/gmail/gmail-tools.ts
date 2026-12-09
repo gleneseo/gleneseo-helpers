@@ -1,7 +1,6 @@
 import { authenticate } from "@google-cloud/local-auth";
 import {
   Array,
-  Console,
   Context,
   Duration,
   Effect,
@@ -20,6 +19,7 @@ import CredentialsReadError from "./credentials-read-error.js";
 import GmailAuthError from "./gmail-auth-error.js";
 import GmailFetchError from "./gmail-fetch-error.js";
 import GmailListError from "./gmail-list-error.js";
+import GmailTokenMissingError from "./gmail-token-missing-error.js";
 import type Email from "../helpers/email.js";
 import orEmpty from "../helpers/or-empty.js";
 import orEmptyArray from "../helpers/or-empty-array.js";
@@ -30,11 +30,6 @@ import tryRequest from "../helpers/try-request.js";
 const SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"];
 const MAX_RESULTS_PER_PAGE = 500;
 const FETCH_CONCURRENCY = 5;
-/**
- * How long to wait for the user to finish the browser consent flow. Fixed
- * rather than set by `--timeout`, since it waits on a person, not a server.
- */
-const CONSENT_TIMEOUT = Duration.minutes(5);
 
 const ClientSecrets = Schema.Struct({
   client_id: Schema.String,
@@ -50,7 +45,7 @@ const CredentialsFile = Schema.Union([
 const NullableString = Schema.optionalKey(Schema.NullOr(Schema.String));
 
 /**
- * The cached OAuth token, as written after the browser consent flow
+ * The saved OAuth token, as written after the browser consent flow
  */
 const Token = Schema.Struct({
   access_token: NullableString,
@@ -93,21 +88,37 @@ class GmailTools extends Context.Service<
   GmailTools,
   {
     /**
-     * Creates a Gmail auth client from a Google OAuth client file, scoped to
-     * read-only access. The OAuth token is cached in `tokenPath`; if there is
-     * none, the browser opens for the user to consent, waiting up to 5 minutes,
-     * and the token is saved there for later runs.
+     * Authorizes: opens the browser for the user to consent to read-only
+     * Gmail access, waiting up to the timeout, then saves the OAuth token
+     * (owner-only, creating its directory if needed), overwriting any existing
+     * one. Nothing is written unless consent succeeds.
      *
      * @param credentialsPath - Path to the Google OAuth client JSON file
-     * @param tokenPath - Path of the cached OAuth token
-     * @returns An Effect that resolves to the authorized client
+     * @param tokenPath - Path to save the OAuth token to
+     * @param timeout - Maximum time to wait for the user to consent
+     * @returns An Effect that resolves once the OAuth token is saved
      */
-    readonly authorize: (
+    readonly requestToken: (
+      credentialsPath: typeof FilePath.Type,
+      tokenPath: typeof FilePath.Type,
+      timeout: Duration.Duration,
+    ) => Effect.Effect<void, CredentialsReadError | GmailAuthError>;
+
+    /**
+     * Creates a Gmail auth client from a Google OAuth client file and the
+     * saved OAuth token. Never opens a browser and never writes any file.
+     *
+     * @param credentialsPath - Path to the Google OAuth client JSON file
+     * @param tokenPath - Path of the saved OAuth token
+     * @returns An Effect that resolves to the client, or fails with
+     * `GmailTokenMissingError` when there is no token file
+     */
+    readonly loadClient: (
       credentialsPath: typeof FilePath.Type,
       tokenPath: typeof FilePath.Type,
     ) => Effect.Effect<
       Auth.OAuth2Client,
-      CredentialsReadError | GmailAuthError
+      CredentialsReadError | GmailAuthError | GmailTokenMissingError
     >;
 
     /**
@@ -162,7 +173,7 @@ class GmailTools extends Context.Service<
         );
 
       /**
-       * Reads the cached token, or `none` if there is none yet; a token file
+       * Reads the saved token, or `none` if there is none; a token file
        * that is not valid JSON or not shaped like a token fails with a
        * `SchemaError`
        */
@@ -179,31 +190,12 @@ class GmailTools extends Context.Service<
           ),
         );
 
-      const authorize = Effect.fn("gmail-tools.authorize")(function* (
+      const requestToken = Effect.fn("gmail-tools.request-token")(function* (
         credentialsPath: typeof FilePath.Type,
         tokenPath: typeof FilePath.Type,
+        timeout: Duration.Duration,
       ) {
-        const secrets = yield* readCredentials(credentialsPath);
-        const client = new google.auth.OAuth2(
-          secrets.client_id,
-          secrets.client_secret,
-          Option.fromNullishOr(secrets.redirect_uris).pipe(
-            Option.flatMap(Array.head),
-            Option.getOrUndefined,
-          ),
-        );
-
-        const token = yield* readToken(tokenPath).pipe(
-          Effect.mapError((cause) => new GmailAuthError({ tokenPath, cause })),
-        );
-        if (Option.isSome(token)) {
-          client.setCredentials(token.value);
-          return client;
-        }
-
-        yield* Console.error(
-          `Opening browser to authorize Gmail access (waiting up to ${Duration.format(CONSENT_TIMEOUT)})...`,
-        );
+        yield* readCredentials(credentialsPath);
         // `authenticate` takes no signal, so a timeout fails the Effect but its
         // local callback server may keep running until the process exits
         const { credentials } = yield* tryRequest({
@@ -211,13 +203,8 @@ class GmailTools extends Context.Service<
             authenticate({ keyfilePath: credentialsPath, scopes: SCOPES }),
           label: RequestLabel.make("Gmail consent"),
           toError: (cause) => new GmailAuthError({ tokenPath, cause }),
-          timeout: CONSENT_TIMEOUT,
+          timeout,
         });
-        // `local-auth` bundles a different google-auth-library version than
-        // `googleapis`, so its client is structurally incompatible with
-        // `google.gmail()`. The credentials are plain data, so transfer them
-        // to a native client instead.
-        client.setCredentials(credentials);
         yield* fs
           .makeDirectory(path.dirname(tokenPath), { recursive: true })
           .pipe(
@@ -230,6 +217,28 @@ class GmailTools extends Context.Service<
               (cause) => new GmailAuthError({ tokenPath, cause }),
             ),
           );
+      });
+
+      const loadClient = Effect.fn("gmail-tools.load-client")(function* (
+        credentialsPath: typeof FilePath.Type,
+        tokenPath: typeof FilePath.Type,
+      ) {
+        const secrets = yield* readCredentials(credentialsPath);
+        const token = yield* readToken(tokenPath).pipe(
+          Effect.mapError((cause) => new GmailAuthError({ tokenPath, cause })),
+        );
+        if (Option.isNone(token)) {
+          return yield* new GmailTokenMissingError({ tokenPath });
+        }
+        const client = new google.auth.OAuth2(
+          secrets.client_id,
+          secrets.client_secret,
+          Option.fromNullishOr(secrets.redirect_uris).pipe(
+            Option.flatMap(Array.head),
+            Option.getOrUndefined,
+          ),
+        );
+        client.setCredentials(token.value);
         return client;
       });
 
@@ -351,7 +360,12 @@ class GmailTools extends Context.Service<
         );
       });
 
-      return GmailTools.of({ authorize, listMessageIds, fetchEmails });
+      return GmailTools.of({
+        requestToken,
+        loadClient,
+        listMessageIds,
+        fetchEmails,
+      });
     }),
   );
 }
