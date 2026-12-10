@@ -18,7 +18,7 @@ const messageId = Argument.String("gmail-message-id").pipe(
 const label = Argument.String("label").pipe(
   Argument.withSchema(LabelName),
   Argument.withDescription(
-    "The full name of an existing user-created Gmail label, matched exactly (e.g. Professional/Jobs)",
+    "The full name of an existing Label (a user-created Gmail label), matched exactly (e.g. Professional/Jobs)",
   ),
 );
 
@@ -47,7 +47,7 @@ const gmailLabelCommand = Command.make(
     ),
 ).pipe(
   Command.withDescription(
-    "Add an existing user-created Gmail label to a message, using the OAuth token saved by gmail-authorize",
+    "Add an existing Label (a user-created Gmail label) to a message, using the OAuth token saved by gmail-authorize",
   ),
 );
 

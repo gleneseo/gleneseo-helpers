@@ -120,7 +120,7 @@ const run = (doubles: ReturnType<typeof makeDoubles>, quiet = false) =>
 
 describe("handleGmailLabelCommand", () => {
   it.effect(
-    "should add the label found by name to the message and log one status line to standard error only",
+    "should add the Label found by name to the message and log one status line to standard error only",
     () =>
       Effect.gen(function* () {
         const doubles = makeDoubles();
@@ -146,7 +146,7 @@ describe("handleGmailLabelCommand", () => {
           Duration.seconds(timeoutSeconds),
         );
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
-          `Added label "processed" to message msg-1`,
+          `Added Label "processed" to message msg-1`,
         ]);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
       }),
@@ -309,7 +309,7 @@ describe("handleGmailLabelCommand", () => {
       );
     }
 
-    it.effect("should not add any label when the Label is not found", () =>
+    it.effect("should not add any Label when the Label is not found", () =>
       Effect.gen(function* () {
         const doubles = makeDoubles({
           stage: "findLabelId",

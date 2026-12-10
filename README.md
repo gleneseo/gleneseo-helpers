@@ -7,7 +7,7 @@ A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-h
 | `job-postings`         | Downloads a Google Sheet of job postings, sorts it, and prints it to standard out as CSV |
 | `gmail`                | Downloads inbox emails into SQLite and prints them to standard out as a table            |
 | `gmail-authorize`      | Opens the browser consent page and saves the OAuth token that `gmail` uses               |
-| `gmail-label`          | Adds an existing user-created Gmail label to a message                                   |
+| `gmail-label`          | Adds an existing Label to a message                                                      |
 | `validate-preferences` | Checks that the Preferences file at the given path exists and contains valid JSON        |
 | `help`                 | Shows the application help                                                               |
 
@@ -111,7 +111,7 @@ Downloads inbox emails from one or more senders (an address like `jobs@example.c
 npm start -- gmail [flags]
 ```
 
-The subcommand only reads your mail: it never modifies or deletes it. (The token it uses is authorized with the `gmail.modify` scope, so that the [`gmail-label`](#gmail-label) Helper can add existing labels; `gmail-authorize` is what requests it.) Progress messages are logged to standard error, keeping standard out free for the table. It only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser: without a token it fails with `GmailTokenMissingError` (exit `53`) and tells you to run `gmail-authorize`.
+The subcommand only reads your mail: it never modifies or deletes it. (The token it uses is authorized with the `gmail.modify` scope, so that the [`gmail-label`](#gmail-label) Helper can add existing Labels; `gmail-authorize` is what requests it.) Progress messages are logged to standard error, keeping standard out free for the table. It only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser: without a token it fails with `GmailTokenMissingError` (exit `53`) and tells you to run `gmail-authorize`.
 
 **File lookup.** The OAuth2 credentials file is found like the `job-postings` key file: `--credentials` if given, otherwise `gleneseo-helpers/gmail.json` in the Config directory, failing if no regular file exists there. The OAuth token and the SQLite database are generated data, so they default to `gleneseo-helpers/gmail-token.json` and `gleneseo-helpers/gmail.sqlite` in the Data directory: `$XDG_DATA_HOME`, falling back to `~/.local/share` when it is unset, empty, or not an absolute path. The token is written by `gmail-authorize`, and the database is only created after the token loads, so a run without a token doesn't leave an empty database behind.
 
@@ -185,9 +185,9 @@ Authorizes: opens your browser to a Google consent page and saves the OAuth toke
 npm start -- gmail-authorize [flags]
 ```
 
-Choose the test user, click **Advanced → Go to <app name> (unsafe)** past the "Google hasn't verified this app" warning (expected, since you created the app), and approve access to read and modify your mail (the `gmail.modify` scope, which lets Helpers add existing labels to messages but not permanently delete mail or send mail) before `--timeout` runs out. While the consent screen is in "Testing" status, Google expires the token after about 7 days; run `gmail-authorize` again to re-authorize.
+Choose the test user, click **Advanced → Go to <app name> (unsafe)** past the "Google hasn't verified this app" warning (expected, since you created the app), and approve access to read and modify your mail (the `gmail.modify` scope, which lets Helpers add existing Labels to messages but not permanently delete mail or send mail) before `--timeout` runs out. While the consent screen is in "Testing" status, Google expires the token after about 7 days; run `gmail-authorize` again to re-authorize.
 
-A token saved before this scope change only has read access, so rerun `gmail-authorize` once to get one that can add labels.
+A token saved before this scope change only has read access, so rerun `gmail-authorize` once to get one that can add Labels.
 
 Progress and the final `✅ Saved OAuth token to [path].` line go to standard error; nothing is printed to standard out. The Data directory is created if needed and the token is saved with owner-only permissions.
 
@@ -206,7 +206,7 @@ Adds an existing user-created Gmail label (a Label) to one message, given its Gm
 npm start -- gmail-label <gmail-message-id> <label> [flags]
 ```
 
-Like `gmail`, it only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser. The token needs the `gmail.modify` scope; a token saved before that scope was requested fails with `GmailInsufficientScopeError` (exit `57`), which tells you to delete the token file and run `gmail-authorize` again. The `Added label "<label>" to message <id>` status line goes to standard error; nothing is printed to standard out.
+Like `gmail`, it only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser. The token needs the `gmail.modify` scope; a token saved before that scope was requested fails with `GmailInsufficientScopeError` (exit `57`), which tells you to delete the token file and run `gmail-authorize` again. The `Added Label "<label>" to message <id>` status line goes to standard error; nothing is printed to standard out.
 
 | Flag                  | Description                                                     | Default                                              |
 | --------------------- | --------------------------------------------------------------- | ---------------------------------------------------- |

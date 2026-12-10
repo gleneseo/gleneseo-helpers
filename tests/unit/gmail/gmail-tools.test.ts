@@ -783,7 +783,7 @@ describe("GmailTools", () => {
       },
     };
 
-    it.effect("should resolve the ID of the user label with that name", () =>
+    it.effect("should resolve the ID of the Label with that name", () =>
       Effect.gen(function* () {
         const auth = fakeAuth(() => labels);
 
@@ -793,7 +793,7 @@ describe("GmailTools", () => {
       }),
     );
 
-    it.effect("should match a nested label by its full path", () =>
+    it.effect("should match a nested Label by its full path", () =>
       Effect.gen(function* () {
         const auth = fakeAuth(() => labels);
 
@@ -818,7 +818,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelNotFoundError naming the label when no label has that name, never creating one",
+      "should fail with a GmailLabelNotFoundError naming the Label when no label has that name, never creating one",
       () =>
         Effect.gen(function* () {
           const requested: string[] = [];
@@ -882,7 +882,7 @@ describe("GmailTools", () => {
 
   describe("addLabel", () => {
     it.effect(
-      "should ask Gmail to add only that label to only that message",
+      "should ask Gmail to add only that Label to only that message",
       () =>
         Effect.gen(function* () {
           const requests: { url: string; body: unknown }[] = [];
@@ -902,7 +902,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should succeed each time when the message already has the label",
+      "should succeed each time when the message already has the Label",
       () =>
         Effect.gen(function* () {
           const auth = fakeAuth(() => ({ data: { id: "msg-1" } }));

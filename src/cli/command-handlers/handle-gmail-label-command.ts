@@ -99,7 +99,7 @@ const handleGmailLabelCommand: (
     );
 
     if (!quiet) {
-      yield* Console.error(`Added label "${label}" to message ${messageId}`);
+      yield* Console.error(`Added Label "${label}" to message ${messageId}`);
     }
   },
   (self, messageId, label) =>

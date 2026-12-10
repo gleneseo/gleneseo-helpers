@@ -18,7 +18,7 @@ describe("GmailLabelNotFoundError", () => {
     expect(error[Runtime.errorReported]).toBe(false);
   });
 
-  it("should expose the label name", () => {
+  it("should expose the Label name", () => {
     expect(make().label).toBe("processed");
   });
 });
