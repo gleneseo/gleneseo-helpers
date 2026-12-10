@@ -76,14 +76,14 @@ An ASCII banner prints before the command runs, but only on an interactive termi
 
 Progress messages are logged to standard error, keeping standard out free for the CSV data.
 
-| Argument/Flag   | Description                                                   | Default                              |
-| --------------- | ------------------------------------------------------------- | ------------------------------------ |
-| `--key`, `-k`   | Path to the Google service account JSON key file              | `gleneseo-helpers/job-postings.json` |
-| `--folder`      | The Google Drive folder that contains the Job Postings sheet  | `Claude`                             |
-| `--file`        | The file name of the Job Postings sheet                       | `Job Postings`                       |
-| `--tab`, `-t`   | The 0-based position of the tab to read                       | `0`                                  |
-| `--quiet`, `-q` | Suppress the banner and status messages; runtime errors print | `false`                              |
-| `--timeout`     | Network request timeout, in seconds, for each Google API call | `5`                                  |
+| Argument/Flag   | Description                                                   | Default                                                 |
+| --------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| `--key`, `-k`   | The path to the Google service account JSON key file          | `gleneseo-helpers/job-postings.json` (Config directory) |
+| `--folder`      | The Google Drive folder that contains the Job Postings sheet  | `Claude`                                                |
+| `--file`        | The file name of the Job Postings sheet                       | `Job Postings`                                          |
+| `--tab`, `-t`   | The 0-based position of the tab to read                       | `0`                                                     |
+| `--quiet`, `-q` | Suppress the banner and status messages                       | `false`                                                 |
+| `--timeout`     | Network request timeout, in seconds, for each Google API call | `5`                                                     |
 
 For example, to read the second tab of a file named `Applications` in a folder named `2026 Search`, and redirect the CSV to `applications.csv`:
 
@@ -113,17 +113,19 @@ npm start -- gmail [flags]
 
 The subcommand only reads your mail: it never modifies or deletes it. (The token it uses is authorized with the `gmail.modify` scope, so that the [`gmail-label`](#gmail-label) Helper can add existing Labels; `gmail-authorize` is what requests it.) Progress messages are logged to standard error, keeping standard out free for the table. It only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser: without a token it fails with `GmailTokenMissingError` (exit `53`) and tells you to run `gmail-authorize`.
 
+**Senders and output.** `--sender` becomes `from:` in the Gmail search, and an email from any of the senders matches. `--output` creates the directory (and any missing parents) only when there are emails to save, and writes the files directly in it.
+
 **File lookup.** The OAuth2 credentials file is found like the `job-postings` key file: `--credentials` if given, otherwise `gleneseo-helpers/gmail.json` in the Config directory, failing if no regular file exists there. The OAuth token and the SQLite database are generated data, so they default to `gleneseo-helpers/gmail-token.json` and `gleneseo-helpers/gmail.sqlite` in the Data directory: `$XDG_DATA_HOME`, falling back to `~/.local/share` when it is unset, empty, or not an absolute path. The token is written by `gmail-authorize`, and the database is only created after the token loads, so a run without a token doesn't leave an empty database behind.
 
-| Flag                  | Description                                                                                                                                                                                                                                                                                  | Default                                              |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `--sender`, `-s`      | An email address or domain to search for (`from:` in Gmail). Repeat it for several senders; an email from any of them matches. Without it, every inbox email is downloaded.                                                                                                                  | —                                                    |
-| `--credentials`, `-c` | Path to the OAuth2 credentials JSON file                                                                                                                                                                                                                                                     | `gleneseo-helpers/gmail.json`                        |
-| `--database`, `-d`    | The SQLite file to write emails to                                                                                                                                                                                                                                                           | `gleneseo-helpers/gmail.sqlite` (Data directory)     |
-| `--token`, `-t`       | Where the OAuth token is read from (saved by `gmail-authorize`)                                                                                                                                                                                                                              | `gleneseo-helpers/gmail-token.json` (Data directory) |
-| `--output[=dir]`      | Also save each email as `<Gmail message ID> - <subject>.txt` (`.html` if it has only an HTML body) directly in `dir`, including emails already in the database. The directory (and any missing parents) is only created when there are emails to save. The directory must be given with `=`. | off; `output` when the flag has no directory         |
-| `--quiet`, `-q`       | Suppress the banner and status messages; runtime errors print                                                                                                                                                                                                                                | `false`                                              |
-| `--timeout`           | Network request timeout, in seconds, for each Gmail API call.                                                                                                                                                                                                                                | `10`                                                 |
+| Flag                  | Description                                                                                                                                                                              | Default                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `--sender`, `-s`      | An email address or domain to download emails from (e.g. ziprecruiter.com); repeat for several senders; omit to download every inbox email                                               | —                                                    |
+| `--credentials`, `-c` | The path to the OAuth2 credentials JSON file                                                                                                                                             | `gleneseo-helpers/gmail.json` (Config directory)     |
+| `--database`, `-d`    | The SQLite file to write emails to                                                                                                                                                       | `gleneseo-helpers/gmail.sqlite` (Data directory)     |
+| `--token`, `-t`       | Where the OAuth token is saved by `gmail-authorize` and read by `gmail` and `gmail-label`                                                                                                | `gleneseo-helpers/gmail-token.json` (Data directory) |
+| `--output[=dir]`      | Also save each email as `<Gmail message ID> - <subject>.txt` (`.html` if it has only an HTML body) in a directory, including emails already in the database; give it as `--output=<dir>` | off; `output` when the flag has no directory         |
+| `--quiet`, `-q`       | Suppress the banner and status messages                                                                                                                                                  | `false`                                              |
+| `--timeout`           | Network request timeout, in seconds, for each Gmail API call                                                                                                                             | `10`                                                 |
 
 For example:
 
@@ -154,9 +156,9 @@ npm start -- validate-preferences ./preferences.json
 
 A missing or unreadable file fails with `PreferencesFileReadError` (exit `70`), and a file that is not valid JSON fails with `PreferencesFileParseError` (exit `71`); see [Exit codes](#exit-codes). Pass `--quiet`/`-q` to suppress the banner and the success message, leaving only error output.
 
-| Flag            | Description                            | Default |
-| --------------- | -------------------------------------- | ------- |
-| `--quiet`, `-q` | Suppress the banner and success output | `false` |
+| Flag            | Description                                 | Default |
+| --------------- | ------------------------------------------- | ------- |
+| `--quiet`, `-q` | Suppress the banner and the success message | `false` |
 
 ### Running the compiled CLI
 
@@ -187,16 +189,18 @@ npm start -- gmail-authorize [flags]
 
 Choose the test user, click **Advanced → Go to <app name> (unsafe)** past the "Google hasn't verified this app" warning (expected, since you created the app), and approve access to read and modify your mail (the `gmail.modify` scope, which lets Helpers add existing Labels to messages but not permanently delete mail or send mail) before `--timeout` runs out. While the consent screen is in "Testing" status, Google expires the token after about 7 days; run `gmail-authorize` again to re-authorize.
 
+The OAuth2 credentials file is found as for `gmail`.
+
 A token saved before this scope change only has read access, so rerun `gmail-authorize` once to get one that can add Labels.
 
 Progress and the final `✅ Saved OAuth token to [path].` line go to standard error; nothing is printed to standard out. The Data directory is created if needed and the token is saved with owner-only permissions.
 
-| Flag                  | Description                                                                  | Default                                              |
-| --------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `--credentials`, `-c` | Path to the OAuth2 credentials JSON file, found as for `gmail`               | `gleneseo-helpers/gmail.json`                        |
-| `--token`, `-t`       | Where to save the OAuth token                                                | `gleneseo-helpers/gmail-token.json` (Data directory) |
-| `--quiet`, `-q`       | Suppress the banner and status messages; errors print                        | `false`                                              |
-| `--timeout`           | How long to wait, in seconds, for you to approve in the browser consent page | `300`                                                |
+| Flag                  | Description                                                                               | Default                                              |
+| --------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `--credentials`, `-c` | The path to the OAuth2 credentials JSON file                                              | `gleneseo-helpers/gmail.json` (Config directory)     |
+| `--token`, `-t`       | Where the OAuth token is saved by `gmail-authorize` and read by `gmail` and `gmail-label` | `gleneseo-helpers/gmail-token.json` (Data directory) |
+| `--quiet`, `-q`       | Suppress the banner and status messages                                                   | `false`                                              |
+| `--timeout`           | How long to wait, in seconds, for you to approve in the browser consent page              | `300`                                                |
 
 ### `gmail-label`
 
@@ -206,18 +210,18 @@ Adds an existing user-created Gmail label (a Label) to one message, given its Gm
 npm start -- gmail-label <gmail-message-id> <label> [flags]
 ```
 
-Like `gmail`, it only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser. The token needs the `gmail.modify` scope; a token saved before that scope was requested fails with `GmailInsufficientScopeError` (exit `57`), which tells you to delete the token file and run `gmail-authorize` again. The `Added Label "<label>" to message <id>` status line goes to standard error; nothing is printed to standard out.
+The OAuth2 credentials file is found as for `gmail`. Like `gmail`, it only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser. The token needs the `gmail.modify` scope; a token saved before that scope was requested fails with `GmailInsufficientScopeError` (exit `57`), which tells you to delete the token file and run `gmail-authorize` again. The `Added Label "<label>" to message <id>` status line goes to standard error; nothing is printed to standard out.
 
-| Flag                  | Description                                                     | Default                                              |
-| --------------------- | --------------------------------------------------------------- | ---------------------------------------------------- |
-| `--credentials`, `-c` | Path to the OAuth2 credentials JSON file, found as for `gmail`  | `gleneseo-helpers/gmail.json`                        |
-| `--token`, `-t`       | Where the OAuth token is read from (saved by `gmail-authorize`) | `gleneseo-helpers/gmail-token.json` (Data directory) |
-| `--quiet`, `-q`       | Suppress the banner and status messages; errors print           | `false`                                              |
-| `--timeout`           | Network request timeout, in seconds, for each Gmail API call    | `10`                                                 |
+| Flag                  | Description                                                                               | Default                                              |
+| --------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `--credentials`, `-c` | The path to the OAuth2 credentials JSON file                                              | `gleneseo-helpers/gmail.json` (Config directory)     |
+| `--token`, `-t`       | Where the OAuth token is saved by `gmail-authorize` and read by `gmail` and `gmail-label` | `gleneseo-helpers/gmail-token.json` (Data directory) |
+| `--quiet`, `-q`       | Suppress the banner and status messages                                                   | `false`                                              |
+| `--timeout`           | Network request timeout, in seconds, for each Gmail API call                              | `10`                                                 |
 
 ### Exit codes
 
-Each domain error a subcommand can fail with exits with its own code, so scripts can distinguish failure causes without parsing the printed message:
+Each domain error a subcommand can fail with exits with its own code, so scripts can distinguish failure causes without parsing the printed message. These error messages still print with `--quiet`:
 
 | Exit code | Error                          | Meaning                                                                                     |
 | --------- | ------------------------------ | ------------------------------------------------------------------------------------------- |

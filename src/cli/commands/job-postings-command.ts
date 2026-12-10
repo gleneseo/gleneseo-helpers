@@ -13,7 +13,7 @@ const key = Flag.File("key").pipe(
   Flag.withAlias("k"),
   Flag.optional,
   Flag.withDescription(
-    "The path to the JSON key file (default: gleneseo-helpers/job-postings.json in $XDG_CONFIG_HOME, or ~/.config if unset)",
+    "The path to the Google service account JSON key file (default: gleneseo-helpers/job-postings.json in $XDG_CONFIG_HOME, or ~/.config if unset)",
   ),
 );
 
@@ -40,7 +40,7 @@ const tabIndex = Flag.Int("tab").pipe(
   Flag.withDescription("The 0-based position of the tab to read (default: 0)"),
 );
 
-const quiet = quietFlag("status messages; only runtime errors are printed");
+const quiet = quietFlag("the banner and status messages");
 
 const timeoutSeconds = timeoutFlag(TimeoutSeconds.make(5), "Google");
 
