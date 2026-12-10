@@ -14,15 +14,14 @@ import jobPostingsCommand from "./job-postings-command.js";
 import validatePreferencesCommand from "./validate-preferences-command.js";
 import packageJson from "../../../package.json" with { type: "json" };
 
-type JobPostingsHandlerEffect = ReturnType<typeof handleJobPostingsCommand>;
-type GmailHandlerEffect = ReturnType<typeof handleGmailCommand>;
-type GmailAuthorizeHandlerEffect = ReturnType<
-  typeof handleGmailAuthorizeCommand
->;
-type GmailLabelHandlerEffect = ReturnType<typeof handleGmailLabelCommand>;
-type ValidatePreferencesHandlerEffect = ReturnType<
-  typeof handleValidatePreferencesCommand
->;
+// Every subcommand handler's Effect, so `help` can declare what running any of
+// them may fail with or need
+type HandlerEffect =
+  | ReturnType<typeof handleJobPostingsCommand>
+  | ReturnType<typeof handleGmailCommand>
+  | ReturnType<typeof handleGmailAuthorizeCommand>
+  | ReturnType<typeof handleGmailLabelCommand>
+  | ReturnType<typeof handleValidatePreferencesCommand>;
 
 const helpCommand = Command.make(
   "help",
@@ -32,17 +31,8 @@ const helpCommand = Command.make(
   // body.
   (): Effect.Effect<
     void,
-    | Effect.Error<JobPostingsHandlerEffect>
-    | Effect.Error<GmailHandlerEffect>
-    | Effect.Error<GmailAuthorizeHandlerEffect>
-    | Effect.Error<GmailLabelHandlerEffect>
-    | Effect.Error<ValidatePreferencesHandlerEffect>
-    | CliError.CliError,
-    | Effect.Services<JobPostingsHandlerEffect>
-    | Effect.Services<GmailHandlerEffect>
-    | Effect.Services<GmailAuthorizeHandlerEffect>
-    | Effect.Services<ValidatePreferencesHandlerEffect>
-    | Command.Environment
+    Effect.Error<HandlerEffect> | CliError.CliError,
+    Effect.Services<HandlerEffect> | Command.Environment
   > =>
     printBanner(false).pipe(
       Effect.andThen(
