@@ -9,7 +9,7 @@ import CredentialsReadError from "../../gmail/credentials-read-error.js";
 import GmailAuthError from "../../gmail/gmail-auth-error.js";
 import GmailBuiltInLabelError from "../../gmail/gmail-built-in-label-error.js";
 import GmailInsufficientScopeError from "../../gmail/gmail-insufficient-scope-error.js";
-import GmailLabelError from "../../gmail/gmail-label-error.js";
+import GmailLabelRequestError from "../../gmail/gmail-label-request-error.js";
 import GmailLabelNotFoundError from "../../gmail/gmail-label-not-found-error.js";
 import GmailMessageNotFoundError from "../../gmail/gmail-message-not-found-error.js";
 import GmailTokenMissingError from "../../gmail/gmail-token-missing-error.js";
@@ -32,7 +32,7 @@ type GmailLabelCommandError =
   | GmailAuthError
   | GmailBuiltInLabelError
   | GmailInsufficientScopeError
-  | GmailLabelError
+  | GmailLabelRequestError
   | GmailLabelNotFoundError
   | GmailMessageNotFoundError
   | GmailTokenMissingError;
@@ -119,7 +119,7 @@ const handleGmailLabelCommand: (
           Console.error(
             `❌ Could not find the Gmail message [${e.messageId}]. Check the message ID.`,
           ).pipe(Effect.andThen(() => Effect.fail(e))),
-        GmailLabelError: (e) =>
+        GmailLabelRequestError: (e) =>
           Console.error(
             `❌ Error while adding Label [${label}] to message [${messageId}] in Gmail (${describeCause(e.cause)}). ${retryAdvice(e.cause)}`,
           ).pipe(Effect.andThen(() => Effect.fail(e))),

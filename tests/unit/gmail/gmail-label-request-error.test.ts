@@ -1,12 +1,12 @@
 import { Runtime } from "effect";
 import { describe, expect, it } from "vitest";
-import GmailLabelError from "../../../src/gmail/gmail-label-error.js";
+import GmailLabelRequestError from "../../../src/gmail/gmail-label-request-error.js";
 
-const make = () => new GmailLabelError({ cause: new Error("boom") });
+const make = () => new GmailLabelRequestError({ cause: new Error("boom") });
 
-describe("GmailLabelError", () => {
-  it("should tag itself as GmailLabelError", () => {
-    expect(make()._tag).toBe("GmailLabelError");
+describe("GmailLabelRequestError", () => {
+  it("should tag itself as GmailLabelRequestError", () => {
+    expect(make()._tag).toBe("GmailLabelRequestError");
   });
 
   it("should expose a distinct exit code and skip the default error log", () => {

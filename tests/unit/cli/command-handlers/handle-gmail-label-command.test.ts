@@ -11,7 +11,7 @@ import CredentialsReadError from "../../../../src/gmail/credentials-read-error.j
 import GmailAuthError from "../../../../src/gmail/gmail-auth-error.js";
 import GmailBuiltInLabelError from "../../../../src/gmail/gmail-built-in-label-error.js";
 import GmailInsufficientScopeError from "../../../../src/gmail/gmail-insufficient-scope-error.js";
-import GmailLabelError from "../../../../src/gmail/gmail-label-error.js";
+import GmailLabelRequestError from "../../../../src/gmail/gmail-label-request-error.js";
 import GmailLabelNotFoundError from "../../../../src/gmail/gmail-label-not-found-error.js";
 import GmailMessageNotFoundError from "../../../../src/gmail/gmail-message-not-found-error.js";
 import GmailTokenMissingError from "../../../../src/gmail/gmail-token-missing-error.js";
@@ -276,7 +276,9 @@ describe("handleGmailLabelCommand", () => {
       {
         name: "another Gmail failure while listing labels",
         stage: "findLabelId",
-        error: new GmailLabelError({ cause: new Error("Quota exceeded") }),
+        error: new GmailLabelRequestError({
+          cause: new Error("Quota exceeded"),
+        }),
         exitCode: 58,
         message:
           "❌ Error while adding Label [processed] to message [msg-1] in Gmail (Quota exceeded). Please check your setup and try again.",
@@ -284,7 +286,9 @@ describe("handleGmailLabelCommand", () => {
       {
         name: "an expired authorization while adding the Label",
         stage: "addLabel",
-        error: new GmailLabelError({ cause: new Error("invalid_grant") }),
+        error: new GmailLabelRequestError({
+          cause: new Error("invalid_grant"),
+        }),
         exitCode: 58,
         message:
           "❌ Error while adding Label [processed] to message [msg-1] in Gmail (invalid_grant). Authorization expired. Run `gleneseo-helpers gmail-authorize`.",

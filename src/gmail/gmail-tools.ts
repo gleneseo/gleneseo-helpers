@@ -20,7 +20,7 @@ import GmailAuthError from "./gmail-auth-error.js";
 import GmailBuiltInLabelError from "./gmail-built-in-label-error.js";
 import GmailFetchError from "./gmail-fetch-error.js";
 import GmailInsufficientScopeError from "./gmail-insufficient-scope-error.js";
-import GmailLabelError from "./gmail-label-error.js";
+import GmailLabelRequestError from "./gmail-label-request-error.js";
 import GmailLabelNotFoundError from "./gmail-label-not-found-error.js";
 import GmailListError from "./gmail-list-error.js";
 import GmailMessageNotFoundError from "./gmail-message-not-found-error.js";
@@ -225,7 +225,7 @@ class GmailTools extends Context.Service<
       timeout: Duration.Duration,
     ) => Effect.Effect<
       typeof LabelId.Type,
-      GmailLabelNotFoundError | GmailBuiltInLabelError | GmailLabelError
+      GmailLabelNotFoundError | GmailBuiltInLabelError | GmailLabelRequestError
     >;
 
     /**
@@ -248,7 +248,9 @@ class GmailTools extends Context.Service<
       timeout: Duration.Duration,
     ) => Effect.Effect<
       void,
-      GmailMessageNotFoundError | GmailInsufficientScopeError | GmailLabelError
+      | GmailMessageNotFoundError
+      | GmailInsufficientScopeError
+      | GmailLabelRequestError
     >;
 
     /**
@@ -416,7 +418,7 @@ class GmailTools extends Context.Service<
           try: (signal) =>
             gmail.users.labels.list({ userId: "me" }, { signal }),
           label: RequestLabel.make("Label list"),
-          toError: (cause) => new GmailLabelError({ cause }),
+          toError: (cause) => new GmailLabelRequestError({ cause }),
           timeout,
         });
         const matches = Array.filter(
@@ -433,7 +435,7 @@ class GmailTools extends Context.Service<
             Option.match({
               onNone: () =>
                 Effect.fail(
-                  new GmailLabelError({
+                  new GmailLabelRequestError({
                     cause: new Error(`Label [${name}] has no ID`),
                   }),
                 ),
@@ -472,7 +474,7 @@ class GmailTools extends Context.Service<
             if (Option.contains(status, 403) && isInsufficientScope(cause)) {
               return new GmailInsufficientScopeError({ messageId, cause });
             }
-            return new GmailLabelError({ cause });
+            return new GmailLabelRequestError({ cause });
           },
           timeout,
         });

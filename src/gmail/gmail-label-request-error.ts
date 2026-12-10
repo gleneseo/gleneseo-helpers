@@ -4,8 +4,8 @@ import { Runtime, Schema } from "effect";
  * Raised when listing the Gmail labels or adding a Label to a message fails
  * for any reason other than the ones with their own error
  */
-class GmailLabelError extends Schema.TaggedError<GmailLabelError>()(
-  "GmailLabelError",
+class GmailLabelRequestError extends Schema.TaggedError<GmailLabelRequestError>()(
+  "GmailLabelRequestError",
   {
     /** The underlying error that caused the request to fail */
     cause: Schema.Defect(),
@@ -18,4 +18,4 @@ class GmailLabelError extends Schema.TaggedError<GmailLabelError>()(
   override readonly [Runtime.errorReported] = false;
 }
 
-export default GmailLabelError;
+export default GmailLabelRequestError;
