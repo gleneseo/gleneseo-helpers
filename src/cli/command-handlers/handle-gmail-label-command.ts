@@ -1,5 +1,7 @@
 import { Console, Duration, Effect, type Option } from "effect";
 import printBanner from "../print-banner.js";
+import credentialsErrorReports from "./helpers/credentials-error-reports.js";
+import oauthTokenLoadErrorReports from "./helpers/oauth-token-load-error-reports.js";
 import WellKnownFileLocator from "../../config/well-known-file-locator.js";
 import CredentialsFileNotFoundError from "../../config/credentials-file-not-found-error.js";
 import CredentialsFileResolver from "../../config/credentials-file-resolver.js";
@@ -103,22 +105,8 @@ const handleGmailLabelCommand: (
   (self, messageId, label) =>
     self.pipe(
       Effect.catchTags({
-        CredentialsFileNotFoundError: (e) =>
-          Console.error(
-            `❌ Could not find OAuth2 credentials file [${e.path}] (${e.source}). Make sure the file exists.`,
-          ).pipe(Effect.andThen(() => Effect.fail(e))),
-        CredentialsReadError: (e) =>
-          Console.error(
-            `❌ Could not read OAuth2 credentials file [${e.path}] (${describeCause(e.cause)}). Make sure it is a Google OAuth client JSON file.`,
-          ).pipe(Effect.andThen(() => Effect.fail(e))),
-        GmailAuthError: (e) =>
-          Console.error(
-            `❌ Error while loading the OAuth token [${e.tokenPath}] (${describeCause(e.cause)}). Run \`gleneseo-helpers gmail-authorize\` to authorize again.`,
-          ).pipe(Effect.andThen(() => Effect.fail(e))),
-        GmailTokenMissingError: (e) =>
-          Console.error(
-            `❌ Could not find the OAuth token [${e.tokenPath}]. Run \`gleneseo-helpers gmail-authorize\` first.`,
-          ).pipe(Effect.andThen(() => Effect.fail(e))),
+        ...credentialsErrorReports,
+        ...oauthTokenLoadErrorReports,
         GmailLabelNotFoundError: (e) =>
           Console.error(
             `❌ Could not find the Label [${e.label}] in Gmail. Helpers never create Labels, so create it in Gmail first.`,
