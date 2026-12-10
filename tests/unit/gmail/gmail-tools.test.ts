@@ -974,6 +974,42 @@ describe("GmailTools", () => {
         }),
     );
 
+    it.effect(
+      "should fail with a GmailInsufficientScopeError when only the 403 details name the narrow scope",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({
+            error: httpFailure(
+              403,
+              {
+                error: {
+                  details: [{ reason: "ACCESS_TOKEN_SCOPE_INSUFFICIENT" }],
+                },
+              },
+              "Forbidden",
+            ),
+          }));
+
+          const failure = yield* addLabel(auth).pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailInsufficientScopeError");
+        }),
+    );
+
+    it.effect(
+      "should fail with a GmailLabelError when a 403 body is plain text mentioning a scope reason",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({
+            error: httpFailure(403, "insufficientPermissions", "Forbidden"),
+          }));
+
+          const failure = yield* addLabel(auth).pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailLabelError");
+        }),
+    );
+
     it.effect("should fail with a GmailLabelError when the request fails", () =>
       Effect.gen(function* () {
         const auth = fakeAuth(() => ({ error: new Error("Quota exceeded") }));

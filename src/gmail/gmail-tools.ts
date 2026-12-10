@@ -84,22 +84,55 @@ const httpStatus = (cause: unknown) =>
     : Option.none();
 
 /**
+ * The reasons a Google API error body lists, an empty list when absent
+ */
+const GoogleErrorReasons = Schema.Array(Schema.Unknown).pipe(
+  Schema.withDecodingDefaultKey(Effect.succeed([])),
+);
+
+/**
+ * The part of a failed googleapis request that carries Google's error body
+ */
+const GoogleApiFailure = Schema.Struct({
+  response: Schema.Struct({
+    data: Schema.Struct({
+      error: Schema.Struct({
+        errors: GoogleErrorReasons,
+        details: GoogleErrorReasons,
+      }),
+    }),
+  }),
+});
+
+/**
+ * An `errors` or `details` entry saying the OAuth token's scope is too narrow
+ */
+const isScopeReason = Schema.is(
+  Schema.Struct({
+    reason: Schema.Literals([
+      "insufficientPermissions",
+      "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+    ]),
+  }),
+);
+
+/**
  * Whether Google refused a request because the OAuth token's scope is too
  * narrow, which it signals with an `insufficientPermissions` reason or an
  * `ACCESS_TOKEN_SCOPE_INSUFFICIENT` detail in the response body
  */
-const isInsufficientScope = (cause: unknown) => {
-  if (
-    !Predicate.hasProperty(cause, "response") ||
-    !Predicate.hasProperty(cause.response, "data")
-  ) {
-    return false;
-  }
-  const body = JSON.stringify(cause.response.data);
-  return ["insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"].some(
-    (marker) => body.includes(marker),
+const isInsufficientScope = (cause: unknown) =>
+  Schema.decodeUnknownOption(GoogleApiFailure)(cause).pipe(
+    Option.exists(({ response }) =>
+      Array.some(
+        Array.appendAll(
+          response.data.error.errors,
+          response.data.error.details,
+        ),
+        isScopeReason,
+      ),
+    ),
   );
-};
 
 /**
  * Takes the first address in a parsed `From` or `To` header as an email's
