@@ -1,9 +1,10 @@
 import { Console, Duration, Effect, type Option } from "effect";
 import printBanner from "../print-banner.js";
 import credentialsErrorReports from "./helpers/credentials-error-reports.js";
-import WellKnownFileLocator from "../../config/well-known-file-locator.js";
+import locateGmailFiles from "./helpers/locate-gmail-files.js";
+import type WellKnownFileLocator from "../../config/well-known-file-locator.js";
 import CredentialsFileNotFoundError from "../../config/credentials-file-not-found-error.js";
-import CredentialsFileResolver from "../../config/credentials-file-resolver.js";
+import type CredentialsFileResolver from "../../config/credentials-file-resolver.js";
 import CredentialsReadError from "../../gmail/credentials-read-error.js";
 import GmailAuthError from "../../gmail/gmail-auth-error.js";
 import GmailTools from "../../gmail/gmail-tools.js";
@@ -47,8 +48,6 @@ const handleGmailAuthorizeCommand: (
   WellKnownFileLocator | CredentialsFileResolver | GmailTools
 > = Effect.fn("gmail-authorize-command")(
   function* (credentials, token, quiet, timeoutSeconds) {
-    const wellKnownFileLocator = yield* WellKnownFileLocator;
-    const credentialsFileResolver = yield* CredentialsFileResolver;
     const gmailTools = yield* GmailTools;
     const timeout = Duration.seconds(timeoutSeconds);
 
@@ -57,22 +56,16 @@ const handleGmailAuthorizeCommand: (
 
     yield* printBanner(quiet);
 
-    const credentialsFile = yield* credentialsFileResolver.resolve(credentials);
-    const tokenFile = yield* wellKnownFileLocator.locate(
+    const { credentialsFile, tokenPath } = yield* locateGmailFiles(
+      credentials,
       token,
-      "data",
-      "gmail-token.json",
     );
 
     yield* logStatus(
       `Opening browser to authorize Gmail access with OAuth2 credentials file [${credentialsFile.path}] (${credentialsFile.source}), waiting up to ${Duration.format(timeout)}...`,
     );
-    yield* gmailTools.requestToken(
-      credentialsFile.path,
-      tokenFile.path,
-      timeout,
-    );
-    yield* logStatus(`✅ Saved OAuth token to [${tokenFile.path}].`);
+    yield* gmailTools.requestToken(credentialsFile.path, tokenPath, timeout);
+    yield* logStatus(`✅ Saved OAuth token to [${tokenPath}].`);
   },
   Effect.catchTags({
     ...credentialsErrorReports,

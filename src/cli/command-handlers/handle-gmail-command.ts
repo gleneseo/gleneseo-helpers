@@ -9,9 +9,10 @@ import {
 import printBanner from "../print-banner.js";
 import credentialsErrorReports from "./helpers/credentials-error-reports.js";
 import oauthTokenLoadErrorReports from "./helpers/oauth-token-load-error-reports.js";
+import loadGmailClient from "./helpers/load-gmail-client.js";
 import WellKnownFileLocator from "../../config/well-known-file-locator.js";
 import CredentialsFileNotFoundError from "../../config/credentials-file-not-found-error.js";
-import CredentialsFileResolver from "../../config/credentials-file-resolver.js";
+import type CredentialsFileResolver from "../../config/credentials-file-resolver.js";
 import CredentialsReadError from "../../gmail/credentials-read-error.js";
 import EmailFilesWriteError from "../../gmail/email-files-write-error.js";
 import EmailStore from "../../gmail/email-store.js";
@@ -97,7 +98,6 @@ const handleGmailCommand: (
     timeoutSeconds,
   ) {
     const wellKnownFileLocator = yield* WellKnownFileLocator;
-    const credentialsFileResolver = yield* CredentialsFileResolver;
     const gmailTools = yield* GmailTools;
     const emailStore = yield* EmailStore;
     const timeout = Duration.seconds(timeoutSeconds);
@@ -107,27 +107,14 @@ const handleGmailCommand: (
 
     yield* printBanner(quiet);
 
-    const credentialsFile = yield* credentialsFileResolver.resolve(credentials);
     const databaseFile = yield* wellKnownFileLocator.locate(
       database,
       "data",
       "gmail.sqlite",
     );
-    const tokenFile = yield* wellKnownFileLocator.locate(
-      token,
-      "data",
-      "gmail-token.json",
-    );
-
+    const { auth } = yield* loadGmailClient(credentials, token, logStatus);
     const query = buildGmailQuery(senders);
 
-    yield* logStatus(
-      `Loading OAuth token [${tokenFile.path}] with OAuth2 credentials file [${credentialsFile.path}] (${credentialsFile.source}).`,
-    );
-    const auth = yield* gmailTools.loadClient(
-      credentialsFile.path,
-      tokenFile.path,
-    );
     const savedIds = yield* emailStore.getSavedIds(databaseFile.path);
 
     yield* logStatus(`Searching Gmail for [${query}].`);
