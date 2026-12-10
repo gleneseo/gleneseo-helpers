@@ -251,7 +251,8 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `55`      | `GmailBuiltInLabelError`       | The name is a built-in Gmail label such as `INBOX`; only user-created Labels are supported. |
 | `56`      | `GmailMessageNotFoundError`    | Gmail has no message with the given ID, or the ID is malformed.                             |
 | `57`      | `GmailInsufficientScopeError`  | The OAuth token lacks the `gmail.modify` scope; delete it and run `gmail-authorize`.        |
-| `58`      | `GmailLabelRequestError`       | Listing the Gmail labels or adding a Label to the message failed for another reason.        |
+| `58`      | `GmailLabelRequestError`       | Adding a Label to the message failed for another reason.                                    |
+| `59`      | `GmailLabelListError`          | Listing the Gmail labels to find the Label failed.                                          |
 | `60`      | `EmailStoreError`              | Reading or writing the SQLite email database failed.                                        |
 | `61`      | `EmailFilesWriteError`         | Writing the email files failed.                                                             |
 | `70`      | `PreferencesFileReadError`     | The Preferences file does not exist or could not be read.                                   |

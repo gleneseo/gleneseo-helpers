@@ -848,21 +848,34 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelRequestError when listing fails",
+      "should fail with a GmailLabelListError naming the Label when Gmail lists it without an ID",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({ error: new Error("Quota exceeded") }));
+          const auth = fakeAuth(() => ({
+            data: { labels: [{ name: "processed", type: "user" }] },
+          }));
 
           const failure = yield* findLabelId(auth, "processed").pipe(
             Effect.flip,
           );
 
-          assert.strictEqual(failure._tag, "GmailLabelRequestError");
+          assert.strictEqual(failure._tag, "GmailLabelListError");
+          expect(failure).toMatchObject({ label: "processed" });
         }),
     );
 
+    it.effect("should fail with a GmailLabelListError when listing fails", () =>
+      Effect.gen(function* () {
+        const auth = fakeAuth(() => ({ error: new Error("Quota exceeded") }));
+
+        const failure = yield* findLabelId(auth, "processed").pipe(Effect.flip);
+
+        assert.strictEqual(failure._tag, "GmailLabelListError");
+      }),
+    );
+
     it.effect(
-      "should fail with a GmailLabelRequestError wrapping a timeout when listing outlasts the timeout",
+      "should fail with a GmailLabelListError wrapping a timeout when listing outlasts the timeout",
       () =>
         Effect.gen(function* () {
           const auth = fakeAuth(() => ({ pending: true }));
@@ -874,7 +887,7 @@ describe("GmailTools", () => {
           yield* TestClock.adjust(Duration.seconds(11));
           const failure = yield* Fiber.join(fiber);
 
-          assert.strictEqual(failure._tag, "GmailLabelRequestError");
+          assert.strictEqual(failure._tag, "GmailLabelListError");
           assert.instanceOf(failure.cause, Cause.TimeoutError);
           assert.strictEqual(
             failure.cause.message,

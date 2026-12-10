@@ -10,6 +10,7 @@ import GmailAuthError from "../../gmail/gmail-auth-error.js";
 import GmailBuiltInLabelError from "../../gmail/gmail-built-in-label-error.js";
 import GmailInsufficientScopeError from "../../gmail/gmail-insufficient-scope-error.js";
 import GmailLabelRequestError from "../../gmail/gmail-label-request-error.js";
+import GmailLabelListError from "../../gmail/gmail-label-list-error.js";
 import GmailLabelNotFoundError from "../../gmail/gmail-label-not-found-error.js";
 import GmailMessageNotFoundError from "../../gmail/gmail-message-not-found-error.js";
 import GmailTokenMissingError from "../../gmail/gmail-token-missing-error.js";
@@ -33,6 +34,7 @@ type GmailLabelCommandError =
   | GmailBuiltInLabelError
   | GmailInsufficientScopeError
   | GmailLabelRequestError
+  | GmailLabelListError
   | GmailLabelNotFoundError
   | GmailMessageNotFoundError
   | GmailTokenMissingError;
@@ -107,6 +109,10 @@ const handleGmailLabelCommand: (
       Effect.catchTags({
         ...credentialsErrorReports,
         ...oauthTokenLoadErrorReports,
+        GmailLabelListError: (e) =>
+          Console.error(
+            `❌ Error while listing the Gmail labels to find the Label [${e.label}] (${describeCause(e.cause)}). ${retryAdvice(e.cause)}`,
+          ).pipe(Effect.andThen(() => Effect.fail(e))),
         GmailLabelNotFoundError: (e) =>
           Console.error(
             `❌ Could not find the Label [${e.label}] in Gmail. Helpers never create Labels, so create it in Gmail first.`,

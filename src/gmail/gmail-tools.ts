@@ -21,6 +21,7 @@ import GmailBuiltInLabelError from "./gmail-built-in-label-error.js";
 import GmailFetchError from "./gmail-fetch-error.js";
 import GmailInsufficientScopeError from "./gmail-insufficient-scope-error.js";
 import GmailLabelRequestError from "./gmail-label-request-error.js";
+import GmailLabelListError from "./gmail-label-list-error.js";
 import GmailLabelNotFoundError from "./gmail-label-not-found-error.js";
 import GmailListError from "./gmail-list-error.js";
 import GmailMessageNotFoundError from "./gmail-message-not-found-error.js";
@@ -241,7 +242,7 @@ class GmailTools extends Context.Service<
       timeout: Duration.Duration,
     ) => Effect.Effect<
       typeof LabelId.Type,
-      GmailLabelNotFoundError | GmailBuiltInLabelError | GmailLabelRequestError
+      GmailLabelNotFoundError | GmailBuiltInLabelError | GmailLabelListError
     >;
 
     /**
@@ -435,7 +436,7 @@ class GmailTools extends Context.Service<
           try: (signal) =>
             gmail.users.labels.list({ userId: "me" }, { signal }),
           label: RequestLabel.make("Label list"),
-          toError: (cause) => new GmailLabelRequestError({ cause }),
+          toError: (cause) => new GmailLabelListError({ label: name, cause }),
           timeout,
         });
         const matches = Array.filter(
@@ -452,7 +453,8 @@ class GmailTools extends Context.Service<
             Option.match({
               onNone: () =>
                 Effect.fail(
-                  new GmailLabelRequestError({
+                  new GmailLabelListError({
+                    label: name,
                     cause: new Error(`Label [${name}] has no ID`),
                   }),
                 ),

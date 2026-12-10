@@ -1,8 +1,8 @@
 import { Runtime, Schema } from "effect";
 
 /**
- * Raised when listing the Gmail labels or adding a Label to a message fails
- * for any reason other than the ones with their own error
+ * Raised when adding a Label to a message fails for any reason other than the
+ * ones with their own error
  */
 class GmailLabelRequestError extends Schema.TaggedError<GmailLabelRequestError>()(
   "GmailLabelRequestError",
