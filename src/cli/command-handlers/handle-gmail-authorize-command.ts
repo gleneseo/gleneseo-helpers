@@ -1,5 +1,6 @@
 import { Console, Duration, Effect, type Option } from "effect";
 import printBanner from "../print-banner.js";
+import makeLogStatus from "./helpers/make-log-status.js";
 import credentialsErrorReports from "./helpers/credentials-error-reports.js";
 import locateGmailFiles from "./helpers/locate-gmail-files.js";
 import type WellKnownFileLocator from "../../config/well-known-file-locator.js";
@@ -22,7 +23,7 @@ type GmailAuthorizeError =
 
 /**
  * Authorizes: opens the browser consent page and saves the OAuth token,
- * overwriting any existing one, logging progress to standard error (nothing
+ * overwriting any existing one, logging status messages to standard error (nothing
  * to standard out) and, for a domain error, a human-readable message before
  * failing with it
  *
@@ -51,8 +52,7 @@ const handleGmailAuthorizeCommand: (
     const gmailTools = yield* GmailTools;
     const timeout = Duration.seconds(timeoutSeconds);
 
-    const logStatus = (message: string) =>
-      quiet ? Effect.void : Console.error(message);
+    const logStatus = makeLogStatus(quiet);
 
     yield* printBanner(quiet);
 

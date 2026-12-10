@@ -1,5 +1,6 @@
 import { Console, Duration, Effect, Option } from "effect";
 import printBanner from "../print-banner.js";
+import makeLogStatus from "./helpers/make-log-status.js";
 import KeyFileResolver from "../../config/key-file-resolver.js";
 import KeyFileNotFoundError from "../../config/key-file-not-found-error.js";
 import GoogleTools from "../../google/google-tools.js";
@@ -50,7 +51,7 @@ type JobPostingsError =
 /**
  * Resolves the key file, authenticates with Google using it, locates the Job
  * Postings sheet by folder and file name, reads the given tab, sorts its
- * values, and prints them to standard out as CSV, logging progress to
+ * values, and prints them to standard out as CSV, logging status messages to
  * standard error along the way and, for a domain error, a human-readable
  * message before failing with it
  *
@@ -87,8 +88,7 @@ const handleJobPostingsCommand: (
     const keyFileResolver = yield* KeyFileResolver;
     const timeout = Duration.seconds(timeoutSeconds);
 
-    const logStatus = (message: string) =>
-      quiet ? Effect.void : Console.error(message);
+    const logStatus = makeLogStatus(quiet);
 
     yield* printBanner(quiet);
 

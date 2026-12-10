@@ -74,7 +74,7 @@ An ASCII banner prints before the command runs, but only on an interactive termi
 
 **Key file lookup.** If `--key` is given, that file is used and the command fails if it does not exist. Otherwise the command looks in the well-known location `gleneseo-helpers/job-postings.json` under `$XDG_CONFIG_HOME`, falling back to `~/.config` when `XDG_CONFIG_HOME` is unset, empty, or not an absolute path, and fails if no file exists there. Only regular files count. The `gleneseo-helpers` directory is shared by the other subcommands for their own configuration; `gmail` looks for its OAuth2 credentials file the same way, with `--credentials` and `gleneseo-helpers/gmail.json`.
 
-Progress messages are logged to standard error, keeping standard out free for the CSV data.
+Status messages are logged to standard error, keeping standard out free for the CSV data.
 
 | Argument/Flag   | Description                                                   | Default                                                 |
 | --------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
@@ -111,7 +111,7 @@ Downloads inbox emails from one or more senders (an address like `jobs@example.c
 npm start -- gmail [flags]
 ```
 
-The subcommand only reads your mail: it never modifies or deletes it. (The token it uses is authorized with the `gmail.modify` scope, so that the [`gmail-label`](#gmail-label) Helper can add existing Labels; `gmail-authorize` is what requests it.) Progress messages are logged to standard error, keeping standard out free for the table. It only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser: without a token it fails with `GmailTokenMissingError` (exit `53`) and tells you to run `gmail-authorize`.
+The subcommand only reads your mail: it never modifies or deletes it. (The token it uses is authorized with the `gmail.modify` scope, so that the [`gmail-label`](#gmail-label) Helper can add existing Labels; `gmail-authorize` is what requests it.) Status messages are logged to standard error, keeping standard out free for the table. It only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser: without a token it fails with `GmailTokenMissingError` (exit `53`) and tells you to run `gmail-authorize`.
 
 **Senders and output.** `--sender` becomes `from:` in the Gmail search, and an email from any of the senders matches. `--output` creates the directory (and any missing parents) only when there are emails to save, and writes the files directly in it.
 
@@ -193,7 +193,7 @@ The OAuth2 credentials file is found as for `gmail`.
 
 A token saved before this scope change only has read access, so rerun `gmail-authorize` once to get one that can add Labels.
 
-Progress and the final `✅ Saved OAuth token to [path].` line go to standard error; nothing is printed to standard out. The Data directory is created if needed and the token is saved with owner-only permissions.
+Status messages, including the final `✅ Saved OAuth token to [path].` line, go to standard error; nothing is printed to standard out. The Data directory is created if needed and the token is saved with owner-only permissions.
 
 | Flag                  | Description                                                                               | Default                                              |
 | --------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -210,7 +210,7 @@ Adds an existing user-created Gmail label (a Label) to one message, given its Gm
 npm start -- gmail-label <gmail-message-id> <label> [flags]
 ```
 
-The OAuth2 credentials file is found as for `gmail`. Like `gmail`, it only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser. The token needs the `gmail.modify` scope; a token saved before that scope was requested fails with `GmailInsufficientScopeError` (exit `57`), which tells you to delete the token file and run `gmail-authorize` again. The `Loading OAuth token [...] with OAuth2 credentials file [...]` and `Added Label "<label>" to message <id>` status lines go to standard error; nothing is printed to standard out.
+The OAuth2 credentials file is found as for `gmail`. Like `gmail`, it only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser. The token needs the `gmail.modify` scope; a token saved before that scope was requested fails with `GmailInsufficientScopeError` (exit `57`), which tells you to delete the token file and run `gmail-authorize` again. The `Loading OAuth token [...] with OAuth2 credentials file [...]` and `Added Label "<label>" to message <id>` status messages go to standard error; nothing is printed to standard out.
 
 | Flag                  | Description                                                                               | Default                                              |
 | --------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |

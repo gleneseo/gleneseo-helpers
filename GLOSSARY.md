@@ -6,6 +6,10 @@
 A single-purpose function of the `gleneseo-helpers` tool, exposed as a top-level subcommand, e.g. `job-postings` or `gmail`.
 _Avoid_: Tool (that is the whole `gleneseo-helpers` CLI), script
 
+**Status message**:
+A line a Helper writes to say what it is doing or has done, which `--quiet` suppresses. The data a Helper produces, such as the CSV or the table, is not a Status message, and neither is an error message.
+_Avoid_: Progress message, status line
+
 **Job Postings sheet**:
 The Google Sheet, kept in a Google Drive folder, that tracks the user's job postings and that the `job-postings` Helper downloads.
 _Avoid_: Job list, spreadsheet

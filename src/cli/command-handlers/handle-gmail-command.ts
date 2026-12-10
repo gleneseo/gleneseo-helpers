@@ -7,6 +7,7 @@ import {
   type Path,
 } from "effect";
 import printBanner from "../print-banner.js";
+import makeLogStatus from "./helpers/make-log-status.js";
 import credentialsErrorReports from "./helpers/credentials-error-reports.js";
 import oauthTokenLoadErrorReports from "./helpers/oauth-token-load-error-reports.js";
 import loadGmailClient from "./helpers/load-gmail-client.js";
@@ -50,7 +51,7 @@ type GmailError =
  * Downloads the inbox emails from the given senders (or every inbox email if
  * there are none) that aren't saved yet into a SQLite database, optionally
  * saves every matching email as a file, and prints them to standard out as a
- * table, oldest first, logging progress to standard error along the way
+ * table, oldest first, logging status messages to standard error along the way
  * and, for a domain error, a human-readable message before failing with it
  *
  * @param senders - Email addresses or domains to search for; empty to match
@@ -102,8 +103,7 @@ const handleGmailCommand: (
     const emailStore = yield* EmailStore;
     const timeout = Duration.seconds(timeoutSeconds);
 
-    const logStatus = (message: string) =>
-      quiet ? Effect.void : Console.error(message);
+    const logStatus = makeLogStatus(quiet);
 
     yield* printBanner(quiet);
 
