@@ -121,7 +121,7 @@ const run = (doubles: ReturnType<typeof makeDoubles>, quiet = false) =>
 
 describe("handleGmailLabelCommand", () => {
   it.effect(
-    "should add the Label found by name to the message and log one status line to standard error only",
+    "should add the Label found by name to the message and log its status lines to standard error only",
     () =>
       Effect.gen(function* () {
         const doubles = makeDoubles();
@@ -147,6 +147,7 @@ describe("handleGmailLabelCommand", () => {
           Duration.seconds(timeoutSeconds),
         );
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `Loading OAuth token [${token}] with OAuth2 credentials file [${credentials}] (flag).`,
           `Added Label "processed" to message msg-1`,
         ]);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);

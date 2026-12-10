@@ -2,9 +2,10 @@ import { Console, Duration, Effect, type Option } from "effect";
 import printBanner from "../print-banner.js";
 import credentialsErrorReports from "./helpers/credentials-error-reports.js";
 import oauthTokenLoadErrorReports from "./helpers/oauth-token-load-error-reports.js";
-import WellKnownFileLocator from "../../config/well-known-file-locator.js";
+import loadGmailClient from "./helpers/load-gmail-client.js";
+import type WellKnownFileLocator from "../../config/well-known-file-locator.js";
 import CredentialsFileNotFoundError from "../../config/credentials-file-not-found-error.js";
-import CredentialsFileResolver from "../../config/credentials-file-resolver.js";
+import type CredentialsFileResolver from "../../config/credentials-file-resolver.js";
 import CredentialsReadError from "../../gmail/credentials-read-error.js";
 import GmailAuthError from "../../gmail/gmail-auth-error.js";
 import GmailBuiltInLabelError from "../../gmail/gmail-built-in-label-error.js";
@@ -71,23 +72,18 @@ const handleGmailLabelCommand: (
   WellKnownFileLocator | CredentialsFileResolver | GmailTools
 > = Effect.fn("gmail-label-command")(
   function* (messageId, label, credentials, token, quiet, timeoutSeconds) {
-    const wellKnownFileLocator = yield* WellKnownFileLocator;
-    const credentialsFileResolver = yield* CredentialsFileResolver;
     const gmailTools = yield* GmailTools;
     const timeout = Duration.seconds(timeoutSeconds);
 
+    const logStatus = (message: string) =>
+      quiet ? Effect.void : Console.error(message);
+
     yield* printBanner(quiet);
 
-    const credentialsFile = yield* credentialsFileResolver.resolve(credentials);
-    const tokenFile = yield* wellKnownFileLocator.locate(
+    const { auth, tokenPath } = yield* loadGmailClient(
+      credentials,
       token,
-      "data",
-      "gmail-token.json",
-    );
-
-    const auth = yield* gmailTools.loadClient(
-      credentialsFile.path,
-      tokenFile.path,
+      logStatus,
     );
     const labelId = yield* gmailTools.findLabelId(auth, label, timeout);
     yield* gmailTools.addLabel(auth, messageId, labelId, timeout).pipe(
@@ -95,14 +91,12 @@ const handleGmailLabelCommand: (
       // names the token file, which only this scope knows
       Effect.tapErrorTag("GmailInsufficientScopeError", (e) =>
         Console.error(
-          `❌ The OAuth token [${tokenFile.path}] lacks the gmail.modify access needed to add a Label to message [${e.messageId}]. Delete [${tokenFile.path}] and run \`gleneseo-helpers gmail-authorize\` to consent again.`,
+          `❌ The OAuth token [${tokenPath}] lacks the gmail.modify access needed to add a Label to message [${e.messageId}]. Delete [${tokenPath}] and run \`gleneseo-helpers gmail-authorize\` to consent again.`,
         ),
       ),
     );
 
-    if (!quiet) {
-      yield* Console.error(`Added Label "${label}" to message ${messageId}`);
-    }
+    yield* logStatus(`Added Label "${label}" to message ${messageId}`);
   },
   (self, messageId, label) =>
     self.pipe(

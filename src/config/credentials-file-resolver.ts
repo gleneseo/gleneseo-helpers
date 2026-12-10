@@ -58,3 +58,4 @@ class CredentialsFileResolver extends Context.Service<
 }
 
 export default CredentialsFileResolver;
+export type { ResolvedCredentialsFile };

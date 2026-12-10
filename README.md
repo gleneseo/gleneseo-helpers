@@ -210,7 +210,7 @@ Adds an existing user-created Gmail label (a Label) to one message, given its Gm
 npm start -- gmail-label <gmail-message-id> <label> [flags]
 ```
 
-The OAuth2 credentials file is found as for `gmail`. Like `gmail`, it only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser. The token needs the `gmail.modify` scope; a token saved before that scope was requested fails with `GmailInsufficientScopeError` (exit `57`), which tells you to delete the token file and run `gmail-authorize` again. The `Added Label "<label>" to message <id>` status line goes to standard error; nothing is printed to standard out.
+The OAuth2 credentials file is found as for `gmail`. Like `gmail`, it only uses the OAuth token saved by [`gmail-authorize`](#gmail-authorize) and never opens a browser. The token needs the `gmail.modify` scope; a token saved before that scope was requested fails with `GmailInsufficientScopeError` (exit `57`), which tells you to delete the token file and run `gmail-authorize` again. The `Loading OAuth token [...] with OAuth2 credentials file [...]` and `Added Label "<label>" to message <id>` status lines go to standard error; nothing is printed to standard out.
 
 | Flag                  | Description                                                                               | Default                                              |
 | --------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------- |
