@@ -932,6 +932,57 @@ describe("GmailTools", () => {
     );
 
     it.effect(
+      "should fail with a GmailMessageNotFoundError naming the message when Gmail answers 400 for a malformed ID",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({
+            error: httpFailure(
+              400,
+              { error: { message: "Invalid id value" } },
+              "Bad Request",
+            ),
+          }));
+
+          const failure = yield* addLabel(auth, "foo").pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailMessageNotFoundError");
+          expect(failure).toMatchObject({ messageId: "foo" });
+        }),
+    );
+
+    it.effect(
+      "should fail with a GmailLabelRequestError when Gmail answers 400 for an invalid Label",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({
+            error: httpFailure(
+              400,
+              { error: { message: "Invalid label: Label_9" } },
+              "Bad Request",
+            ),
+          }));
+
+          const failure = yield* addLabel(auth, "foo").pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailLabelRequestError");
+        }),
+    );
+
+    it.effect(
+      "should fail with a GmailLabelRequestError when a 400 body is plain text saying the ID is invalid",
+      () =>
+        Effect.gen(function* () {
+          const auth = fakeAuth(() => ({
+            error: httpFailure(400, "Invalid id value", "Bad Request"),
+          }));
+
+          const failure = yield* addLabel(auth, "foo").pipe(Effect.flip);
+
+          assert.strictEqual(failure._tag, "GmailLabelRequestError");
+        }),
+    );
+
+    it.effect(
       "should fail with a GmailInsufficientScopeError when Gmail answers 403 because the token's scope is too narrow",
       () =>
         Effect.gen(function* () {

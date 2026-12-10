@@ -2,7 +2,8 @@ import { Runtime, Schema } from "effect";
 import GmailMessageId from "../helpers/gmail-message-id.js";
 
 /**
- * Raised when Gmail has no message with the given ID
+ * Raised when Gmail has no message with the given ID, or rejects the ID as
+ * malformed
  */
 class GmailMessageNotFoundError extends Schema.TaggedError<GmailMessageNotFoundError>()(
   "GmailMessageNotFoundError",

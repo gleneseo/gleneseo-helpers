@@ -249,7 +249,7 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `53`      | `GmailTokenMissingError`       | The OAuth token file doesn't exist; run `gmail-authorize`.                                  |
 | `54`      | `GmailLabelNotFoundError`      | No Gmail label has the given name; `gmail-label` never creates Labels.                      |
 | `55`      | `GmailBuiltInLabelError`       | The name is a built-in Gmail label such as `INBOX`; only user-created Labels are supported. |
-| `56`      | `GmailMessageNotFoundError`    | Gmail has no message with the given ID.                                                     |
+| `56`      | `GmailMessageNotFoundError`    | Gmail has no message with the given ID, or the ID is malformed.                             |
 | `57`      | `GmailInsufficientScopeError`  | The OAuth token lacks the `gmail.modify` scope; delete it and run `gmail-authorize`.        |
 | `58`      | `GmailLabelRequestError`       | Listing the Gmail labels or adding a Label to the message failed for another reason.        |
 | `60`      | `EmailStoreError`              | Reading or writing the SQLite email database failed.                                        |

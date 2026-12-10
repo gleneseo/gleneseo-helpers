@@ -135,6 +135,22 @@ const isInsufficientScope = (cause: unknown) =>
   );
 
 /**
+ * Whether Google refused a request with 400 because the message ID is
+ * malformed. Only the message text tells it apart from other 400 responses,
+ * such as an invalid Label ID.
+ */
+const isMalformedMessageId = Schema.is(
+  Schema.Struct({
+    response: Schema.Struct({
+      status: Schema.Literal(400),
+      data: Schema.Struct({
+        error: Schema.Struct({ message: Schema.Literal("Invalid id value") }),
+      }),
+    }),
+  }),
+);
+
+/**
  * Takes the first address in a parsed `From` or `To` header as an email's
  * sender or recipient
  *
@@ -237,7 +253,8 @@ class GmailTools extends Context.Service<
      * @param labelId - The ID of the Label, from `findLabelId`
      * @param timeout - Maximum time to wait for the modify request
      * @returns An Effect that resolves once the message has the Label, or
-     * fails with `GmailMessageNotFoundError` when Gmail has no such message
+     * fails with `GmailMessageNotFoundError` when Gmail has no such message or
+     * rejects its ID as malformed
      * and `GmailInsufficientScopeError` when the OAuth token lacks the
      * `gmail.modify` scope
      */
@@ -468,7 +485,7 @@ class GmailTools extends Context.Service<
           label: RequestLabel.make("Label add"),
           toError: (cause) => {
             const status = httpStatus(cause);
-            if (Option.contains(status, 404)) {
+            if (Option.contains(status, 404) || isMalformedMessageId(cause)) {
               return new GmailMessageNotFoundError({ messageId });
             }
             if (Option.contains(status, 403) && isInsufficientScope(cause)) {
