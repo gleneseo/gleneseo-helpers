@@ -1,4 +1,4 @@
-import { Argument, Command, Flag } from "effect/cli";
+import { Argument, Command } from "effect/cli";
 import handleGmailLabelCommand from "../command-handlers/handle-gmail-label-command.js";
 import GmailMessageId from "../../helpers/gmail-message-id.js";
 import LabelName from "../../helpers/label-name.js";
@@ -6,6 +6,7 @@ import TimeoutSeconds from "../../helpers/timeout-seconds.js";
 import credentialsFlag from "./helpers/credentials-flag.js";
 import timeoutFlag from "./helpers/timeout-flag.js";
 import tokenFlag from "./helpers/token-flag.js";
+import quietFlag from "./helpers/quiet-flag.js";
 
 const messageId = Argument.String("gmail-message-id").pipe(
   Argument.withSchema(GmailMessageId),
@@ -21,13 +22,7 @@ const label = Argument.String("label").pipe(
   ),
 );
 
-const quiet = Flag.Boolean("quiet").pipe(
-  Flag.withAlias("q"),
-  Flag.withDefault(false),
-  Flag.withDescription(
-    "Suppress the banner and status messages (default: false)",
-  ),
-);
+const quiet = quietFlag("the banner and status messages");
 
 const timeoutSeconds = timeoutFlag(TimeoutSeconds.make(10), "Gmail");
 

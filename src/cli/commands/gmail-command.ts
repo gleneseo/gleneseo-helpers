@@ -6,6 +6,7 @@ import TimeoutSeconds from "../../helpers/timeout-seconds.js";
 import credentialsFlag from "./helpers/credentials-flag.js";
 import timeoutFlag from "./helpers/timeout-flag.js";
 import tokenFlag from "./helpers/token-flag.js";
+import quietFlag from "./helpers/quiet-flag.js";
 
 const senders = Flag.String("sender").pipe(
   Flag.withSchema(Sender),
@@ -34,13 +35,7 @@ const output = Flag.String("output").pipe(
   ),
 );
 
-const quiet = Flag.Boolean("quiet").pipe(
-  Flag.withAlias("q"),
-  Flag.withDefault(false),
-  Flag.withDescription(
-    "Suppress the banner and status messages (default: false)",
-  ),
-);
+const quiet = quietFlag("the banner and status messages");
 
 const timeoutSeconds = timeoutFlag(TimeoutSeconds.make(10), "Gmail");
 
