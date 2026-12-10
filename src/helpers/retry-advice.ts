@@ -1,3 +1,4 @@
+import { String } from "effect";
 import describeCause from "./describe-cause.js";
 
 /**
@@ -9,7 +10,7 @@ import describeCause from "./describe-cause.js";
  * @returns The advice sentence
  */
 const retryAdvice = (cause: unknown) =>
-  describeCause(cause).includes("invalid_grant")
+  String.includes("invalid_grant")(describeCause(cause))
     ? "Authorization expired. Run `gleneseo-helpers gmail-authorize`."
     : "Please check your setup and try again.";
 

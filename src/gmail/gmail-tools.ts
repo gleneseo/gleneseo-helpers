@@ -419,7 +419,8 @@ class GmailTools extends Context.Service<
           toError: (cause) => new GmailLabelError({ cause }),
           timeout,
         });
-        const matches = orEmptyArray(data.labels).filter(
+        const matches = Array.filter(
+          orEmptyArray(data.labels),
           (label) => label.name === name,
         );
         const userLabel = Array.findFirst(
