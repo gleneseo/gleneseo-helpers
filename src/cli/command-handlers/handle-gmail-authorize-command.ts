@@ -1,5 +1,6 @@
 import { Console, Duration, Effect, type Option } from "effect";
 import printBanner from "../print-banner.js";
+import credentialsErrorReports from "./helpers/credentials-error-reports.js";
 import WellKnownFileLocator from "../../config/well-known-file-locator.js";
 import CredentialsFileNotFoundError from "../../config/credentials-file-not-found-error.js";
 import CredentialsFileResolver from "../../config/credentials-file-resolver.js";
@@ -74,14 +75,7 @@ const handleGmailAuthorizeCommand: (
     yield* logStatus(`✅ Saved OAuth token to [${tokenFile.path}].`);
   },
   Effect.catchTags({
-    CredentialsFileNotFoundError: (e) =>
-      Console.error(
-        `❌ Could not find OAuth2 credentials file [${e.path}] (${e.source}). Make sure the file exists.`,
-      ).pipe(Effect.andThen(() => Effect.fail(e))),
-    CredentialsReadError: (e) =>
-      Console.error(
-        `❌ Could not read OAuth2 credentials file [${e.path}] (${describeCause(e.cause)}). Make sure it is a Google OAuth client JSON file.`,
-      ).pipe(Effect.andThen(() => Effect.fail(e))),
+    ...credentialsErrorReports,
     GmailAuthError: (e) =>
       Console.error(
         `❌ Error while authorizing with Gmail for OAuth token [${e.tokenPath}] (${describeCause(e.cause)}). If it timed out, raise --timeout. Please try again.`,

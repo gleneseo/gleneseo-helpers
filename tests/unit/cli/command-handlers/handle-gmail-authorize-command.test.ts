@@ -68,6 +68,8 @@ const provideDoubles =
           Layer.succeed(GmailTools, {
             requestToken: doubles.requestToken,
             loadClient: () => Effect.die("gmail-authorize only requests"),
+            findLabelId: () => Effect.die("gmail never labels"),
+            addLabel: () => Effect.die("gmail never labels"),
             listMessageIds: () => Effect.die("unused"),
             fetchEmails: () => Effect.die("unused"),
           }),

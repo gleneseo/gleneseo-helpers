@@ -10,7 +10,7 @@ const tokenFlag = Flag.File("token").pipe(
   Flag.withAlias("t"),
   Flag.optional,
   Flag.withDescription(
-    "Where the OAuth token is saved by gmail-authorize and read by gmail (default: gleneseo-helpers/gmail-token.json in $XDG_DATA_HOME, or ~/.local/share if unset)",
+    "Where the OAuth token is saved by gmail-authorize and read by gmail and gmail-label (default: gleneseo-helpers/gmail-token.json in $XDG_DATA_HOME, or ~/.local/share if unset)",
   ),
 );
 

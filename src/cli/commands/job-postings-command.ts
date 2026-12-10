@@ -6,13 +6,14 @@ import FileName from "../../helpers/file-name.js";
 import TabIndex from "../../helpers/tab-index.js";
 import TimeoutSeconds from "../../helpers/timeout-seconds.js";
 import timeoutFlag from "./helpers/timeout-flag.js";
+import quietFlag from "./helpers/quiet-flag.js";
 
 const key = Flag.File("key").pipe(
   Flag.withSchema(FilePath),
   Flag.withAlias("k"),
   Flag.optional,
   Flag.withDescription(
-    "The path to the JSON key file (default: gleneseo-helpers/job-postings.json in $XDG_CONFIG_HOME, or ~/.config if unset)",
+    "The path to the Google service account JSON key file (default: gleneseo-helpers/job-postings.json in $XDG_CONFIG_HOME, or ~/.config if unset)",
   ),
 );
 
@@ -39,13 +40,7 @@ const tabIndex = Flag.Int("tab").pipe(
   Flag.withDescription("The 0-based position of the tab to read (default: 0)"),
 );
 
-const quiet = Flag.Boolean("quiet").pipe(
-  Flag.withAlias("q"),
-  Flag.withDefault(false),
-  Flag.withDescription(
-    "Suppress status messages; only runtime errors are printed (default: false)",
-  ),
-);
+const quiet = quietFlag("the banner and status messages");
 
 const timeoutSeconds = timeoutFlag(TimeoutSeconds.make(5), "Google");
 

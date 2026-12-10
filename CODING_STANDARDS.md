@@ -22,7 +22,7 @@ A value that has a brand in `src/helpers/` (e.g. `TabIndex`, `FolderName`, `File
 ## 3. Domain errors
 
 - Each domain error is a `Schema.TaggedError` in its own file under its domain folder, with TSDoc on the class and on every field.
-- It sets a `Runtime.errorExitCode` that is unique across the CLI, grouped by concern in blocks of ten (10s folders, 20s files, 30s tabs, 40s config files, 50s Gmail, 60s email storage). It also sets `Runtime.errorReported = false`.
+- It sets a `Runtime.errorExitCode` that is unique across the CLI, grouped by concern in blocks of ten (10s folders, 20s files, 30s tabs, 40s config files, 50s Gmail, 60s email storage, 70s Preferences). It also sets `Runtime.errorReported = false`.
 - The command handler catches it in `catchTags`, logs a human-readable `❌` message that names the user's inputs and the next step to take, and re-fails with the same error.
 - The README's exit-code table lists the code, the tag and when it happens.
 
