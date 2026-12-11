@@ -4,14 +4,17 @@ import {
   Context,
   Duration,
   Effect,
-  Fiber,
   FileSystem,
-  Function,
   Layer,
   PlatformError,
 } from "effect";
-import { TestClock } from "effect/testing";
-import type { Auth, Common, drive_v3 } from "googleapis";
+import {
+  failureAfter,
+  pending,
+  response,
+  unexpected,
+} from "../../support/google-api-fakes.js";
+import type { Auth, drive_v3 } from "googleapis";
 import GoogleApi from "../../../src/google/google-api.js";
 import GoogleTools from "../../../src/google/google-tools.js";
 import FilePath from "../../../src/helpers/file-path.js";
@@ -36,22 +39,6 @@ type GoogleApiShape = Context.Service.Shape<typeof GoogleApi>;
  * pass back in so they can check what each request is authorized by
  */
 const auth = {} as Auth.GoogleAuth;
-
-/**
- * The whole response a Google API call resolves to, carrying the given body
- */
-const response = <T>(data: T) =>
-  ({ data }) as unknown as Common.GaxiosResponseWithHTTP2<T>;
-
-/**
- * A request that never answers
- */
-const pending = () => new Promise<never>(Function.constVoid);
-
-/**
- * A request the test did not expect, which fails
- */
-const unexpected = () => Promise.reject(new Error("Unexpected request"));
 
 /**
  * A stand-in for the Drive, Sheets and auth libraries, recording what each
@@ -211,7 +198,7 @@ describe("GoogleTools", () => {
     );
 
     it.effect(
-      "should fail with a KeyFileReadError naming the path when the key file cannot be read",
+      "should fail with KeyFileReadError naming the path when the key file cannot be read",
       () =>
         Effect.gen(function* () {
           const api = makeGoogleApi();
@@ -225,7 +212,7 @@ describe("GoogleTools", () => {
     );
 
     it.effect(
-      "should fail with a KeyFileReadError when the key file is not a valid service account key file",
+      "should fail with KeyFileReadError when the key file is not a valid service account key file",
       () =>
         Effect.gen(function* () {
           const api = makeGoogleApi();
@@ -276,34 +263,30 @@ describe("GoogleTools", () => {
       }),
     );
 
-    it.effect(
-      "should fail with a FolderSearchError when the search fails",
-      () =>
-        Effect.gen(function* () {
-          const api = makeGoogleApi();
-          const cause = new Error("Quota exceeded");
-          api.listFiles.mockRejectedValue(cause);
+    it.effect("should fail with FolderSearchError when the search fails", () =>
+      Effect.gen(function* () {
+        const api = makeGoogleApi();
+        const cause = new Error("Quota exceeded");
+        api.listFiles.mockRejectedValue(cause);
 
-          const failure = yield* getFolders(api).pipe(Effect.flip);
+        const failure = yield* getFolders(api).pipe(Effect.flip);
 
-          assert.strictEqual(failure._tag, "FolderSearchError");
-          assert.strictEqual(failure.cause, cause);
-        }),
+        assert.strictEqual(failure._tag, "FolderSearchError");
+        assert.strictEqual(failure.cause, cause);
+      }),
     );
 
     it.effect(
-      "should fail with a FolderSearchError wrapping a timeout when the search outlasts the timeout",
+      "should fail with FolderSearchError wrapping a timeout when the search outlasts the timeout",
       () =>
         Effect.gen(function* () {
           const api = makeGoogleApi();
           api.listFiles.mockImplementation(pending);
 
-          const fiber = yield* getFolders(api).pipe(
-            Effect.flip,
-            Effect.forkChild,
+          const failure = yield* failureAfter(
+            getFolders(api),
+            Duration.seconds(11),
           );
-          yield* TestClock.adjust(Duration.seconds(11));
-          const failure = yield* Fiber.join(fiber);
 
           assert.strictEqual(failure._tag, "FolderSearchError");
           assert.instanceOf(failure.cause, Cause.TimeoutError);
@@ -420,7 +403,7 @@ describe("GoogleTools", () => {
       }),
     );
 
-    it.effect("should fail with a FileSearchError when the search fails", () =>
+    it.effect("should fail with FileSearchError when the search fails", () =>
       Effect.gen(function* () {
         const api = makeGoogleApi();
         const cause = new Error("Quota exceeded");
@@ -434,18 +417,16 @@ describe("GoogleTools", () => {
     );
 
     it.effect(
-      "should fail with a FileSearchError wrapping a timeout when the search outlasts the timeout",
+      "should fail with FileSearchError wrapping a timeout when the search outlasts the timeout",
       () =>
         Effect.gen(function* () {
           const api = makeGoogleApi();
           api.listFiles.mockImplementation(pending);
 
-          const fiber = yield* getFiles(api).pipe(
-            Effect.flip,
-            Effect.forkChild,
+          const failure = yield* failureAfter(
+            getFiles(api),
+            Duration.seconds(11),
           );
-          yield* TestClock.adjust(Duration.seconds(11));
-          const failure = yield* Fiber.join(fiber);
 
           assert.strictEqual(failure._tag, "FileSearchError");
           assert.instanceOf(failure.cause, Cause.TimeoutError);
@@ -632,7 +613,7 @@ describe("GoogleTools", () => {
     );
 
     it.effect(
-      "should fail with a TabsFetchError when fetching the Tabs fails",
+      "should fail with TabsFetchError when fetching the Tabs fails",
       () =>
         Effect.gen(function* () {
           const api = makeGoogleApi();
@@ -647,18 +628,16 @@ describe("GoogleTools", () => {
     );
 
     it.effect(
-      "should fail with a TabsFetchError wrapping a timeout when fetching the Tabs outlasts the timeout",
+      "should fail with TabsFetchError wrapping a timeout when fetching the Tabs outlasts the timeout",
       () =>
         Effect.gen(function* () {
           const api = makeGoogleApi();
           api.getSpreadsheet.mockImplementation(pending);
 
-          const fiber = yield* getTabValues(api).pipe(
-            Effect.flip,
-            Effect.forkChild,
+          const failure = yield* failureAfter(
+            getTabValues(api),
+            Duration.seconds(11),
           );
-          yield* TestClock.adjust(Duration.seconds(11));
-          const failure = yield* Fiber.join(fiber);
 
           assert.strictEqual(failure._tag, "TabsFetchError");
           assert.instanceOf(failure.cause, Cause.TimeoutError);
@@ -670,7 +649,7 @@ describe("GoogleTools", () => {
     );
 
     it.effect(
-      "should fail with a TabValuesFetchError naming the Tab index when fetching its values fails",
+      "should fail with TabValuesFetchError naming the Tab index when fetching its values fails",
       () =>
         Effect.gen(function* () {
           const api = spreadsheet([{ properties: { title: "Applied" } }]);
@@ -686,18 +665,16 @@ describe("GoogleTools", () => {
     );
 
     it.effect(
-      "should fail with a TabValuesFetchError wrapping a timeout when fetching the values outlasts the timeout",
+      "should fail with TabValuesFetchError wrapping a timeout when fetching the values outlasts the timeout",
       () =>
         Effect.gen(function* () {
           const api = spreadsheet([{ properties: { title: "Applied" } }]);
           api.getValues.mockImplementation(pending);
 
-          const fiber = yield* getTabValues(api).pipe(
-            Effect.flip,
-            Effect.forkChild,
+          const failure = yield* failureAfter(
+            getTabValues(api),
+            Duration.seconds(11),
           );
-          yield* TestClock.adjust(Duration.seconds(11));
-          const failure = yield* Fiber.join(fiber);
 
           assert.strictEqual(failure._tag, "TabValuesFetchError");
           assert.instanceOf(failure.cause, Cause.TimeoutError);

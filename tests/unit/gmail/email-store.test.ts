@@ -118,7 +118,7 @@ describe("EmailStore", () => {
   );
 
   it.effect(
-    "should fail with an EmailStoreError when the database can't be opened",
+    "should fail with EmailStoreError when the database can't be opened",
     () =>
       Effect.gen(function* () {
         const store = yield* EmailStore;
@@ -174,7 +174,7 @@ describe("EmailStore", () => {
   );
 
   it.effect(
-    "should fail with an EmailStoreError when the database directory can't be created",
+    "should fail with EmailStoreError when the database directory can't be created",
     () =>
       Effect.gen(function* () {
         const store = yield* EmailStore;
