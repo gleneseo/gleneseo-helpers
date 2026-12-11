@@ -1,4 +1,5 @@
 import { Runtime, Schema } from "effect";
+import FileName from "../helpers/file-name.js";
 
 /**
  * Raised when a Google Drive file matched by name is missing an ID
@@ -7,7 +8,7 @@ class MissingFileIdError extends Schema.TaggedError<MissingFileIdError>()(
   "MissingFileIdError",
   {
     /** The file name whose matched file was missing an ID */
-    fileName: Schema.NonEmptyString,
+    fileName: FileName,
   },
 ) {
   override get message() {

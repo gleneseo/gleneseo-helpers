@@ -1,21 +1,24 @@
 import { describe, expect, it } from "vitest";
 import FolderNotFoundError from "../../../src/google/folder-not-found-error.js";
+import FolderName from "../../../src/helpers/folder-name.js";
+
+const folderName = FolderName.make("my-folder");
 
 describe("FolderNotFoundError", () => {
   it("should tag itself as FolderNotFoundError", () => {
-    const error = new FolderNotFoundError({ folderName: "my-folder" });
+    const error = new FolderNotFoundError({ folderName });
 
     expect(error._tag).toBe("FolderNotFoundError");
   });
 
   it("should expose the folder name that was searched for", () => {
-    const error = new FolderNotFoundError({ folderName: "my-folder" });
+    const error = new FolderNotFoundError({ folderName });
 
     expect(error.folderName).toBe("my-folder");
   });
 
   it("should format a message including the folder name", () => {
-    const error = new FolderNotFoundError({ folderName: "my-folder" });
+    const error = new FolderNotFoundError({ folderName });
 
     expect(error.message).toBe("Folder [my-folder] not found");
   });

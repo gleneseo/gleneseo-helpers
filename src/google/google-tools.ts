@@ -21,11 +21,14 @@ import FolderNotFoundError from "./folder-not-found-error.js";
 import FileSearchError from "./file-search-error.js";
 import DuplicateFilesFoundError from "./duplicate-files-found-error.js";
 import FileNotFoundError from "./file-not-found-error.js";
+import MissingFolderIdError from "./missing-folder-id-error.js";
+import MissingFileIdError from "./missing-file-id-error.js";
 import KeyFileReadError from "./key-file-read-error.js";
 import TabsFetchError from "./tabs-fetch-error.js";
 import InvalidTabIndexError from "./invalid-tab-index-error.js";
 import TabValuesFetchError from "./tab-values-fetch-error.js";
 import orEmptyArray from "../helpers/or-empty-array.js";
+import brandOption from "../helpers/brand-option.js";
 import RequestLabel from "../helpers/request-label.js";
 import tryRequest from "../helpers/try-request.js";
 
@@ -97,16 +100,20 @@ class GoogleTools extends Context.Service<
      * @param auth - Authenticated Google auth client with Drive access
      * @param folderName - Exact folder name to search for
      * @param timeout - Maximum time to wait for the search request
-     * @returns An Effect that resolves to the matching folder, or fails if
-     * the search errors, no folder is found, or more than one folder matches
+     * @returns An Effect that resolves to the matching folder's ID, or fails
+     * if the search errors, no folder is found, more than one folder matches,
+     * or the matching folder has no ID
      */
     readonly getFolder: (
       auth: Auth.GoogleAuth,
       folderName: typeof FolderName.Type,
       timeout: Duration.Duration,
     ) => Effect.Effect<
-      drive_v3.Schema$File,
-      FolderSearchError | FolderNotFoundError | DuplicateFoldersFoundError
+      typeof FolderId.Type,
+      | FolderSearchError
+      | FolderNotFoundError
+      | DuplicateFoldersFoundError
+      | MissingFolderIdError
     >;
 
     /**
@@ -134,8 +141,9 @@ class GoogleTools extends Context.Service<
      * @param fileName - Exact file name to search for
      * @param folderId - ID of the folder to search within
      * @param timeout - Maximum time to wait for the search request
-     * @returns An Effect that resolves to the matching file, or fails if
-     * the search errors, no file is found, or more than one file matches
+     * @returns An Effect that resolves to the matching file's ID, or fails
+     * if the search errors, no file is found, more than one file matches, or
+     * the matching file has no ID
      */
     readonly getFile: (
       auth: Auth.GoogleAuth,
@@ -143,8 +151,11 @@ class GoogleTools extends Context.Service<
       folderId: typeof FolderId.Type,
       timeout: Duration.Duration,
     ) => Effect.Effect<
-      drive_v3.Schema$File,
-      FileSearchError | FileNotFoundError | DuplicateFilesFoundError
+      typeof FileId.Type,
+      | FileSearchError
+      | FileNotFoundError
+      | DuplicateFilesFoundError
+      | MissingFileIdError
     >;
 
     /**
@@ -250,9 +261,16 @@ class GoogleTools extends Context.Service<
           );
         }
 
-        return yield* Array.head(folders).pipe(
+        const folder = yield* Array.head(folders).pipe(
           Option.match({
             onNone: () => new FolderNotFoundError({ folderName }),
+            onSome: (x) => Effect.succeed(x),
+          }),
+        );
+
+        return yield* brandOption(FolderId, folder.id).pipe(
+          Option.match({
+            onNone: () => new MissingFolderIdError({ folderName }),
             onSome: (x) => Effect.succeed(x),
           }),
         );
@@ -284,9 +302,16 @@ class GoogleTools extends Context.Service<
           return yield* DuplicateFilesFoundError.fromArray(fileName, files);
         }
 
-        return yield* Array.head(files).pipe(
+        const file = yield* Array.head(files).pipe(
           Option.match({
             onNone: () => new FileNotFoundError({ fileName }),
+            onSome: (x) => Effect.succeed(x),
+          }),
+        );
+
+        return yield* brandOption(FileId, file.id).pipe(
+          Option.match({
+            onNone: () => new MissingFileIdError({ fileName }),
             onSome: (x) => Effect.succeed(x),
           }),
         );

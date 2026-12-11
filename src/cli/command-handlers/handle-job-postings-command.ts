@@ -10,11 +10,9 @@ import MissingFolderIdError from "../../google/missing-folder-id-error.js";
 import FilePath from "../../helpers/file-path.js";
 import FolderName from "../../helpers/folder-name.js";
 import FileName from "../../helpers/file-name.js";
-import FolderId from "../../helpers/folder-id.js";
 import TabIndex from "../../helpers/tab-index.js";
 import TimeoutSeconds from "../../helpers/timeout-seconds.js";
 import MissingFileIdError from "../../google/missing-file-id-error.js";
-import FileId from "../../helpers/file-id.js";
 import sortValues from "../../helpers/sort-values.js";
 import createCsv from "../../helpers/create-csv.js";
 import DuplicateFiles from "../../helpers/duplicate-files.js";
@@ -122,32 +120,24 @@ const handleJobPostingsCommand: (
     const auth = yield* googleTools.getAuth(keyFile.path);
 
     yield* logStatus(`Searching for folder [${folderName}].`);
-    const folder = yield* googleTools.getFolder(auth, folderName, timeout);
-
-    if (!folder.id) {
-      return yield* new MissingFolderIdError({ folderName });
-    }
+    const folderId = yield* googleTools.getFolder(auth, folderName, timeout);
 
     yield* logStatus(
       `Searching for file [${fileName}] in folder [${folderName}].`,
     );
-    const file = yield* googleTools.getFile(
+    const fileId = yield* googleTools.getFile(
       auth,
       fileName,
-      FolderId.make(folder.id),
+      folderId,
       timeout,
     );
-
-    if (!file.id) {
-      return yield* new MissingFileIdError({ fileName });
-    }
 
     yield* logStatus(
       `Fetching values for tab at index [${tabIndex.toString()}] in file [${fileName}].`,
     );
     const values = yield* googleTools.getTabValues(
       auth,
-      FileId.make(file.id),
+      fileId,
       tabIndex,
       timeout,
     );
