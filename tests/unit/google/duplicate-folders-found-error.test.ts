@@ -18,9 +18,9 @@ describe("DuplicateFoldersFoundError", () => {
       { id: "2", name: "second" },
     ]);
 
-    expect(error.duplicates).toEqual([
-      { id: "1", name: "first" },
-      { id: "2", name: "second" },
+    expect(error.duplicates).toStrictEqual([
+      { id: "1", name: "first", webViewLink: null },
+      { id: "2", name: "second", webViewLink: null },
     ]);
   });
 
@@ -57,17 +57,19 @@ describe("DuplicateFoldersFoundError", () => {
       ]);
     });
 
-    it("should keep a Drive link that the Drive API left out as missing", () => {
+    it("should record a Drive link that is null, missing or empty as null", () => {
       const files: drive_v3.Schema$File[] = [
         { id: "1", name: "first", webViewLink: null },
         { id: "2", name: "second" },
+        { id: "3", name: "third", webViewLink: "" },
       ];
 
       const error = DuplicateFoldersFoundError.fromArray(files);
 
       expect(error.duplicates).toStrictEqual([
         { id: "1", name: "first", webViewLink: null },
-        { id: "2", name: "second", webViewLink: undefined },
+        { id: "2", name: "second", webViewLink: null },
+        { id: "3", name: "third", webViewLink: null },
       ]);
     });
   });

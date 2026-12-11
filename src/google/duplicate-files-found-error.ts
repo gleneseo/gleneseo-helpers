@@ -1,10 +1,17 @@
-import { Runtime, Schema } from "effect";
+import { Option, Runtime, Schema } from "effect";
 import { drive_v3 } from "googleapis";
+import DriveLink from "../helpers/drive-link.js";
 
 const Item = Schema.Struct({
+  /** The Drive ID of the file, if the Drive API returned one */
   id: Schema.NullishOr(Schema.String),
+  /** The name of the file, if the Drive API returned one */
   name: Schema.NullishOr(Schema.String),
-  webViewLink: Schema.NullishOr(Schema.String),
+  /**
+   * The link that opens the file in Google Drive, or null if the Drive API
+   * returned none
+   */
+  webViewLink: Schema.NullOr(DriveLink),
 });
 
 const AtLeastTwoItemsArray = Schema.Array(Item)
@@ -25,7 +32,8 @@ class DuplicateFilesFoundError extends Schema.TaggedError<DuplicateFilesFoundErr
   /**
    * Builds a {@link DuplicateFilesFoundError} from the raw Drive API file
    * list, extracting only the `id`, `name` and `webViewLink` (the link that
-   * opens it in Google Drive) of each duplicate
+   * opens it in Google Drive) of each duplicate. A `webViewLink` that is
+   * missing or empty is recorded as null.
    *
    * @param files - The Drive files that were found to be duplicates
    * @returns A new {@link DuplicateFilesFoundError} instance
@@ -36,7 +44,10 @@ class DuplicateFilesFoundError extends Schema.TaggedError<DuplicateFilesFoundErr
         files.map((x) => ({
           id: x.id,
           name: x.name,
-          webViewLink: x.webViewLink,
+          webViewLink: Option.liftPredicate(
+            x.webViewLink,
+            Schema.is(DriveLink),
+          ).pipe(Option.getOrNull),
         })),
       ),
     });

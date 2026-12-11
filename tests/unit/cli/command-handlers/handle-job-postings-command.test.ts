@@ -287,6 +287,7 @@ describe("handleJobPostingsCommand", () => {
           msgSearchingForFolder,
           `❌ Multiple folders found for [${folderName}]. The folder name must be unique. Matching links: https://drive.google.com/drive/folders/1, https://drive.google.com/drive/folders/2`,
         ]);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
       }),
   );
 
@@ -321,6 +322,7 @@ describe("handleJobPostingsCommand", () => {
           msgSearchingForFolder,
           `❌ Multiple folders found for [${folderName}]. The folder name must be unique. Matching links: https://drive.google.com/drive/folders/1, (no link), (no link)`,
         ]);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
       }),
   );
 
@@ -421,6 +423,42 @@ describe("handleJobPostingsCommand", () => {
           msgSearchingForFile,
           `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique. Matching links: https://docs.google.com/spreadsheets/d/1/edit, https://docs.google.com/spreadsheets/d/2/edit`,
         ]);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+      }),
+  );
+
+  it.effect(
+    "should show (no link) for a duplicate file that has no Drive link",
+    () =>
+      Effect.gen(function* () {
+        const error = DuplicateFilesFoundError.fromArray([
+          { id: "1", name: "Job Postings", webViewLink: null },
+          {
+            id: "2",
+            name: "Job Postings",
+            webViewLink: "https://docs.google.com/spreadsheets/d/2/edit",
+          },
+        ]);
+        const googleTools = makeGoogleToolsTestDouble({
+          getFile: () => Effect.fail(error),
+        });
+
+        yield* handleJobPostingsCommand(
+          Option.some(key),
+          folderName,
+          fileName,
+          tabIndex,
+          quiet,
+          timeoutSeconds,
+        ).pipe(provideTestDoubles(googleTools), Effect.flip);
+
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          msgAuthenticating,
+          msgSearchingForFolder,
+          msgSearchingForFile,
+          `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique. Matching links: (no link), https://docs.google.com/spreadsheets/d/2/edit`,
+        ]);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
       }),
   );
 

@@ -51,18 +51,18 @@ type JobPostingsError =
 
 /**
  * Lists the Drive link of each duplicate, separated by commas, for the end of
- * a duplicate files or folders Error message. A duplicate that the Drive API
- * returned without a link shows as `(no link)`.
+ * a duplicate files or folders Error message. A duplicate without a Drive
+ * link shows as `(no link)`.
  *
  * @param error - The duplicate files or folders error to list the links of
  * @returns The links, ready to follow `Matching links: `
  */
-const matchingLinks = (
+const formatMatchingLinks = (
   error: DuplicateFilesFoundError | DuplicateFoldersFoundError,
 ): string =>
   error.duplicates
     .map((duplicate) =>
-      Option.fromNullishOr(duplicate.webViewLink).pipe(
+      Option.fromNullOr(duplicate.webViewLink).pipe(
         Option.getOrElse(() => "(no link)"),
       ),
     )
@@ -165,11 +165,11 @@ const handleJobPostingsCommand: (
     Effect.catchTags({
       DuplicateFilesFoundError: logAndFail(
         (e) =>
-          `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique. Matching links: ${matchingLinks(e)}`,
+          `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique. Matching links: ${formatMatchingLinks(e)}`,
       ),
       DuplicateFoldersFoundError: logAndFail(
         (e) =>
-          `❌ Multiple folders found for [${folderName}]. The folder name must be unique. Matching links: ${matchingLinks(e)}`,
+          `❌ Multiple folders found for [${folderName}]. The folder name must be unique. Matching links: ${formatMatchingLinks(e)}`,
       ),
       FileNotFoundError: logAndFail(
         () =>
