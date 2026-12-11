@@ -28,6 +28,7 @@ import GmailListError from "./gmail-list-error.js";
 import GmailMessageNotFoundError from "./gmail-message-not-found-error.js";
 import GmailTokenMissingError from "./gmail-token-missing-error.js";
 import type Email from "../helpers/email.js";
+import brandOption from "../helpers/brand-option.js";
 import orEmpty from "../helpers/or-empty.js";
 import orEmptyArray from "../helpers/or-empty-array.js";
 import type FilePath from "../helpers/file-path.js";
@@ -450,28 +451,27 @@ class GmailTools extends Context.Service<
           orEmptyArray(data.labels),
           (label) => label.name === name,
         );
-        const userLabel = Array.findFirst(
+        return yield* Array.findFirst(
           matches,
           (label) => label.type === "user",
-        );
-        if (Option.isSome(userLabel)) {
-          return yield* nonEmpty(userLabel.value.id).pipe(
-            Option.map((id) => LabelId.make(id)),
-            Option.match({
-              onNone: () =>
-                Effect.fail(
+        ).pipe(
+          Effect.fromOption(() =>
+            Array.isReadonlyArrayNonEmpty(matches)
+              ? new GmailBuiltInLabelError({ label: name })
+              : new GmailLabelNotFoundError({ label: name }),
+          ),
+          Effect.flatMap((userLabel) =>
+            brandOption(LabelId, userLabel.id).pipe(
+              Effect.fromOption(
+                () =>
                   new GmailLabelListError({
                     label: name,
                     cause: new Error(`Label [${name}] has no ID`),
                   }),
-                ),
-              onSome: Effect.succeed,
-            }),
-          );
-        }
-        return yield* Array.isReadonlyArrayNonEmpty(matches)
-          ? new GmailBuiltInLabelError({ label: name })
-          : new GmailLabelNotFoundError({ label: name });
+              ),
+            ),
+          ),
+        );
       });
 
       const addLabel = Effect.fn("gmail-tools.add-label")(function* (
