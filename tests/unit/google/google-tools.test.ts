@@ -62,9 +62,9 @@ describe("GoogleTools", () => {
       "should return the branded ID of the single matching folder",
       () =>
         Effect.gen(function* () {
-          const folderId = yield* getFolder([{ id: "f1", name: "reports" }]);
+          const result = yield* getFolder([{ id: "f1", name: "reports" }]);
 
-          expect(folderId).toBe(FolderId.make("f1"));
+          expect(result).toBe(FolderId.make("f1"));
         }),
     );
 
@@ -129,9 +129,9 @@ describe("GoogleTools", () => {
   describe("getFile", () => {
     it.effect("should return the branded ID of the single matching file", () =>
       Effect.gen(function* () {
-        const fileId = yield* getFile([{ id: "s1", name: "Job Postings" }]);
+        const result = yield* getFile([{ id: "s1", name: "Job Postings" }]);
 
-        expect(fileId).toBe(FileId.make("s1"));
+        expect(result).toBe(FileId.make("s1"));
       }),
     );
 

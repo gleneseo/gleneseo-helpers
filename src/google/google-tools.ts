@@ -28,6 +28,7 @@ import TabsFetchError from "./tabs-fetch-error.js";
 import InvalidTabIndexError from "./invalid-tab-index-error.js";
 import TabValuesFetchError from "./tab-values-fetch-error.js";
 import orEmptyArray from "../helpers/or-empty-array.js";
+import brandOption from "../helpers/brand-option.js";
 import RequestLabel from "../helpers/request-label.js";
 import tryRequest from "../helpers/try-request.js";
 
@@ -267,7 +268,7 @@ class GoogleTools extends Context.Service<
           }),
         );
 
-        return yield* Option.liftPredicate(folder.id, Schema.is(FolderId)).pipe(
+        return yield* brandOption(FolderId, folder.id).pipe(
           Option.match({
             onNone: () => new MissingFolderIdError({ folderName }),
             onSome: (x) => Effect.succeed(x),
@@ -308,7 +309,7 @@ class GoogleTools extends Context.Service<
           }),
         );
 
-        return yield* Option.liftPredicate(file.id, Schema.is(FileId)).pipe(
+        return yield* brandOption(FileId, file.id).pipe(
           Option.match({
             onNone: () => new MissingFileIdError({ fileName }),
             onSome: (x) => Effect.succeed(x),

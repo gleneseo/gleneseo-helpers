@@ -1,4 +1,5 @@
 import { Option, Schema } from "effect";
+import brandOption from "./brand-option.js";
 
 /**
  * Brands a value that comes from outside the CLI, such as a field of an API
@@ -9,6 +10,6 @@ import { Option, Schema } from "effect";
  * @returns The branded value, or null when it is missing or invalid
  */
 const brandOrNull = <A>(schema: Schema.Schema<A>, value: unknown): A | null =>
-  Option.liftPredicate(value, Schema.is(schema)).pipe(Option.getOrNull);
+  brandOption(schema, value).pipe(Option.getOrNull);
 
 export default brandOrNull;
