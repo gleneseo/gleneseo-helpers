@@ -163,6 +163,11 @@ const fakeAuth = (
 };
 
 /**
+ * The Gmail client pairing a stand-in OAuth2 client with the token path
+ */
+const clientFor = (auth: Auth.OAuth2Client) => ({ auth, tokenPath });
+
+/**
  * Encodes an RFC 822 message as Gmail's `raw` format does
  */
 const raw = (lines: readonly string[]) =>
@@ -207,13 +212,21 @@ const NoFileSystemLayer = GmailTools.layer.pipe(
 const listMessageIds = (auth: Auth.OAuth2Client) =>
   Effect.gen(function* () {
     const gmailTools = yield* GmailTools;
-    return yield* gmailTools.listMessageIds(auth, "in:inbox", timeout);
+    return yield* gmailTools.listMessageIds(
+      clientFor(auth),
+      "in:inbox",
+      timeout,
+    );
   }).pipe(Effect.provide(NoFileSystemLayer));
 
 const findLabelId = (auth: Auth.OAuth2Client, name: string) =>
   Effect.gen(function* () {
     const gmailTools = yield* GmailTools;
-    return yield* gmailTools.findLabelId(auth, LabelName.make(name), timeout);
+    return yield* gmailTools.findLabelId(
+      clientFor(auth),
+      LabelName.make(name),
+      timeout,
+    );
   }).pipe(Effect.provide(NoFileSystemLayer));
 
 const addLabel = (
@@ -224,7 +237,7 @@ const addLabel = (
   Effect.gen(function* () {
     const gmailTools = yield* GmailTools;
     return yield* gmailTools.addLabel(
-      auth,
+      clientFor(auth),
       GmailMessageId.make(messageId),
       LabelId.make(labelId),
       timeout,
@@ -244,7 +257,7 @@ const httpFailure = (status: number, body: unknown, message: string) =>
 const fetchEmails = (auth: Auth.OAuth2Client, ids: readonly string[]) =>
   Effect.gen(function* () {
     const gmailTools = yield* GmailTools;
-    return yield* gmailTools.fetchEmails(auth, ids, timeout);
+    return yield* gmailTools.fetchEmails(clientFor(auth), ids, timeout);
   }).pipe(Effect.provide(NoFileSystemLayer));
 
 describe("GmailTools", () => {
@@ -260,7 +273,8 @@ describe("GmailTools", () => {
           }),
         }).effect;
 
-        assert.deepStrictEqual(client.credentials, {
+        assert.strictEqual(client.tokenPath, tokenPath);
+        assert.deepStrictEqual(client.auth.credentials, {
           access_token: "access",
           refresh_token: "refresh",
           expiry_date: 1,
@@ -1020,7 +1034,7 @@ describe("GmailTools", () => {
           const failure = yield* addLabel(auth, "msg-1").pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailInsufficientScopeError");
-          expect(failure).toMatchObject({ messageId: "msg-1" });
+          expect(failure).toMatchObject({ messageId: "msg-1", tokenPath });
         }),
     );
 
@@ -1061,6 +1075,7 @@ describe("GmailTools", () => {
           const failure = yield* addLabel(auth).pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailInsufficientScopeError");
+          expect(failure).toMatchObject({ tokenPath });
         }),
     );
 

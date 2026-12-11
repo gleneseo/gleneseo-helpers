@@ -1,5 +1,4 @@
 import { Effect, type Option } from "effect";
-import type { Auth } from "googleapis";
 import locateGmailFiles from "./locate-gmail-files.js";
 import type { LogStatus } from "./make-log-status.js";
 import type CredentialsFileNotFoundError from "../../../config/credentials-file-not-found-error.js";
@@ -7,6 +6,7 @@ import type CredentialsFileResolver from "../../../config/credentials-file-resol
 import type WellKnownFileLocator from "../../../config/well-known-file-locator.js";
 import type CredentialsReadError from "../../../gmail/credentials-read-error.js";
 import type GmailAuthError from "../../../gmail/gmail-auth-error.js";
+import type { GmailClient } from "../../../gmail/gmail-client.js";
 import type GmailTokenMissingError from "../../../gmail/gmail-token-missing-error.js";
 import GmailTools from "../../../gmail/gmail-tools.js";
 import type FilePath from "../../../helpers/file-path.js";
@@ -21,7 +21,7 @@ import type FilePath from "../../../helpers/file-path.js";
  * @param token - Path of the OAuth token, if given; otherwise
  * `gmail-token.json` in the Data directory is used
  * @param logStatus - Logs a status message, or drops it when the Helper is quiet
- * @returns An effect that resolves to the client and the OAuth token path, or
+ * @returns An effect that resolves to the client and its OAuth token path, or
  * fails with the error from finding or loading either file
  */
 const loadGmailClient: (
@@ -29,10 +29,7 @@ const loadGmailClient: (
   token: Option.Option<typeof FilePath.Type>,
   logStatus: LogStatus,
 ) => Effect.Effect<
-  {
-    readonly auth: Auth.OAuth2Client;
-    readonly tokenPath: typeof FilePath.Type;
-  },
+  GmailClient,
   | CredentialsFileNotFoundError
   | CredentialsReadError
   | GmailAuthError
@@ -48,9 +45,7 @@ const loadGmailClient: (
   yield* logStatus(
     `Loading OAuth token [${tokenPath}] with OAuth2 credentials file [${credentialsFile.path}] (${credentialsFile.source}).`,
   );
-  const auth = yield* gmailTools.loadClient(credentialsFile.path, tokenPath);
-
-  return { auth, tokenPath };
+  return yield* gmailTools.loadClient(credentialsFile.path, tokenPath);
 });
 
 export default loadGmailClient;

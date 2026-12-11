@@ -113,20 +113,20 @@ const handleGmailCommand: (
       "data",
       "gmail.sqlite",
     );
-    const { auth } = yield* loadGmailClient(credentials, token, logStatus);
+    const client = yield* loadGmailClient(credentials, token, logStatus);
     const query = buildGmailQuery(senders);
 
     const savedIds = yield* emailStore.getSavedIds(databaseFile.path);
 
     yield* logStatus(`Searching Gmail for [${query}].`);
-    const ids = yield* gmailTools.listMessageIds(auth, query, timeout);
+    const ids = yield* gmailTools.listMessageIds(client, query, timeout);
     const skippedIds = ids.intersection(savedIds);
     const newIds = [...ids.difference(savedIds)];
     yield* logStatus(
       `Found ${ids.size.toString()} message(s), ${skippedIds.size.toString()} already saved.`,
     );
 
-    const fetched = yield* gmailTools.fetchEmails(auth, newIds, timeout);
+    const fetched = yield* gmailTools.fetchEmails(client, newIds, timeout);
     yield* emailStore.saveEmails(databaseFile.path, fetched);
     const all = [
       ...fetched,
