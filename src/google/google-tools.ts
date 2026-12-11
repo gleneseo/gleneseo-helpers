@@ -9,7 +9,8 @@ import {
   Schema,
 } from "effect";
 import FilePath from "../helpers/file-path.js";
-import { Auth, drive_v3, google } from "googleapis";
+import type { Auth, drive_v3 } from "googleapis";
+import GoogleApi from "./google-api.js";
 import FolderName from "../helpers/folder-name.js";
 import FileName from "../helpers/file-name.js";
 import FolderId from "../helpers/folder-id.js";
@@ -185,10 +186,8 @@ class GoogleTools extends Context.Service<
     GoogleTools,
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
+      const api = yield* GoogleApi;
 
-      // A `JWT` client is passed in as `authClient` because google-auth-library
-      // deprecates `GoogleAuth`'s `keyFile` and `credentials` options with a
-      // warning on standard error
       const getAuth = Effect.fn("google-tools.get-auth")(function* (
         keyFilePath: typeof FilePath.Type,
       ) {
@@ -202,18 +201,15 @@ class GoogleTools extends Context.Service<
               (cause) => new KeyFileReadError({ path: keyFilePath, cause }),
             ),
           );
-        return yield* Effect.sync(
-          () =>
-            new google.auth.GoogleAuth({
-              authClient: new google.auth.JWT({
-                email: client_email,
-                key: private_key,
-                scopes: [
-                  "https://www.googleapis.com/auth/spreadsheets.readonly",
-                  "https://www.googleapis.com/auth/drive.readonly",
-                ],
-              }),
-            }),
+        return yield* Effect.sync(() =>
+          api.makeServiceAccountAuth({
+            email: client_email,
+            key: private_key,
+            scopes: [
+              "https://www.googleapis.com/auth/spreadsheets.readonly",
+              "https://www.googleapis.com/auth/drive.readonly",
+            ],
+          }),
         );
       });
 
@@ -221,13 +217,14 @@ class GoogleTools extends Context.Service<
       const searchDrive = <E extends Error>(options: SearchDriveOptions<E>) =>
         tryRequest({
           try: (signal) =>
-            google.drive({ version: "v3", auth: options.auth }).files.list(
+            api.listFiles(
+              options.auth,
               {
                 q: options.q,
                 fields: "files(id, name, webViewLink)",
                 pageSize: 10,
               },
-              { signal },
+              signal,
             ),
           label: options.label,
           toError: options.toError,
@@ -311,11 +308,9 @@ class GoogleTools extends Context.Service<
         tabIndex: typeof TabIndex.Type,
         timeout: Duration.Duration,
       ) {
-        const sheets = google.sheets({ version: "v4", auth });
-
         const availableTabs = yield* tryRequest({
           try: (signal) =>
-            sheets.spreadsheets.get({ spreadsheetId: fileId }, { signal }),
+            api.getSpreadsheet(auth, { spreadsheetId: fileId }, signal),
           label: TABS_FETCH,
           toError: (cause) => new TabsFetchError({ cause }),
           timeout,
@@ -333,7 +328,8 @@ class GoogleTools extends Context.Service<
 
         return yield* tryRequest({
           try: (signal) =>
-            sheets.spreadsheets.values.get(
+            api.getValues(
+              auth,
               {
                 spreadsheetId: fileId,
                 range: Option.fromNullishOr(targetTab.properties).pipe(
@@ -341,7 +337,7 @@ class GoogleTools extends Context.Service<
                   Option.getOrElse(() => "Sheet1"),
                 ),
               },
-              { signal },
+              signal,
             ),
           label: TAB_VALUES_FETCH,
           toError: (cause) => new TabValuesFetchError({ tabIndex, cause }),

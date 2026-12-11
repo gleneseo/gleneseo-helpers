@@ -88,9 +88,9 @@ Plain language features that have no Effect counterpart worth using stay as they
 
 ## 11. Google wrapper services hold no logic
 
-A Google wrapper service (`GmailApi` in `src/gmail/gmail-api.ts`, and `GoogleApi` for Drive and Sheets) holds the calls to `googleapis` and `@google-cloud/local-auth`. It is excluded from coverage, so it must stay too simple to need tests (see `docs/adr/0001-google-libraries-behind-logic-free-wrappers.md`).
+A Google wrapper service (`GmailApi` in `src/gmail/gmail-api.ts`, and `GoogleApi` in `src/google/google-api.ts` for Drive, Sheets and service-account auth) holds the calls to `googleapis` and `@google-cloud/local-auth`. It is excluded from coverage, so it must stay too simple to need tests (see `docs/adr/0001-google-libraries-behind-logic-free-wrappers.md`).
 
-- Each method makes exactly one library call and returns what the library returns: its Promise, whole response or constructed object. A `GmailApi` request method builds `google.gmail({ version: "v1", auth })` and passes its `signal` as `{ signal }` on the way to that one request.
+- Each method makes exactly one library call and returns what the library returns: its Promise, whole response or constructed object. A request method builds its API object (`google.gmail({ version: "v1", auth })` in `GmailApi`, `google.drive({ version: "v3", auth })` or `google.sheets({ version: "v4", auth })` in `GoogleApi`) and passes its `signal` as `{ signal }` on the way to that one request.
 - It passes every parameter through unchanged. No branching, mapping or defaults, even when they look small.
 - Anything else (request params, client options, pagination, timeouts, error classification, mapping to domain types) belongs in the matching `*Tools` service, which is measured and tested against a fake wrapper layer.
 
