@@ -35,17 +35,17 @@ const provideTestDoubles = (contents?: string) =>
 
 describe("handleValidatePreferencesCommand", () => {
   it.effect(
-    "should print a success message to standard out when the Preferences file is valid JSON",
+    "should write the status message to standard error and nothing to standard out when the Preferences file is valid JSON",
     () =>
       Effect.gen(function* () {
         yield* handleValidatePreferencesCommand(path, false).pipe(
           provideTestDoubles('{"resume":"cv.pdf"}'),
         );
 
-        assert.deepStrictEqual(yield* TestConsole.logLines, [
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
           `✅ Preferences file [${path}] is valid.`,
         ]);
-        assert.deepStrictEqual(yield* TestConsole.errorLines, []);
       }),
   );
 
@@ -101,7 +101,7 @@ describe("handleValidatePreferencesCommand", () => {
   );
 
   it.effect(
-    "should fail without printing the success message when quiet is set and the Preferences file is not valid JSON",
+    "should fail without writing the status message when quiet is set and the Preferences file is not valid JSON",
     () =>
       Effect.gen(function* () {
         const failure = yield* handleValidatePreferencesCommand(
