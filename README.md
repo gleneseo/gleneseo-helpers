@@ -148,7 +148,7 @@ Each file is named `<Gmail message ID> - <subject>.txt` (or `.html`), e.g. `18c3
 
 ### `validate-preferences`
 
-Reads the Preferences file at the given path and checks that it exists and contains valid JSON, printing a status message when it does. Status messages go to standard error, so a successful run prints nothing to standard out but the banner. The path is a required argument and has no well-known location, so it must always be given.
+Reads the Preferences file at the given path and checks that it exists and contains valid JSON, printing a status message when it does. Status messages go to standard error, so a successful run prints nothing to standard out except the banner, which appears only on a terminal. The path is a required argument and has no well-known location, so it must always be given.
 
 ```sh
 npm start -- validate-preferences ./preferences.json
