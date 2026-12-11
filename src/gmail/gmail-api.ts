@@ -1,4 +1,4 @@
-import { authenticate, type LocalAuthOptions } from "@google-cloud/local-auth";
+import { authenticate } from "@google-cloud/local-auth";
 import { Context, Layer } from "effect";
 import { type Auth, type Common, type gmail_v1, google } from "googleapis";
 
@@ -23,7 +23,7 @@ class GmailApi extends Context.Service<
     /**
      * Runs local-auth's browser consent flow
      *
-     * @param options - The Google OAuth client file and the scopes to request
+     * @param options - The OAuth2 credentials file and the scopes to request
      * @returns A Promise of the OAuth2 client holding the new OAuth token
      */
     readonly authenticate: typeof authenticate;
@@ -93,7 +93,7 @@ class GmailApi extends Context.Service<
     GmailApi,
     GmailApi.of({
       makeOAuth2Client: (options) => new google.auth.OAuth2(options),
-      authenticate: (options: LocalAuthOptions) => authenticate(options),
+      authenticate,
       listMessages: (auth, params, signal) =>
         google
           .gmail({ version: "v1", auth })
