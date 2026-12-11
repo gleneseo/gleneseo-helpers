@@ -108,4 +108,10 @@ export default defineConfig(
       ],
     },
   },
+  // PROTOTYPE: the fixture marks each title it expects to be flagged with a disable
+  // comment, so an unused one means the rule missed a title
+  {
+    files: ["tests/prototype/**/*.ts"],
+    linterOptions: { reportUnusedDisableDirectives: "error" },
+  },
 );
