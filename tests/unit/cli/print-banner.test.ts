@@ -7,41 +7,44 @@ import printBanner from "../../../src/cli/print-banner.js";
 const withTTY = <A, E, R>(isTTY: boolean, effect: Effect.Effect<A, E, R>) =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
-      const original = process.stdout.isTTY;
-      process.stdout.isTTY = isTTY;
+      const original = process.stderr.isTTY;
+      process.stderr.isTTY = isTTY;
       return original;
     }),
     () => effect,
     (original) =>
       Effect.sync(() => {
-        process.stdout.isTTY = original;
+        process.stderr.isTTY = original;
       }),
   );
 
 describe("printBanner", () => {
   it.effect(
-    "should print the banner on an interactive terminal when not quiet",
+    "should print the banner when standard error is a terminal and not quiet",
     () =>
       Effect.gen(function* () {
         yield* withTTY(true, printBanner(false));
-        assert.deepStrictEqual(yield* TestConsole.logLines, [banner]);
-      }),
-  );
-
-  it.effect(
-    "should not print the banner on an interactive terminal when quiet",
-    () =>
-      Effect.gen(function* () {
-        yield* withTTY(true, printBanner(true));
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [banner]);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
       }),
   );
 
   it.effect(
-    "should not print the banner on a non-interactive terminal even when not quiet",
+    "should not print the banner when quiet, even if standard error is a terminal",
+    () =>
+      Effect.gen(function* () {
+        yield* withTTY(true, printBanner(true));
+        assert.deepStrictEqual(yield* TestConsole.errorLines, []);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+      }),
+  );
+
+  it.effect(
+    "should not print the banner when standard error is not a terminal, even if not quiet",
     () =>
       Effect.gen(function* () {
         yield* withTTY(false, printBanner(false));
+        assert.deepStrictEqual(yield* TestConsole.errorLines, []);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
       }),
   );

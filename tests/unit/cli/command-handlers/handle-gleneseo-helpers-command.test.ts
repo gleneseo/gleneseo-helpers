@@ -7,20 +7,20 @@ import handleGleneseoHelpersCommand from "../../../../src/cli/command-handlers/h
 const withTTY = <A, E, R>(isTTY: boolean, effect: Effect.Effect<A, E, R>) =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
-      const original = process.stdout.isTTY;
-      process.stdout.isTTY = isTTY;
+      const original = process.stderr.isTTY;
+      process.stderr.isTTY = isTTY;
       return original;
     }),
     () => effect,
     (original) =>
       Effect.sync(() => {
-        process.stdout.isTTY = original;
+        process.stderr.isTTY = original;
       }),
   );
 
 describe("handleGleneseoHelpersCommand", () => {
   it.effect(
-    "should print the banner and then show help on an interactive terminal",
+    "should print the banner and then show help when standard error is a terminal",
     () =>
       Effect.gen(function* () {
         const error = yield* withTTY(
@@ -29,7 +29,8 @@ describe("handleGleneseoHelpersCommand", () => {
         );
 
         assert.strictEqual(error._tag, "ShowHelp");
-        assert.deepStrictEqual(yield* TestConsole.logLines, [banner]);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [banner]);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
       }),
   );
 });
