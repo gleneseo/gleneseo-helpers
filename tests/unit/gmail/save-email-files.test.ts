@@ -40,7 +40,7 @@ describe("saveEmailFiles", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("should fail with an EmailFilesWriteError when a write fails", () =>
+  it.effect("should fail with EmailFilesWriteError when a write fails", () =>
     Effect.gen(function* () {
       const cause = PlatformError.systemError({
         _tag: "PermissionDenied",

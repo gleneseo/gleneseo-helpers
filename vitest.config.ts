@@ -28,8 +28,8 @@ export default defineConfig({
       exclude: [
         "dist",
         "src/index.ts",
-        "src/google/google-tools.ts",
         "src/gmail/gmail-api.ts",
+        "src/google/google-api.ts",
         "src/cli/commands/gleneseo-helpers-command.ts",
         "src/cli/commands/gmail-authorize-command.ts",
         "src/cli/commands/gmail-command.ts",

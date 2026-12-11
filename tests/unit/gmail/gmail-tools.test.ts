@@ -6,7 +6,6 @@ import {
   Effect,
   Fiber,
   FileSystem,
-  Function,
   Layer,
   Option,
   Path,
@@ -14,7 +13,13 @@ import {
   Record,
 } from "effect";
 import { TestClock } from "effect/testing";
-import type { Auth, Common } from "googleapis";
+import {
+  failureAfter,
+  pending,
+  response,
+  unexpected,
+} from "../../support/google-api-fakes.js";
+import type { Auth } from "googleapis";
 import GmailApi from "../../../src/gmail/gmail-api.js";
 import GmailTools from "../../../src/gmail/gmail-tools.js";
 import FilePath from "../../../src/helpers/file-path.js";
@@ -36,22 +41,6 @@ const credentials = JSON.stringify({
  * authorized by
  */
 const auth = {} as Auth.OAuth2Client;
-
-/**
- * The whole response a Gmail API call resolves to, carrying the given body
- */
-const response = <T>(data: T) =>
-  ({ data }) as unknown as Common.GaxiosResponseWithHTTP2<T>;
-
-/**
- * A request that never answers
- */
-const pending = () => new Promise<never>(Function.constVoid);
-
-/**
- * A request the test did not expect, which fails
- */
-const unexpected = () => Promise.reject(new Error("Unexpected request"));
 
 /**
  * A stand-in for the Gmail library, recording what each method receives. The
@@ -312,7 +301,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailTokenMissingError naming the token file, without opening the browser or writing, when there is no token file",
+      "should fail with GmailTokenMissingError naming the token file, without opening the browser or writing, when there is no token file",
       () =>
         Effect.gen(function* () {
           const subject = loadClient({ [credentialsPath]: credentials });
@@ -331,7 +320,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailAuthError naming the token file when the token is not valid JSON",
+      "should fail with GmailAuthError naming the token file when the token is not valid JSON",
       () =>
         Effect.gen(function* () {
           const failure = yield* loadClient({
@@ -348,7 +337,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailAuthError when the token is not shaped like a token",
+      "should fail with GmailAuthError when the token is not shaped like a token",
       () =>
         Effect.gen(function* () {
           const failure = yield* loadClient({
@@ -361,7 +350,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a CredentialsReadError when the credentials file is not valid JSON",
+      "should fail with CredentialsReadError when the credentials file is not valid JSON",
       () =>
         Effect.gen(function* () {
           const failure = yield* loadClient({
@@ -373,7 +362,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a CredentialsReadError when the credentials file has neither an installed nor a web client",
+      "should fail with CredentialsReadError when the credentials file has neither an installed nor a web client",
       () =>
         Effect.gen(function* () {
           const failure = yield* loadClient({
@@ -440,7 +429,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailAuthError wrapping a timeout, writing nothing, when consent takes longer than the timeout",
+      "should fail with GmailAuthError wrapping a timeout, writing nothing, when consent takes longer than the timeout",
       () =>
         Effect.gen(function* () {
           const subject = requestToken({
@@ -472,7 +461,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailAuthError, writing nothing, when consent is cancelled",
+      "should fail with GmailAuthError, writing nothing, when consent is cancelled",
       () =>
         Effect.gen(function* () {
           const subject = requestToken({ [credentialsPath]: credentials });
@@ -486,7 +475,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailAuthError naming the token file when the token can't be written",
+      "should fail with GmailAuthError naming the token file when the token can't be written",
       () =>
         Effect.gen(function* () {
           const subject = requestToken({ [credentialsPath]: credentials });
@@ -514,7 +503,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a CredentialsReadError without opening the browser when the credentials file is not valid JSON",
+      "should fail with CredentialsReadError without opening the browser when the credentials file is not valid JSON",
       () =>
         Effect.gen(function* () {
           const subject = requestToken({ [credentialsPath]: "not json" });
@@ -607,7 +596,7 @@ describe("GmailTools", () => {
       }),
     );
 
-    it.effect("should fail with a GmailListError when listing fails", () =>
+    it.effect("should fail with GmailListError when listing fails", () =>
       Effect.gen(function* () {
         const api = makeGmailApi();
         api.listMessages.mockRejectedValue(new Error("Quota exceeded"));
@@ -619,18 +608,16 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailListError wrapping a timeout when a page outlasts the timeout",
+      "should fail with GmailListError wrapping a timeout when a page outlasts the timeout",
       () =>
         Effect.gen(function* () {
           const api = makeGmailApi();
           api.listMessages.mockImplementation(pending);
 
-          const fiber = yield* listMessageIds(api).pipe(
-            Effect.flip,
-            Effect.forkChild,
+          const failure = yield* failureAfter(
+            listMessageIds(api),
+            Duration.seconds(11),
           );
-          yield* TestClock.adjust(Duration.seconds(11));
-          const failure = yield* Fiber.join(fiber);
 
           assert.strictEqual(failure._tag, "GmailListError");
           assert.instanceOf(failure.cause, Cause.TimeoutError);
@@ -818,7 +805,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailFetchError naming the message when fetching it fails",
+      "should fail with GmailFetchError naming the message when fetching it fails",
       () =>
         Effect.gen(function* () {
           const api = makeGmailApi();
@@ -834,7 +821,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailFetchError naming the message when its receive date can't be read",
+      "should fail with GmailFetchError naming the message when its receive date can't be read",
       () =>
         Effect.gen(function* () {
           const api = makeGmailApi();
@@ -850,18 +837,16 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailFetchError naming the message wrapping a timeout when a fetch outlasts the timeout",
+      "should fail with GmailFetchError naming the message wrapping a timeout when a fetch outlasts the timeout",
       () =>
         Effect.gen(function* () {
           const api = makeGmailApi();
           api.getMessage.mockImplementation(pending);
 
-          const fiber = yield* fetchEmails(api, ["a"]).pipe(
-            Effect.flip,
-            Effect.forkChild,
+          const failure = yield* failureAfter(
+            fetchEmails(api, ["a"]),
+            Duration.seconds(11),
           );
-          yield* TestClock.adjust(Duration.seconds(11));
-          const failure = yield* Fiber.join(fiber);
 
           assert.strictEqual(failure._tag, "GmailFetchError");
           assert.strictEqual(failure.messageId, "a");
@@ -916,7 +901,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelNotFoundError when the name differs only in case",
+      "should fail with GmailLabelNotFoundError when the name differs only in case",
       () =>
         Effect.gen(function* () {
           const failure = yield* findLabelId(listingLabels(), "Processed").pipe(
@@ -928,7 +913,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelNotFoundError naming the Label when no label has that name, never creating one",
+      "should fail with GmailLabelNotFoundError naming the Label when no label has that name, never creating one",
       () =>
         Effect.gen(function* () {
           const api = listingLabels();
@@ -943,7 +928,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailBuiltInLabelError when the name is a built-in Gmail label",
+      "should fail with GmailBuiltInLabelError when the name is a built-in Gmail label",
       () =>
         Effect.gen(function* () {
           const failure = yield* findLabelId(listingLabels(), "INBOX").pipe(
@@ -955,7 +940,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelListError naming the Label when Gmail lists it without an ID",
+      "should fail with GmailLabelListError naming the Label when Gmail lists it without an ID",
       () =>
         Effect.gen(function* () {
           const api = makeGmailApi();
@@ -972,7 +957,7 @@ describe("GmailTools", () => {
         }),
     );
 
-    it.effect("should fail with a GmailLabelListError when listing fails", () =>
+    it.effect("should fail with GmailLabelListError when listing fails", () =>
       Effect.gen(function* () {
         const api = makeGmailApi();
         api.listLabels.mockRejectedValue(new Error("Quota exceeded"));
@@ -984,18 +969,16 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelListError wrapping a timeout when listing outlasts the timeout",
+      "should fail with GmailLabelListError wrapping a timeout when listing outlasts the timeout",
       () =>
         Effect.gen(function* () {
           const api = makeGmailApi();
           api.listLabels.mockImplementation(pending);
 
-          const fiber = yield* findLabelId(api, "processed").pipe(
-            Effect.flip,
-            Effect.forkChild,
+          const failure = yield* failureAfter(
+            findLabelId(api, "processed"),
+            Duration.seconds(11),
           );
-          yield* TestClock.adjust(Duration.seconds(11));
-          const failure = yield* Fiber.join(fiber);
 
           assert.strictEqual(failure._tag, "GmailLabelListError");
           assert.instanceOf(failure.cause, Cause.TimeoutError);
@@ -1042,7 +1025,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailMessageNotFoundError naming the message when Gmail answers 404",
+      "should fail with GmailMessageNotFoundError naming the message when Gmail answers 404",
       () =>
         Effect.gen(function* () {
           const api = modifyFailingWith(
@@ -1057,7 +1040,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailMessageNotFoundError naming the message when Gmail answers 400 for a malformed ID",
+      "should fail with GmailMessageNotFoundError naming the message when Gmail answers 400 for a malformed ID",
       () =>
         Effect.gen(function* () {
           const api = modifyFailingWith(
@@ -1076,7 +1059,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelRequestError when Gmail answers 400 for an invalid Label",
+      "should fail with GmailLabelRequestError when Gmail answers 400 for an invalid Label",
       () =>
         Effect.gen(function* () {
           const api = modifyFailingWith(
@@ -1094,7 +1077,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelRequestError when a 400 body is plain text saying the ID is invalid",
+      "should fail with GmailLabelRequestError when a 400 body is plain text saying the ID is invalid",
       () =>
         Effect.gen(function* () {
           const api = modifyFailingWith(
@@ -1108,7 +1091,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailInsufficientScopeError when Gmail answers 403 because the token's scope is too narrow",
+      "should fail with GmailInsufficientScopeError when Gmail answers 403 because the token's scope is too narrow",
       () =>
         Effect.gen(function* () {
           const api = modifyFailingWith(
@@ -1137,7 +1120,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelRequestError when Gmail answers 403 for another reason",
+      "should fail with GmailLabelRequestError when Gmail answers 403 for another reason",
       () =>
         Effect.gen(function* () {
           const api = modifyFailingWith(
@@ -1155,7 +1138,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailInsufficientScopeError when only the 403 details name the narrow scope",
+      "should fail with GmailInsufficientScopeError when only the 403 details name the narrow scope",
       () =>
         Effect.gen(function* () {
           const api = modifyFailingWith(
@@ -1178,7 +1161,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelRequestError when a 403 body is plain text mentioning a scope reason",
+      "should fail with GmailLabelRequestError when a 403 body is plain text mentioning a scope reason",
       () =>
         Effect.gen(function* () {
           const api = modifyFailingWith(
@@ -1192,7 +1175,7 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelRequestError when the request fails",
+      "should fail with GmailLabelRequestError when the request fails",
       () =>
         Effect.gen(function* () {
           const api = modifyFailingWith(new Error("Quota exceeded"));
@@ -1204,18 +1187,16 @@ describe("GmailTools", () => {
     );
 
     it.effect(
-      "should fail with a GmailLabelRequestError wrapping a timeout when the request outlasts the timeout",
+      "should fail with GmailLabelRequestError wrapping a timeout when the request outlasts the timeout",
       () =>
         Effect.gen(function* () {
           const api = makeGmailApi();
           api.modifyMessage.mockImplementation(pending);
 
-          const fiber = yield* addLabel(api).pipe(
-            Effect.flip,
-            Effect.forkChild,
+          const failure = yield* failureAfter(
+            addLabel(api),
+            Duration.seconds(11),
           );
-          yield* TestClock.adjust(Duration.seconds(11));
-          const failure = yield* Fiber.join(fiber);
 
           assert.strictEqual(failure._tag, "GmailLabelRequestError");
           assert.instanceOf(failure.cause, Cause.TimeoutError);

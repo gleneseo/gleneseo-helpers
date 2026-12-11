@@ -15,6 +15,7 @@ import KeyFileResolver from "./config/key-file-resolver.js";
 import EmailStore from "./gmail/email-store.js";
 import GmailApi from "./gmail/gmail-api.js";
 import GmailTools from "./gmail/gmail-tools.js";
+import GoogleApi from "./google/google-api.js";
 import GoogleTools from "./google/google-tools.js";
 
 /**
@@ -48,7 +49,7 @@ const ObservabilityLayer = OtlpTracer.layerFromConfig({
 Command.run(gleneseoHelpersCommand, { version: packageJson.version }).pipe(
   Effect.provide(
     Layer.mergeAll(
-      GoogleTools.layer,
+      GoogleTools.layer.pipe(Layer.provide(GoogleApi.layer)),
       GmailTools.layer.pipe(Layer.provide(GmailApi.layer)),
       EmailStore.layer,
       KeyFileResolver.layer,
