@@ -6,6 +6,7 @@ import GmailMessageId from "../../../src/helpers/gmail-message-id.js";
 const make = () =>
   new GmailInsufficientScopeError({
     messageId: GmailMessageId.make("abc"),
+    tokenPath: "/data/token.json",
     cause: new Error("boom"),
   });
 
@@ -21,10 +22,11 @@ describe("GmailInsufficientScopeError", () => {
     expect(error[Runtime.errorReported]).toBe(false);
   });
 
-  it("should expose the message ID and cause", () => {
+  it("should expose the message ID, token path and cause", () => {
     const error = make();
 
     expect(error.messageId).toBe("abc");
+    expect(error.tokenPath).toBe("/data/token.json");
     expect(error.cause).toBeInstanceOf(Error);
   });
 });

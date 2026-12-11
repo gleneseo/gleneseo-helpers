@@ -26,15 +26,19 @@ import GmailFetchError from "../../../../src/gmail/gmail-fetch-error.js";
 import GmailListError from "../../../../src/gmail/gmail-list-error.js";
 import GmailTokenMissingError from "../../../../src/gmail/gmail-token-missing-error.js";
 import GmailTools from "../../../../src/gmail/gmail-tools.js";
+import type { GmailClient } from "../../../../src/gmail/gmail-client.js";
 import type Email from "../../../../src/helpers/email.js";
 import FilePath from "../../../../src/helpers/file-path.js";
 import Sender from "../../../../src/helpers/sender.js";
 import TimeoutSeconds from "../../../../src/helpers/timeout-seconds.js";
 
-const fakeAuth = {} as unknown as Auth.OAuth2Client;
 const credentials = FilePath.make("/secrets/client.json");
 const db = FilePath.make("/data/emails.sqlite");
 const token = FilePath.make("/data/token.json");
+const fakeClient = {
+  auth: {} as unknown as Auth.OAuth2Client,
+  tokenPath: token,
+};
 const wellKnown = (fileName: string) =>
   FilePath.make(`/config/gleneseo-helpers/${fileName}`);
 const senders = [Sender.make("example.com")];
@@ -65,7 +69,7 @@ const makeDoubles = (
       CredentialsFileNotFoundError
     >;
     loadClient?: () => Effect.Effect<
-      Auth.OAuth2Client,
+      GmailClient,
       CredentialsReadError | GmailAuthError | GmailTokenMissingError
     >;
     listMessageIds?: () => Effect.Effect<Set<string>, GmailListError>;
@@ -107,7 +111,7 @@ const makeDoubles = (
     () => Effect.void,
   ),
   writeFileString: vi.fn(overrides.writeFileString ?? (() => Effect.void)),
-  loadClient: vi.fn(overrides.loadClient ?? (() => Effect.succeed(fakeAuth))),
+  loadClient: vi.fn(overrides.loadClient ?? (() => Effect.succeed(fakeClient))),
   listMessageIds: vi.fn(
     overrides.listMessageIds ??
       (() => Effect.succeed(new Set(["new", "saved"]))),
@@ -212,12 +216,12 @@ describe("handleGmailCommand", () => {
           token,
         );
         expect(doubles.listMessageIds).toHaveBeenCalledExactlyOnceWith(
-          fakeAuth,
+          fakeClient,
           "in:inbox from:example.com",
           timeout,
         );
         expect(doubles.fetchEmails).toHaveBeenCalledExactlyOnceWith(
-          fakeAuth,
+          fakeClient,
           ["new"],
           timeout,
         );
@@ -262,7 +266,7 @@ describe("handleGmailCommand", () => {
 
       assert.deepStrictEqual(tables, []);
       expect(doubles.listMessageIds).toHaveBeenCalledExactlyOnceWith(
-        fakeAuth,
+        fakeClient,
         "in:inbox",
         timeout,
       );

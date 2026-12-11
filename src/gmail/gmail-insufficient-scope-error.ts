@@ -10,6 +10,8 @@ class GmailInsufficientScopeError extends Schema.TaggedError<GmailInsufficientSc
   {
     /** The ID of the message that could not be modified */
     messageId: GmailMessageId,
+    /** The path of the OAuth token */
+    tokenPath: Schema.NonEmptyString,
     /** The underlying error that Gmail answered with */
     cause: Schema.Defect(),
   },

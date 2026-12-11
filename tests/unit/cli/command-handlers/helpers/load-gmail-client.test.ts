@@ -11,7 +11,7 @@ import FilePath from "../../../../../src/helpers/file-path.js";
 const credentials = FilePath.make("/secrets/client.json");
 const token = FilePath.make("/data/token.json");
 // A stand-in client: the loader never uses it, it only passes it along
-const auth = {} as Auth.OAuth2Client;
+const client = { auth: {} as Auth.OAuth2Client, tokenPath: token };
 const statusLine = `Loading OAuth token [${token}] with OAuth2 credentials file [${credentials}] (flag).`;
 
 const makeDoubles = (failure?: GmailTokenMissingError) => {
@@ -23,7 +23,7 @@ const makeDoubles = (failure?: GmailTokenMissingError) => {
         statuses.push(message);
       }),
     loadClient: vi.fn(() =>
-      failure ? Effect.fail(failure) : Effect.succeed(auth),
+      failure ? Effect.fail(failure) : Effect.succeed(client),
     ),
   };
 };
@@ -73,8 +73,7 @@ describe("loadGmailClient", () => {
           credentials,
           token,
         );
-        assert.strictEqual(loaded.auth, auth);
-        assert.strictEqual(loaded.tokenPath, token);
+        assert.strictEqual(loaded, client);
       }),
   );
 

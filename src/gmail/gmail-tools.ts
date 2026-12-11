@@ -13,11 +13,12 @@ import {
   Stream,
   String,
 } from "effect";
-import { type Auth, type gmail_v1, google } from "googleapis";
+import { type gmail_v1, google } from "googleapis";
 import { simpleParser, type AddressObject } from "mailparser";
 import CredentialsReadError from "./credentials-read-error.js";
 import GmailAuthError from "./gmail-auth-error.js";
 import GmailBuiltInLabelError from "./gmail-built-in-label-error.js";
+import type { GmailClient } from "./gmail-client.js";
 import GmailFetchError from "./gmail-fetch-error.js";
 import GmailInsufficientScopeError from "./gmail-insufficient-scope-error.js";
 import GmailLabelRequestError from "./gmail-label-request-error.js";
@@ -171,6 +172,12 @@ const firstAddress = (header: Option.Option<AddressObject>) =>
   );
 
 /**
+ * Builds the Gmail API object that sends requests as the client
+ */
+const gmailFor = (client: GmailClient): gmail_v1.Gmail =>
+  google.gmail({ version: "v1", auth: client.auth });
+
+/**
  * A collection of tools from Gmail
  */
 class GmailTools extends Context.Service<
@@ -199,14 +206,14 @@ class GmailTools extends Context.Service<
      *
      * @param credentialsPath - Path to the Google OAuth client JSON file
      * @param tokenPath - Path of the saved OAuth token
-     * @returns An Effect that resolves to the client, or fails with
-     * `GmailTokenMissingError` when there is no token file
+     * @returns An Effect that resolves to the client and its OAuth token path,
+     * or fails with `GmailTokenMissingError` when there is no token file
      */
     readonly loadClient: (
       credentialsPath: typeof FilePath.Type,
       tokenPath: typeof FilePath.Type,
     ) => Effect.Effect<
-      Auth.OAuth2Client,
+      GmailClient,
       CredentialsReadError | GmailAuthError | GmailTokenMissingError
     >;
 
@@ -214,13 +221,13 @@ class GmailTools extends Context.Service<
      * Lists the IDs of every message in Gmail matching a search query,
      * following the pages of results
      *
-     * @param auth - Authorized Gmail client
+     * @param client - Authorized Gmail client
      * @param query - The Gmail search query
      * @param timeout - Maximum time to wait for each page request
      * @returns An Effect that resolves to the matching message IDs
      */
     readonly listMessageIds: (
-      auth: Auth.OAuth2Client,
+      client: GmailClient,
       query: string,
       timeout: Duration.Duration,
     ) => Effect.Effect<Set<string>, GmailListError>;
@@ -229,7 +236,7 @@ class GmailTools extends Context.Service<
      * Finds the ID of the Label with the given name, matching its full name
      * exactly and case-sensitively. Never creates a Label.
      *
-     * @param auth - Authorized Gmail client
+     * @param client - Authorized Gmail client
      * @param name - The full name of the Label, e.g. `Professional/Jobs`
      * @param timeout - Maximum time to wait for the label list request
      * @returns An Effect that resolves to the Label's ID, or fails with
@@ -237,7 +244,7 @@ class GmailTools extends Context.Service<
      * `GmailBuiltInLabelError` when the name is a built-in Gmail label
      */
     readonly findLabelId: (
-      auth: Auth.OAuth2Client,
+      client: GmailClient,
       name: typeof LabelName.Type,
       timeout: Duration.Duration,
     ) => Effect.Effect<
@@ -249,7 +256,7 @@ class GmailTools extends Context.Service<
      * Adds a Label to a message. Adding a Label the message already has
      * succeeds.
      *
-     * @param auth - Authorized Gmail client
+     * @param client - Authorized Gmail client
      * @param messageId - The ID of the message to label
      * @param labelId - The ID of the Label, from `findLabelId`
      * @param timeout - Maximum time to wait for the modify request
@@ -260,7 +267,7 @@ class GmailTools extends Context.Service<
      * `gmail.modify` scope
      */
     readonly addLabel: (
-      auth: Auth.OAuth2Client,
+      client: GmailClient,
       messageId: typeof GmailMessageId.Type,
       labelId: typeof LabelId.Type,
       timeout: Duration.Duration,
@@ -274,13 +281,13 @@ class GmailTools extends Context.Service<
     /**
      * Fetches and parses the messages with the given IDs, a few at a time
      *
-     * @param auth - Authorized Gmail client
+     * @param client - Authorized Gmail client
      * @param ids - The IDs of the messages to fetch
      * @param timeout - Maximum time to wait for each fetch request
      * @returns An Effect that resolves to the parsed emails
      */
     readonly fetchEmails: (
-      auth: Auth.OAuth2Client,
+      client: GmailClient,
       ids: readonly string[],
       timeout: Duration.Duration,
     ) => Effect.Effect<(typeof Email.Type)[], GmailFetchError>;
@@ -366,7 +373,7 @@ class GmailTools extends Context.Service<
         if (Option.isNone(token)) {
           return yield* new GmailTokenMissingError({ tokenPath });
         }
-        const client = new google.auth.OAuth2(
+        const auth = new google.auth.OAuth2(
           secrets.client_id,
           secrets.client_secret,
           Option.fromNullishOr(secrets.redirect_uris).pipe(
@@ -374,17 +381,17 @@ class GmailTools extends Context.Service<
             Option.getOrUndefined,
           ),
         );
-        client.setCredentials(token.value);
-        return client;
+        auth.setCredentials(token.value);
+        return { auth, tokenPath };
       });
 
       const listMessageIds = Effect.fn("gmail-tools.list-message-ids")(
         function* (
-          auth: Auth.OAuth2Client,
+          client: GmailClient,
           query: string,
           timeout: Duration.Duration,
         ) {
-          const gmail = google.gmail({ version: "v1", auth });
+          const gmail = gmailFor(client);
           const listPage = (pageToken: Option.Option<string>) =>
             tryRequest({
               try: (signal) =>
@@ -427,11 +434,11 @@ class GmailTools extends Context.Service<
       );
 
       const findLabelId = Effect.fn("gmail-tools.find-label-id")(function* (
-        auth: Auth.OAuth2Client,
+        client: GmailClient,
         name: typeof LabelName.Type,
         timeout: Duration.Duration,
       ) {
-        const gmail = google.gmail({ version: "v1", auth });
+        const gmail = gmailFor(client);
         const { data } = yield* tryRequest({
           try: (signal) =>
             gmail.users.labels.list({ userId: "me" }, { signal }),
@@ -468,12 +475,12 @@ class GmailTools extends Context.Service<
       });
 
       const addLabel = Effect.fn("gmail-tools.add-label")(function* (
-        auth: Auth.OAuth2Client,
+        client: GmailClient,
         messageId: typeof GmailMessageId.Type,
         labelId: typeof LabelId.Type,
         timeout: Duration.Duration,
       ) {
-        const gmail = google.gmail({ version: "v1", auth });
+        const gmail = gmailFor(client);
         yield* tryRequest({
           try: (signal) =>
             gmail.users.messages.modify(
@@ -491,7 +498,11 @@ class GmailTools extends Context.Service<
               return new GmailMessageNotFoundError({ messageId });
             }
             if (Option.contains(status, 403) && isInsufficientScope(cause)) {
-              return new GmailInsufficientScopeError({ messageId, cause });
+              return new GmailInsufficientScopeError({
+                messageId,
+                tokenPath: client.tokenPath,
+                cause,
+              });
             }
             return new GmailLabelRequestError({ cause });
           },
@@ -555,11 +566,11 @@ class GmailTools extends Context.Service<
       };
 
       const fetchEmails = Effect.fn("gmail-tools.fetch-emails")(function* (
-        auth: Auth.OAuth2Client,
+        client: GmailClient,
         ids: readonly string[],
         timeout: Duration.Duration,
       ) {
-        const gmail = google.gmail({ version: "v1", auth });
+        const gmail = gmailFor(client);
         return yield* Effect.forEach(
           ids,
           (id) => fetchEmail(gmail, id, timeout),

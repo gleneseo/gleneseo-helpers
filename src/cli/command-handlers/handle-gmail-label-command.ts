@@ -81,23 +81,9 @@ const handleGmailLabelCommand: (
 
     yield* printBanner(quiet);
 
-    const { auth, tokenPath } = yield* loadGmailClient(
-      credentials,
-      token,
-      logStatus,
-    );
-    const labelId = yield* gmailTools.findLabelId(auth, label, timeout);
-    yield* gmailTools.addLabel(auth, messageId, labelId, timeout).pipe(
-      // Logged here rather than in `catchTags` below because the message
-      // names the token file, which only this scope knows
-      Effect.catchTag(
-        "GmailInsufficientScopeError",
-        logAndFail(
-          (e) =>
-            `❌ The OAuth token [${tokenPath}] lacks the gmail.modify access needed to add a Label to message [${e.messageId}]. Delete [${tokenPath}] and run \`gleneseo-helpers gmail-authorize\` to consent again.`,
-        ),
-      ),
-    );
+    const client = yield* loadGmailClient(credentials, token, logStatus);
+    const labelId = yield* gmailTools.findLabelId(client, label, timeout);
+    yield* gmailTools.addLabel(client, messageId, labelId, timeout);
 
     yield* logStatus(`Added Label "${label}" to message ${messageId}`);
   },
@@ -121,6 +107,10 @@ const handleGmailLabelCommand: (
         GmailMessageNotFoundError: logAndFail(
           (e) =>
             `❌ Could not find the Gmail message [${e.messageId}]. Check the message ID.`,
+        ),
+        GmailInsufficientScopeError: logAndFail(
+          (e) =>
+            `❌ The OAuth token [${e.tokenPath}] lacks the gmail.modify access needed to add a Label to message [${e.messageId}]. Delete [${e.tokenPath}] and run \`gleneseo-helpers gmail-authorize\` to consent again.`,
         ),
         GmailLabelRequestError: logAndFail(
           (e) =>

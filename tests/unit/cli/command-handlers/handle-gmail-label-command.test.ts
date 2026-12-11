@@ -32,7 +32,7 @@ const label = LabelName.make("processed");
 const labelId = LabelId.make("Label_1");
 const timeoutSeconds = TimeoutSeconds.make(10);
 // A stand-in client: the doubles never use it, they only pass it along
-const auth = {} as Auth.OAuth2Client;
+const client = { auth: {} as Auth.OAuth2Client, tokenPath: token };
 
 type Stage = "resolve" | "loadClient" | "findLabelId" | "addLabel";
 
@@ -69,7 +69,7 @@ const makeDoubles = (failure?: { stage: Stage; error: Error }) => {
           exists: true,
         }),
     ),
-    loadClient: vi.fn(() => at("loadClient", auth)),
+    loadClient: vi.fn(() => at("loadClient", client)),
     findLabelId: vi.fn(() => at("findLabelId", labelId)),
     addLabel: vi.fn(() => at("addLabel", undefined)),
   };
@@ -136,12 +136,12 @@ describe("handleGmailLabelCommand", () => {
           token,
         );
         expect(doubles.findLabelId).toHaveBeenCalledExactlyOnceWith(
-          auth,
+          client,
           label,
           Duration.seconds(timeoutSeconds),
         );
         expect(doubles.addLabel).toHaveBeenCalledExactlyOnceWith(
-          auth,
+          client,
           messageId,
           labelId,
           Duration.seconds(timeoutSeconds),
@@ -271,6 +271,7 @@ describe("handleGmailLabelCommand", () => {
         stage: "addLabel",
         error: new GmailInsufficientScopeError({
           messageId,
+          tokenPath: token,
           cause: new Error("insufficient"),
         }),
         exitCode: 57,
