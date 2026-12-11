@@ -1,4 +1,5 @@
 import { Runtime, Schema } from "effect";
+import FilePath from "../helpers/file-path.js";
 
 /**
  * Raised when the OAuth token file doesn't exist, so the `gmail` Helper has
@@ -8,7 +9,7 @@ class GmailTokenMissingError extends Schema.TaggedError<GmailTokenMissingError>(
   "GmailTokenMissingError",
   {
     /** The path where the OAuth token was expected */
-    tokenPath: Schema.NonEmptyString,
+    tokenPath: FilePath,
   },
 ) {
   /** Read by NodeRuntime's default teardown to set the process exit code */
