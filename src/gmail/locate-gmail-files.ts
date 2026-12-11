@@ -7,9 +7,8 @@ import WellKnownFileLocator from "../config/well-known-file-locator.js";
 import type FilePath from "../helpers/file-path.js";
 
 /**
- * Resolves the OAuth2 credentials file, then locates the OAuth token, shared by
- * the Gmail Helpers so the writer of the token and its readers can't disagree
- * about where it is
+ * Resolves the OAuth2 credentials file, then locates the OAuth token, so the
+ * code that writes the token and the code that reads it agree on where it is
  *
  * @param credentials - Path to the OAuth2 credentials JSON file, if given;
  * otherwise the well-known location is used
