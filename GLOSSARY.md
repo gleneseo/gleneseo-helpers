@@ -3,7 +3,7 @@
 ## Language
 
 **Helper**:
-A single-purpose function of the `gleneseo-helpers` tool, exposed as a top-level subcommand, e.g. `job-postings` or `gmail`.
+A single-purpose function of the `gleneseo-helpers` tool, exposed as a top-level subcommand, e.g. `job-postings` or `gmail`. The bare `gleneseo-helpers` command and `help` only show what is available, so neither is a Helper.
 _Avoid_: Tool (that is the whole `gleneseo-helpers` CLI), script
 
 **Status message**:
@@ -11,7 +11,7 @@ A line a Helper writes to say what it is doing or has done, which `--quiet` supp
 _Avoid_: Progress message, status line
 
 **Banner**:
-The decorative ASCII art that `gleneseo-helpers` writes to standard error before it runs. It appears only when standard error is a terminal, so there is none when that goes to a file or a pipe. It is neither a Status message nor data a Helper produces, and `--quiet` suppresses it along with Status messages.
+The decorative ASCII art that `gleneseo-helpers` writes to standard error before it runs. It appears only when standard error is a terminal, so there is none when that goes to a file or a pipe. It is neither a Status message nor data a Helper produces, and a Helper's `--quiet` suppresses it along with Status messages. The bare `gleneseo-helpers` command and `help` have no `--quiet`, so they always show it on a terminal.
 _Avoid_: Logo, header, splash
 
 **Job Postings sheet**:
