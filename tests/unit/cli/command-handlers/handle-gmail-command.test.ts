@@ -127,14 +127,14 @@ const makeDoubles = (
 const withTTY = <A, E, R>(isTTY: boolean, effect: Effect.Effect<A, E, R>) =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
-      const original = process.stdout.isTTY;
-      process.stdout.isTTY = isTTY;
+      const original = process.stderr.isTTY;
+      process.stderr.isTTY = isTTY;
       return original;
     }),
     () => effect,
     (original) =>
       Effect.sync(() => {
-        process.stdout.isTTY = original;
+        process.stderr.isTTY = original;
       }),
   );
 
@@ -305,7 +305,7 @@ describe("handleGmailCommand", () => {
   );
 
   it.effect(
-    "should print the banner on an interactive terminal when not quiet",
+    "should print the banner when standard error is a terminal and not quiet",
     () =>
       Effect.gen(function* () {
         yield* withTTY(
@@ -321,7 +321,8 @@ describe("handleGmailCommand", () => {
           ).pipe(provideDoubles(makeDoubles(), [])),
         );
 
-        assert.deepStrictEqual(yield* TestConsole.logLines, [banner]);
+        assert.strictEqual((yield* TestConsole.errorLines)[0], banner);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
       }),
   );
 

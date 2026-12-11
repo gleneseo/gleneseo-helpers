@@ -70,7 +70,7 @@ Locates a Google Sheet in Drive by folder and file name, sorts its rows by `Last
 npm start -- job-postings
 ```
 
-An ASCII banner prints before the command runs, but only on an interactive terminal (stdout is a TTY) — it's skipped when output is piped, redirected, or otherwise non-interactive, so it doesn't clutter scripted or CI runs. Passing `--quiet` also suppresses it. Every subcommand and the bare `gleneseo-helpers` root command print the same banner; the `help` subcommand always shows it on a TTY.
+An ASCII banner prints before the command runs, written to standard error, but only when standard error is a terminal — it's skipped when standard error is piped or redirected, as in many scripted or CI runs. Redirecting standard out alone doesn't hide it, and it never ends up in the data there. Passing `--quiet` also suppresses it. Every subcommand and the bare `gleneseo-helpers` root command print the same banner; the `help` subcommand always shows it when standard error is a terminal.
 
 **Key file lookup.** If `--key` is given, that file is used and the command fails if it does not exist. Otherwise the command looks in the well-known location `gleneseo-helpers/job-postings.json` under `$XDG_CONFIG_HOME`, falling back to `~/.config` when `XDG_CONFIG_HOME` is unset, empty, or not an absolute path, and fails if no file exists there. Only regular files count. The `gleneseo-helpers` directory is shared by the other subcommands for their own configuration; `gmail` looks for its OAuth2 credentials file the same way, with `--credentials` and `gleneseo-helpers/gmail.json`.
 
@@ -148,7 +148,7 @@ Each file is named `<Gmail message ID> - <subject>.txt` (or `.html`), e.g. `18c3
 
 ### `validate-preferences`
 
-Reads the Preferences file at the given path and checks that it exists and contains valid JSON, printing a status message when it does. Status messages go to standard error, so a successful run prints nothing to standard out except the banner, which appears only on a terminal. The path is a required argument and has no well-known location, so it must always be given.
+Reads the Preferences file at the given path and checks that it exists and contains valid JSON, printing a status message when it does. Status messages go to standard error, as does the banner, so a successful run prints nothing to standard out. The path is a required argument and has no well-known location, so it must always be given.
 
 ```sh
 npm start -- validate-preferences ./preferences.json
