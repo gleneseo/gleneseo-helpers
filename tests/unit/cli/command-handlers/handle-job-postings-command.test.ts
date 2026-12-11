@@ -255,7 +255,7 @@ describe("handleJobPostingsCommand", () => {
     "should fail with a distinct exit code on a duplicate folders found error after logging it",
     () =>
       Effect.gen(function* () {
-        const error = DuplicateFoldersFoundError.fromArray([
+        const error = DuplicateFoldersFoundError.fromArray(folderName, [
           {
             id: "1",
             name: "reports",
@@ -292,10 +292,10 @@ describe("handleJobPostingsCommand", () => {
   );
 
   it.effect(
-    "should show (no link) for a duplicate folder that has no Drive link",
+    "should show (no link) for a Duplicate folder that has no Drive link",
     () =>
       Effect.gen(function* () {
-        const error = DuplicateFoldersFoundError.fromArray([
+        const error = DuplicateFoldersFoundError.fromArray(folderName, [
           {
             id: "1",
             name: "reports",
@@ -390,7 +390,7 @@ describe("handleJobPostingsCommand", () => {
     "should fail with a distinct exit code on a duplicate files found error after logging it",
     () =>
       Effect.gen(function* () {
-        const error = DuplicateFilesFoundError.fromArray([
+        const error = DuplicateFilesFoundError.fromArray(fileName, [
           {
             id: "1",
             name: "Job Postings",
@@ -428,10 +428,10 @@ describe("handleJobPostingsCommand", () => {
   );
 
   it.effect(
-    "should show (no link) for a duplicate file that has no Drive link",
+    "should show (no link) for a Duplicate file that has no Drive link",
     () =>
       Effect.gen(function* () {
-        const error = DuplicateFilesFoundError.fromArray([
+        const error = DuplicateFilesFoundError.fromArray(fileName, [
           { id: "1", name: "Job Postings", webViewLink: null },
           {
             id: "2",

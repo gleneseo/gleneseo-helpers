@@ -244,7 +244,10 @@ class GoogleTools extends Context.Service<
       ) {
         const folders = yield* getFolders(auth, folderName, timeout);
         if (folders.length > 1) {
-          return yield* DuplicateFoldersFoundError.fromArray(folders);
+          return yield* DuplicateFoldersFoundError.fromArray(
+            folderName,
+            folders,
+          );
         }
 
         return yield* Array.head(folders).pipe(
@@ -278,7 +281,7 @@ class GoogleTools extends Context.Service<
       ) {
         const files = yield* getFiles(auth, fileName, folderId, timeout);
         if (files.length > 1) {
-          return yield* DuplicateFilesFoundError.fromArray(files);
+          return yield* DuplicateFilesFoundError.fromArray(fileName, files);
         }
 
         return yield* Array.head(files).pipe(
