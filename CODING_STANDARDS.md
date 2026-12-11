@@ -94,6 +94,12 @@ A Google wrapper service (`GmailApi` in `src/gmail/gmail-api.ts`, and `GoogleApi
 - It passes every parameter through unchanged. No branching, mapping or defaults, even when they look small.
 - Anything else (request params, client options, pagination, timeouts, error classification, mapping to domain types) belongs in the matching `*Tools` service, which is measured and tested against a fake wrapper layer.
 
+## 12. Test names
+
+A test's name starts with `should` and says what the code does. Lint enforces the `should` prefix.
+
+- A test that expects a failure names the error by its tag, with no article: `should fail with FolderSearchError when the search fails`, not `should fail with a FolderSearchError when the search fails`.
+
 ## Rule checked in review
 
 This rule is mechanical but isn't automated: a lint rule would have to find the phrases in free-form prose (abbreviations, lists, code, tags), which is too complex to maintain (see #57). Review checks it:
