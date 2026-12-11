@@ -96,9 +96,11 @@ A Google wrapper service (`GmailApi` in `src/gmail/gmail-api.ts`, and `GoogleApi
 
 ## 12. Test names
 
-A test's name starts with `should` and says what the code does. Lint enforces the `should` prefix.
+A test's name starts with `should` and says what the code does.
 
-- A test that expects a failure names the error by its tag, with no article: `should fail with FolderSearchError when the search fails`, not `should fail with a FolderSearchError when the search fails`.
+- A test that expects a failure names the error by its tag, with no article: `should fail with FolderSearchError when the search fails`, not `should fail with a FolderSearchError when the search fails`. An article before a name that isn't a tag is fine (`should fail with a distinct exit code`).
+
+Lint enforces both: the `should` prefix, and no `a`, `an` or `the` before a capitalized name ending in `Error`. It doesn't check titles built with template literals, so review still covers those.
 
 ## Rule checked in review
 
