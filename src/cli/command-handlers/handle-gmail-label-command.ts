@@ -1,5 +1,6 @@
-import { Console, Duration, Effect, type Option } from "effect";
+import { Duration, Effect, type Option } from "effect";
 import printBanner from "../print-banner.js";
+import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
 import credentialsErrorReports from "./helpers/credentials-error-reports.js";
 import oauthTokenLoadErrorReports from "./helpers/oauth-token-load-error-reports.js";
@@ -89,9 +90,11 @@ const handleGmailLabelCommand: (
     yield* gmailTools.addLabel(auth, messageId, labelId, timeout).pipe(
       // Logged here rather than in `catchTags` below because the message
       // names the token file, which only this scope knows
-      Effect.tapErrorTag("GmailInsufficientScopeError", (e) =>
-        Console.error(
-          `❌ The OAuth token [${tokenPath}] lacks the gmail.modify access needed to add a Label to message [${e.messageId}]. Delete [${tokenPath}] and run \`gleneseo-helpers gmail-authorize\` to consent again.`,
+      Effect.catchTag(
+        "GmailInsufficientScopeError",
+        logAndFail(
+          (e) =>
+            `❌ The OAuth token [${tokenPath}] lacks the gmail.modify access needed to add a Label to message [${e.messageId}]. Delete [${tokenPath}] and run \`gleneseo-helpers gmail-authorize\` to consent again.`,
         ),
       ),
     );
@@ -103,26 +106,26 @@ const handleGmailLabelCommand: (
       Effect.catchTags({
         ...credentialsErrorReports,
         ...oauthTokenLoadErrorReports,
-        GmailLabelListError: (e) =>
-          Console.error(
+        GmailLabelListError: logAndFail(
+          (e) =>
             `❌ Error while listing the Gmail labels to find the Label [${e.label}] (${describeCause(e.cause)}). ${retryAdvice(e.cause)}`,
-          ).pipe(Effect.andThen(() => Effect.fail(e))),
-        GmailLabelNotFoundError: (e) =>
-          Console.error(
+        ),
+        GmailLabelNotFoundError: logAndFail(
+          (e) =>
             `❌ Could not find the Label [${e.label}] in Gmail. Helpers never create Labels, so create it in Gmail first.`,
-          ).pipe(Effect.andThen(() => Effect.fail(e))),
-        GmailBuiltInLabelError: (e) =>
-          Console.error(
+        ),
+        GmailBuiltInLabelError: logAndFail(
+          (e) =>
             `❌ [${e.label}] is a built-in Gmail label. Only user-created Labels are supported.`,
-          ).pipe(Effect.andThen(() => Effect.fail(e))),
-        GmailMessageNotFoundError: (e) =>
-          Console.error(
+        ),
+        GmailMessageNotFoundError: logAndFail(
+          (e) =>
             `❌ Could not find the Gmail message [${e.messageId}]. Check the message ID.`,
-          ).pipe(Effect.andThen(() => Effect.fail(e))),
-        GmailLabelRequestError: (e) =>
-          Console.error(
+        ),
+        GmailLabelRequestError: logAndFail(
+          (e) =>
             `❌ Error while adding Label [${label}] to message [${messageId}] in Gmail (${describeCause(e.cause)}). ${retryAdvice(e.cause)}`,
-          ).pipe(Effect.andThen(() => Effect.fail(e))),
+        ),
       }),
     ),
 );

@@ -7,6 +7,7 @@ import {
   type Path,
 } from "effect";
 import printBanner from "../print-banner.js";
+import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
 import credentialsErrorReports from "./helpers/credentials-error-reports.js";
 import oauthTokenLoadErrorReports from "./helpers/oauth-token-load-error-reports.js";
@@ -150,22 +151,22 @@ const handleGmailCommand: (
   Effect.catchTags({
     ...credentialsErrorReports,
     ...oauthTokenLoadErrorReports,
-    EmailFilesWriteError: (e) =>
-      Console.error(
+    EmailFilesWriteError: logAndFail(
+      (e) =>
         `❌ Error while saving emails to [${e.directory}] (${describeCause(e.cause)}). Please check the directory and try again.`,
-      ).pipe(Effect.andThen(() => Effect.fail(e))),
-    EmailStoreError: (e) =>
-      Console.error(
+    ),
+    EmailStoreError: logAndFail(
+      (e) =>
         `❌ Error while accessing the email database [${e.path}] (${describeCause(e.cause)}). Please check the file and try again.`,
-      ).pipe(Effect.andThen(() => Effect.fail(e))),
-    GmailFetchError: (e) =>
-      Console.error(
+    ),
+    GmailFetchError: logAndFail(
+      (e) =>
         `❌ Error while fetching message [${e.messageId}] (${describeCause(e.cause)}). ${retryAdvice(e.cause)}`,
-      ).pipe(Effect.andThen(() => Effect.fail(e))),
-    GmailListError: (e) =>
-      Console.error(
+    ),
+    GmailListError: logAndFail(
+      (e) =>
         `❌ Error while searching Gmail (${describeCause(e.cause)}). ${retryAdvice(e.cause)}`,
-      ).pipe(Effect.andThen(() => Effect.fail(e))),
+    ),
   }),
 );
 

@@ -1,5 +1,6 @@
-import { Console, Duration, Effect, type Option } from "effect";
+import { Duration, Effect, type Option } from "effect";
 import printBanner from "../print-banner.js";
+import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
 import credentialsErrorReports from "./helpers/credentials-error-reports.js";
 import locateGmailFiles from "./helpers/locate-gmail-files.js";
@@ -69,10 +70,10 @@ const handleGmailAuthorizeCommand: (
   },
   Effect.catchTags({
     ...credentialsErrorReports,
-    GmailAuthError: (e) =>
-      Console.error(
+    GmailAuthError: logAndFail(
+      (e) =>
         `❌ Error while authorizing with Gmail for OAuth token [${e.tokenPath}] (${describeCause(e.cause)}). If it timed out, raise --timeout. Please try again.`,
-      ).pipe(Effect.andThen(() => Effect.fail(e))),
+    ),
   }),
 );
 

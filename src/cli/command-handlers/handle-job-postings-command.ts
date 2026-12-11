@@ -1,5 +1,6 @@
 import { Console, Duration, Effect, Option } from "effect";
 import printBanner from "../print-banner.js";
+import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
 import KeyFileResolver from "../../config/key-file-resolver.js";
 import KeyFileNotFoundError from "../../config/key-file-not-found-error.js";
@@ -143,64 +144,62 @@ const handleJobPostingsCommand: (
   }).pipe(
     Effect.withSpan("job-postings-command"),
     Effect.catchTags({
-      DuplicateFilesFoundError: (e) =>
-        Console.error(
-          `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique.`,
-          e.duplicates,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      DuplicateFoldersFoundError: (e) =>
-        Console.error(
-          `❌ Multiple folders found for [${folderName}]. The folder name must be unique.`,
-          e.duplicates,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      FileNotFoundError: (e) =>
-        Console.error(
+      DuplicateFilesFoundError: logAndFail((e) => [
+        `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique.`,
+        e.duplicates,
+      ]),
+      DuplicateFoldersFoundError: logAndFail((e) => [
+        `❌ Multiple folders found for [${folderName}]. The folder name must be unique.`,
+        e.duplicates,
+      ]),
+      FileNotFoundError: logAndFail(
+        () =>
           `❌ Could not find file [${fileName}] in folder [${folderName}]. Make sure the file exists and that the service account has access.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      FileSearchError: (e) =>
-        Console.error(
+      ),
+      FileSearchError: logAndFail(
+        () =>
           `❌ Error while searching for file [${fileName}] in folder [${folderName}]. Please check your setup and try again.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      FolderNotFoundError: (e) =>
-        Console.error(
+      ),
+      FolderNotFoundError: logAndFail(
+        () =>
           `❌ Could not find folder [${folderName}]. Make sure the folder exists and that the service account has access.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      FolderSearchError: (e) =>
-        Console.error(
+      ),
+      FolderSearchError: logAndFail(
+        () =>
           `❌ Error while searching for folder [${folderName}]. Please check your setup and try again.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      InvalidTabIndexError: (e) =>
-        Console.error(
+      ),
+      InvalidTabIndexError: logAndFail(
+        (e) =>
           `❌ Tab index [${e.indexRequested.toString()}] is invalid for file [${fileName}]. Only [${e.totalCount.toString()}] tab(s) available.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      KeyFileNotFoundError: (e) =>
-        Console.error(
+      ),
+      KeyFileNotFoundError: logAndFail(
+        (e) =>
           `❌ Could not find key file [${e.path}] (${e.source}). Make sure the file exists.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      KeyFileReadError: (e) =>
-        Console.error(
+      ),
+      KeyFileReadError: logAndFail(
+        (e) =>
           `❌ Could not read key file [${e.path}]. Make sure it is a valid service account key file.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      MissingFileIdError: (e) =>
-        Console.error(
+      ),
+      MissingFileIdError: logAndFail(
+        () =>
           `❌ File [${fileName}] is missing an ID. Please check your Google Drive setup and try again.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      MissingFolderIdError: (e) =>
-        Console.error(
+      ),
+      MissingFolderIdError: logAndFail(
+        () =>
           `❌ Folder [${folderName}] is missing an ID. Please check your Google Drive setup and try again.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      NoTabDataError: (e) =>
-        Console.error(
+      ),
+      NoTabDataError: logAndFail(
+        (e) =>
           `❌ Tab at index [${e.tabIndex.toString()}] in file [${fileName}] does not contain any rows. Add rows to the tab and try again.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      TabsFetchError: (e) =>
-        Console.error(
+      ),
+      TabsFetchError: logAndFail(
+        () =>
           `❌ Error while fetching tabs for file [${fileName}]. Please check your setup and try again.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      TabValuesFetchError: (e) =>
-        Console.error(
+      ),
+      TabValuesFetchError: logAndFail(
+        (e) =>
           `❌ Error while fetching values for tab [${e.tabIndex.toString()}] in file [${fileName}]. Please check your setup and try again.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
+      ),
     }),
   );
 

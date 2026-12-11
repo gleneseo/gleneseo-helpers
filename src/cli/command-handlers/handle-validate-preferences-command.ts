@@ -1,5 +1,6 @@
-import { Console, Effect, FileSystem, Schema } from "effect";
+import { Effect, FileSystem, Schema } from "effect";
 import printBanner from "../print-banner.js";
+import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
 import FilePath from "../../helpers/file-path.js";
 import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
@@ -59,14 +60,14 @@ const handleValidatePreferencesCommand: (
   }).pipe(
     Effect.withSpan("validate-preferences-command"),
     Effect.catchTags({
-      PreferencesFileReadError: (e) =>
-        Console.error(
+      PreferencesFileReadError: logAndFail(
+        (e) =>
           `❌ Could not read Preferences file [${e.path}]. Make sure the file exists and is readable.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
-      PreferencesFileParseError: (e) =>
-        Console.error(
+      ),
+      PreferencesFileParseError: logAndFail(
+        (e) =>
           `❌ Preferences file [${e.path}] is not valid JSON. Fix the JSON and try again.`,
-        ).pipe(Effect.andThen(() => Effect.fail(e))),
+      ),
     }),
   );
 
