@@ -1,10 +1,10 @@
 import { Effect, type Option } from "effect";
-import type CredentialsFileNotFoundError from "../../../config/credentials-file-not-found-error.js";
+import type CredentialsFileNotFoundError from "../config/credentials-file-not-found-error.js";
 import CredentialsFileResolver, {
   type ResolvedCredentialsFile,
-} from "../../../config/credentials-file-resolver.js";
-import WellKnownFileLocator from "../../../config/well-known-file-locator.js";
-import type FilePath from "../../../helpers/file-path.js";
+} from "../config/credentials-file-resolver.js";
+import WellKnownFileLocator from "../config/well-known-file-locator.js";
+import type FilePath from "../helpers/file-path.js";
 
 /**
  * Resolves the OAuth2 credentials file, then locates the OAuth token, shared by

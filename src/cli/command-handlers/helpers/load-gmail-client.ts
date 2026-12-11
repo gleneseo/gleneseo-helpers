@@ -1,5 +1,5 @@
 import { Effect, type Option } from "effect";
-import locateGmailFiles from "./locate-gmail-files.js";
+import locateGmailFiles from "../../../gmail/locate-gmail-files.js";
 import type { LogStatus } from "./make-log-status.js";
 import type CredentialsFileNotFoundError from "../../../config/credentials-file-not-found-error.js";
 import type CredentialsFileResolver from "../../../config/credentials-file-resolver.js";

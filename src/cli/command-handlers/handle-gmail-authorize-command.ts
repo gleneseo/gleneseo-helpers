@@ -3,7 +3,7 @@ import printBanner from "../print-banner.js";
 import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
 import credentialsErrorReports from "./helpers/credentials-error-reports.js";
-import locateGmailFiles from "./helpers/locate-gmail-files.js";
+import locateGmailFiles from "../../gmail/locate-gmail-files.js";
 import type WellKnownFileLocator from "../../config/well-known-file-locator.js";
 import CredentialsFileNotFoundError from "../../config/credentials-file-not-found-error.js";
 import type CredentialsFileResolver from "../../config/credentials-file-resolver.js";
