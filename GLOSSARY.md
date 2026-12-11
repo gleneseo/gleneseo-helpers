@@ -10,6 +10,10 @@ _Avoid_: Tool (that is the whole `gleneseo-helpers` CLI), script
 A line a Helper writes to say what it is doing or has done, which `--quiet` suppresses. The data a Helper produces, such as the CSV or the table, is not a Status message, and neither is an error message.
 _Avoid_: Progress message, status line
 
+**Error message**:
+The `❌` line a Helper writes to standard error when it stops because of a failure, saying what went wrong and what to do about it. `--quiet` never suppresses it. It is neither a Status message nor data a Helper produces.
+_Avoid_: Error report, error log
+
 **Banner**:
 The decorative ASCII art that `gleneseo-helpers` writes to standard error before it runs. It appears only when standard error is a terminal, so there is none when that goes to a file or a pipe. It is neither a Status message nor data a Helper produces, and a Helper's `--quiet` suppresses it along with Status messages. The bare `gleneseo-helpers` command and `help` have no `--quiet`, so they always show it on a terminal.
 _Avoid_: Logo, header, splash
