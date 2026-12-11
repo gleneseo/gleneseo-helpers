@@ -1,4 +1,5 @@
 import { Runtime, Schema } from "effect";
+import FolderName from "../helpers/folder-name.js";
 
 /**
  * Raised when a Google Drive search for a folder by name returns no
@@ -8,7 +9,7 @@ class FolderNotFoundError extends Schema.TaggedError<FolderNotFoundError>()(
   "FolderNotFoundError",
   {
     /** The folder name that was searched for and not found */
-    folderName: Schema.NonEmptyString,
+    folderName: FolderName,
   },
 ) {
   override get message() {

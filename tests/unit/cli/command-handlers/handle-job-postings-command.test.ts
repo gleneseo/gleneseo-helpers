@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "@effect/vitest";
 import { Duration, Effect, Layer, Option, Runtime } from "effect";
 import { TestConsole } from "effect/testing";
-import type { Auth, drive_v3 } from "googleapis";
+import type { Auth } from "googleapis";
 import handleJobPostingsCommand from "../../../../src/cli/command-handlers/handle-job-postings-command.js";
 import FolderSearchError from "../../../../src/google/folder-search-error.js";
 import FolderNotFoundError from "../../../../src/google/folder-not-found-error.js";
@@ -35,8 +35,8 @@ const tabIndex = TabIndex.make(0);
 const quiet = false;
 const timeoutSeconds = TimeoutSeconds.make(30);
 const timeout = Duration.seconds(timeoutSeconds);
-const fakeFolder: drive_v3.Schema$File = { id: "1", name: "reports" };
-const fakeFile: drive_v3.Schema$File = { id: "2", name: "Job Postings" };
+const fakeFolderId = FolderId.make("1");
+const fakeFileId = FileId.make("2");
 const fakeValues: string[][] = [["title", "company"]];
 const fakeCsv = "title,company";
 const msgAuthenticating = `Authenticating with key file [${key}] (flag).`;
@@ -55,8 +55,11 @@ const makeGoogleToolsTestDouble = (overrides: {
     name: typeof FolderName.Type,
     timeout: Duration.Duration,
   ) => Effect.Effect<
-    drive_v3.Schema$File,
-    FolderSearchError | FolderNotFoundError | DuplicateFoldersFoundError
+    typeof FolderId.Type,
+    | FolderSearchError
+    | FolderNotFoundError
+    | DuplicateFoldersFoundError
+    | MissingFolderIdError
   >;
   getFile?: (
     auth: Auth.GoogleAuth,
@@ -64,8 +67,11 @@ const makeGoogleToolsTestDouble = (overrides: {
     folderId: typeof FolderId.Type,
     timeout: Duration.Duration,
   ) => Effect.Effect<
-    drive_v3.Schema$File,
-    FileSearchError | FileNotFoundError | DuplicateFilesFoundError
+    typeof FileId.Type,
+    | FileSearchError
+    | FileNotFoundError
+    | DuplicateFilesFoundError
+    | MissingFileIdError
   >;
   getTabValues?: (
     auth: Auth.GoogleAuth,
@@ -78,8 +84,8 @@ const makeGoogleToolsTestDouble = (overrides: {
   >;
 }) => ({
   getAuth: vi.fn(overrides.getAuth ?? (() => Effect.succeed(fakeAuth))),
-  getFolder: vi.fn(overrides.getFolder ?? (() => Effect.succeed(fakeFolder))),
-  getFile: vi.fn(overrides.getFile ?? (() => Effect.succeed(fakeFile))),
+  getFolder: vi.fn(overrides.getFolder ?? (() => Effect.succeed(fakeFolderId))),
+  getFile: vi.fn(overrides.getFile ?? (() => Effect.succeed(fakeFileId))),
   getTabValues: vi.fn(
     overrides.getTabValues ?? (() => Effect.succeed(fakeValues)),
   ),
@@ -143,12 +149,12 @@ describe("handleJobPostingsCommand", () => {
         expect(googleTools.getFile).toHaveBeenCalledExactlyOnceWith(
           fakeAuth,
           fileName,
-          FolderId.make(fakeFolder.id ?? ""),
+          fakeFolderId,
           timeout,
         );
         expect(googleTools.getTabValues).toHaveBeenCalledExactlyOnceWith(
           fakeAuth,
-          FileId.make(fakeFile.id ?? ""),
+          fakeFileId,
           tabIndex,
           timeout,
         );
@@ -168,9 +174,9 @@ describe("handleJobPostingsCommand", () => {
     "should fail with a distinct exit code on a missing folder ID after logging it and without searching for the file",
     () =>
       Effect.gen(function* () {
-        const folderWithoutId: drive_v3.Schema$File = { name: "reports" };
+        const error = new MissingFolderIdError({ folderName });
         const googleTools = makeGoogleToolsTestDouble({
-          getFolder: () => Effect.succeed(folderWithoutId),
+          getFolder: () => Effect.fail(error),
         });
 
         const failure = yield* handleJobPostingsCommand(
@@ -183,7 +189,7 @@ describe("handleJobPostingsCommand", () => {
         ).pipe(provideTestDoubles(googleTools), Effect.flip);
 
         expect(googleTools.getFile).not.toHaveBeenCalled();
-        expect(failure).toStrictEqual(new MissingFolderIdError({ folderName }));
+        expect(failure).toStrictEqual(error);
         expect(Runtime.getErrorExitCode(failure)).toBe(13);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           msgAuthenticating,
@@ -466,9 +472,9 @@ describe("handleJobPostingsCommand", () => {
     "should fail with a distinct exit code on a missing file ID after logging it",
     () =>
       Effect.gen(function* () {
-        const fileWithoutId: drive_v3.Schema$File = { name: "Job Postings" };
+        const error = new MissingFileIdError({ fileName });
         const googleTools = makeGoogleToolsTestDouble({
-          getFile: () => Effect.succeed(fileWithoutId),
+          getFile: () => Effect.fail(error),
         });
 
         const failure = yield* handleJobPostingsCommand(
@@ -480,7 +486,7 @@ describe("handleJobPostingsCommand", () => {
           timeoutSeconds,
         ).pipe(provideTestDoubles(googleTools), Effect.flip);
 
-        expect(failure).toStrictEqual(new MissingFileIdError({ fileName }));
+        expect(failure).toStrictEqual(error);
         expect(Runtime.getErrorExitCode(failure)).toBe(23);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           msgAuthenticating,

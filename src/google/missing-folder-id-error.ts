@@ -1,4 +1,5 @@
 import { Runtime, Schema } from "effect";
+import FolderName from "../helpers/folder-name.js";
 
 /**
  * Raised when a Google Drive folder matched by name is missing an ID
@@ -7,7 +8,7 @@ class MissingFolderIdError extends Schema.TaggedError<MissingFolderIdError>()(
   "MissingFolderIdError",
   {
     /** The folder name whose matched folder was missing an ID */
-    folderName: Schema.NonEmptyString,
+    folderName: FolderName,
   },
 ) {
   override get message() {

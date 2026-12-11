@@ -1,4 +1,5 @@
 import { Runtime, Schema } from "effect";
+import FileName from "../helpers/file-name.js";
 
 /**
  * Raised when a Google Drive search for a file by name returns no
@@ -8,7 +9,7 @@ class FileNotFoundError extends Schema.TaggedError<FileNotFoundError>()(
   "FileNotFoundError",
   {
     /** The file name that was searched for and not found */
-    fileName: Schema.NonEmptyString,
+    fileName: FileName,
   },
 ) {
   override get message() {
