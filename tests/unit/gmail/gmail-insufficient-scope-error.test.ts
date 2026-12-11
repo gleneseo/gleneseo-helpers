@@ -1,12 +1,15 @@
 import { Runtime } from "effect";
 import { describe, expect, it } from "vitest";
 import GmailInsufficientScopeError from "../../../src/gmail/gmail-insufficient-scope-error.js";
+import FilePath from "../../../src/helpers/file-path.js";
 import GmailMessageId from "../../../src/helpers/gmail-message-id.js";
+
+const tokenPath = FilePath.make("/data/token.json");
 
 const make = () =>
   new GmailInsufficientScopeError({
     messageId: GmailMessageId.make("abc"),
-    tokenPath: "/data/token.json",
+    tokenPath,
     cause: new Error("boom"),
   });
 
@@ -26,7 +29,7 @@ describe("GmailInsufficientScopeError", () => {
     const error = make();
 
     expect(error.messageId).toBe("abc");
-    expect(error.tokenPath).toBe("/data/token.json");
+    expect(error.tokenPath).toBe(tokenPath);
     expect(error.cause).toBeInstanceOf(Error);
   });
 });
