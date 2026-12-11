@@ -65,6 +65,19 @@ export default defineConfig(
             "CallExpression[callee.object.object.name='it'][callee.object.property.name=/^(effect|live|scoped|scopedLive)$/][arguments.0.type='Literal'][arguments.0.value!=/^should /]",
           message: 'Test labels must start with "should".',
         },
+        // CODING_STANDARDS.md rule 12: a failure test names the error by its tag, with no article
+        {
+          selector:
+            "CallExpression[callee.object.name='it'][callee.property.name=/^(effect|live|scoped|scopedLive)$/][arguments.0.type='Literal'][arguments.0.value=/fail with (a|an|the) [A-Z][A-Za-z]*Error\\b/]",
+          message:
+            'Name the error by its tag with no article: "should fail with FolderSearchError", not "should fail with a FolderSearchError".',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.object.name='it'][callee.object.property.name=/^(effect|live|scoped|scopedLive)$/][arguments.0.type='Literal'][arguments.0.value=/fail with (a|an|the) [A-Z][A-Za-z]*Error\\b/]",
+          message:
+            'Name the error by its tag with no article: "should fail with FolderSearchError", not "should fail with a FolderSearchError".',
+        },
       ],
     },
   },
@@ -79,6 +92,17 @@ export default defineConfig(
           mustMatch: {
             it: ["^should ", 'Test labels must start with "should"'],
             test: ["^should ", 'Test labels must start with "should"'],
+          },
+          // CODING_STANDARDS.md rule 12: a failure test names the error by its tag, with no article
+          mustNotMatch: {
+            it: [
+              "fail with (a|an|the) [A-Z][A-Za-z]*Error\\b",
+              'Name the error by its tag with no article: "should fail with FolderSearchError", not "should fail with a FolderSearchError"',
+            ],
+            test: [
+              "fail with (a|an|the) [A-Z][A-Za-z]*Error\\b",
+              'Name the error by its tag with no article: "should fail with FolderSearchError", not "should fail with a FolderSearchError"',
+            ],
           },
         },
       ],
