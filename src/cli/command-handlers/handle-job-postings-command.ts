@@ -17,6 +17,7 @@ import MissingFileIdError from "../../google/missing-file-id-error.js";
 import FileId from "../../helpers/file-id.js";
 import sortValues from "../../helpers/sort-values.js";
 import createCsv from "../../helpers/create-csv.js";
+import DuplicateDriveItems from "../../helpers/duplicate-drive-items.js";
 import DuplicateFilesFoundError from "../../google/duplicate-files-found-error.js";
 import DuplicateFoldersFoundError from "../../google/duplicate-folders-found-error.js";
 import FileNotFoundError from "../../google/file-not-found-error.js";
@@ -54,13 +55,13 @@ type JobPostingsError =
  * a duplicate files or folders Error message. A duplicate without a Drive
  * link shows as `(no link)`.
  *
- * @param error - The duplicate files or folders error to list the links of
+ * @param duplicates - The duplicate Drive items to list the links of
  * @returns The links, ready to follow `Matching links: `
  */
 const formatMatchingLinks = (
-  error: DuplicateFilesFoundError | DuplicateFoldersFoundError,
+  duplicates: typeof DuplicateDriveItems.Type,
 ): string =>
-  error.duplicates
+  duplicates
     .map((duplicate) =>
       Option.fromNullOr(duplicate.webViewLink).pipe(
         Option.getOrElse(() => "(no link)"),
@@ -165,11 +166,11 @@ const handleJobPostingsCommand: (
     Effect.catchTags({
       DuplicateFilesFoundError: logAndFail(
         (e) =>
-          `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique. Matching links: ${formatMatchingLinks(e)}`,
+          `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique. Matching links: ${formatMatchingLinks(e.duplicates)}`,
       ),
       DuplicateFoldersFoundError: logAndFail(
         (e) =>
-          `❌ Multiple folders found for [${folderName}]. The folder name must be unique. Matching links: ${formatMatchingLinks(e)}`,
+          `❌ Multiple folders found for [${folderName}]. The folder name must be unique. Matching links: ${formatMatchingLinks(e.duplicates)}`,
       ),
       FileNotFoundError: logAndFail(
         () =>
