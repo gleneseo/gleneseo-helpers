@@ -17,7 +17,8 @@ import MissingFileIdError from "../../google/missing-file-id-error.js";
 import FileId from "../../helpers/file-id.js";
 import sortValues from "../../helpers/sort-values.js";
 import createCsv from "../../helpers/create-csv.js";
-import DuplicateDriveItems from "../../helpers/duplicate-drive-items.js";
+import DuplicateFiles from "../../helpers/duplicate-files.js";
+import DuplicateFolders from "../../helpers/duplicate-folders.js";
 import DuplicateFilesFoundError from "../../google/duplicate-files-found-error.js";
 import DuplicateFoldersFoundError from "../../google/duplicate-folders-found-error.js";
 import FileNotFoundError from "../../google/file-not-found-error.js";
@@ -51,15 +52,15 @@ type JobPostingsError =
   | TabValuesFetchError;
 
 /**
- * Lists the Drive link of each duplicate, separated by commas, for the end of
- * a duplicate files or folders Error message. A duplicate without a Drive
+ * Lists the Drive link of each Duplicate, separated by commas, for the end of
+ * a Duplicate files or folders Error message. A Duplicate without a Drive
  * link shows as `(no link)`.
  *
- * @param duplicates - The duplicate Drive items to list the links of
+ * @param duplicates - The Duplicate folders or files to list the links of
  * @returns The links, ready to follow `Matching links: `
  */
 const formatMatchingLinks = (
-  duplicates: typeof DuplicateDriveItems.Type,
+  duplicates: typeof DuplicateFolders.Type | typeof DuplicateFiles.Type,
 ): string =>
   duplicates
     .map((duplicate) =>
