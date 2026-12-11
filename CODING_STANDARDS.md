@@ -48,6 +48,7 @@ The test is that searching the repo for the old name finds nothing left over.
 - A service extends `Context.Service`, exposes a `static readonly layer`, and documents each method with TSDoc.
 - Each method is built with `Effect.fn("<service>.<method>")`, both in kebab-case (e.g. `google-tools.get-tab-values`), so trace spans read consistently.
 - Every external call (network, file system, database) fails with its own tagged error. A network call also has a timeout that fails with that same error, with a `Cause.TimeoutError` as its cause.
+- A Google wrapper service (`GmailApi`, `GoogleApi`) is exempt from the two lines above, because its methods return Promises or plain values rather than Effects. The `*Tools` methods that call it through `tryRequest` meet them (see rule 11).
 
 ## 7. One home per shape
 
@@ -84,6 +85,14 @@ When the `effect` library has a helper for the operation, use it instead of the 
 | Hand-rolled sorting, grouping or comparison                      | `Array.sort` with `Order`, `Array.groupBy`, `Equivalence`             |
 
 Plain language features that have no Effect counterpart worth using stay as they are (property access, template strings, `.length`). The same goes for the boundary of a third-party API (e.g. the `googleapis` promise inside `Effect.tryPromise`). When in doubt, check the local Effect source at `~/.local/share/vendors/effect` for a helper before writing one by hand.
+
+## 11. Google wrapper services hold no logic
+
+A Google wrapper service (`GmailApi` in `src/gmail/gmail-api.ts`, and `GoogleApi` for Drive and Sheets) holds the calls to `googleapis` and `@google-cloud/local-auth`. It is excluded from coverage, so it must stay too simple to need tests (see `docs/adr/0001-google-libraries-behind-logic-free-wrappers.md`).
+
+- Each method makes exactly one library call and returns what the library returns: its Promise, whole response or constructed object.
+- It passes every parameter through unchanged. No branching, mapping or defaults, even when they look small.
+- Anything else (request params, client options, pagination, timeouts, error classification, mapping to domain types) belongs in the matching `*Tools` service, which is measured and tested against a fake wrapper layer.
 
 ## Rule checked in review
 

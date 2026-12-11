@@ -1,4 +1,3 @@
-import { authenticate } from "@google-cloud/local-auth";
 import {
   Array,
   Context,
@@ -13,9 +12,9 @@ import {
   Stream,
   String,
 } from "effect";
-import { type gmail_v1, google } from "googleapis";
 import { simpleParser, type AddressObject } from "mailparser";
 import CredentialsReadError from "./credentials-read-error.js";
+import GmailApi from "./gmail-api.js";
 import GmailAuthError from "./gmail-auth-error.js";
 import GmailBuiltInLabelError from "./gmail-built-in-label-error.js";
 import type { GmailClient } from "./gmail-client.js";
@@ -173,12 +172,6 @@ const firstAddress = (header: Option.Option<AddressObject>) =>
   );
 
 /**
- * Builds the Gmail API object that sends requests as the client
- */
-const gmailFor = (client: GmailClient): gmail_v1.Gmail =>
-  google.gmail({ version: "v1", auth: client.auth });
-
-/**
  * A collection of tools from Gmail
  */
 class GmailTools extends Context.Service<
@@ -299,6 +292,7 @@ class GmailTools extends Context.Service<
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
+      const gmailApi = yield* GmailApi;
 
       const readCredentials = (credentialsPath: typeof FilePath.Type) =>
         Effect.gen(function* () {
@@ -344,7 +338,10 @@ class GmailTools extends Context.Service<
         // local callback server may keep running until the process exits
         const { credentials } = yield* tryRequest({
           try: () =>
-            authenticate({ keyfilePath: credentialsPath, scopes: SCOPES }),
+            gmailApi.authenticate({
+              keyfilePath: credentialsPath,
+              scopes: SCOPES,
+            }),
           label: RequestLabel.make("Gmail consent"),
           toError: (cause) => new GmailAuthError({ tokenPath, cause }),
           timeout,
@@ -374,15 +371,18 @@ class GmailTools extends Context.Service<
         if (Option.isNone(token)) {
           return yield* new GmailTokenMissingError({ tokenPath });
         }
-        const auth = new google.auth.OAuth2(
-          secrets.client_id,
-          secrets.client_secret,
-          Option.fromNullishOr(secrets.redirect_uris).pipe(
+        const auth = gmailApi.makeOAuth2Client({
+          clientId: secrets.client_id,
+          clientSecret: secrets.client_secret,
+          ...Option.fromNullishOr(secrets.redirect_uris).pipe(
             Option.flatMap(Array.head),
-            Option.getOrUndefined,
+            Option.match({
+              onNone: () => ({}),
+              onSome: (redirectUri) => ({ redirectUri }),
+            }),
           ),
-        );
-        auth.setCredentials(token.value);
+          credentials: token.value,
+        });
         return { auth, tokenPath };
       });
 
@@ -392,11 +392,11 @@ class GmailTools extends Context.Service<
           query: string,
           timeout: Duration.Duration,
         ) {
-          const gmail = gmailFor(client);
           const listPage = (pageToken: Option.Option<string>) =>
             tryRequest({
               try: (signal) =>
-                gmail.users.messages.list(
+                gmailApi.listMessages(
+                  client.auth,
                   {
                     userId: "me",
                     q: query,
@@ -406,7 +406,7 @@ class GmailTools extends Context.Service<
                       onSome: (token) => ({ pageToken: token }),
                     }),
                   },
-                  { signal },
+                  signal,
                 ),
               label: RequestLabel.make("Message list"),
               toError: (cause) => new GmailListError({ cause }),
@@ -439,10 +439,9 @@ class GmailTools extends Context.Service<
         name: typeof LabelName.Type,
         timeout: Duration.Duration,
       ) {
-        const gmail = gmailFor(client);
         const { data } = yield* tryRequest({
           try: (signal) =>
-            gmail.users.labels.list({ userId: "me" }, { signal }),
+            gmailApi.listLabels(client.auth, { userId: "me" }, signal),
           label: RequestLabel.make("Label list"),
           toError: (cause) => new GmailLabelListError({ label: name, cause }),
           timeout,
@@ -480,16 +479,16 @@ class GmailTools extends Context.Service<
         labelId: typeof LabelId.Type,
         timeout: Duration.Duration,
       ) {
-        const gmail = gmailFor(client);
         yield* tryRequest({
           try: (signal) =>
-            gmail.users.messages.modify(
+            gmailApi.modifyMessage(
+              client.auth,
               {
                 userId: "me",
                 id: messageId,
                 requestBody: { addLabelIds: [labelId] },
               },
-              { signal },
+              signal,
             ),
           label: RequestLabel.make("Label add"),
           toError: (cause) => {
@@ -511,7 +510,7 @@ class GmailTools extends Context.Service<
       });
 
       const fetchEmail = (
-        gmail: gmail_v1.Gmail,
+        client: GmailClient,
         id: string,
         timeout: Duration.Duration,
       ) => {
@@ -519,9 +518,10 @@ class GmailTools extends Context.Service<
           new GmailFetchError({ messageId: id, cause });
         return tryRequest({
           try: (signal) =>
-            gmail.users.messages.get(
+            gmailApi.getMessage(
+              client.auth,
               { userId: "me", id, format: "raw" },
-              { signal },
+              signal,
             ),
           label: RequestLabel.make("Message fetch"),
           toError: fetchError,
@@ -570,10 +570,9 @@ class GmailTools extends Context.Service<
         ids: readonly string[],
         timeout: Duration.Duration,
       ) {
-        const gmail = gmailFor(client);
         return yield* Effect.forEach(
           ids,
-          (id) => fetchEmail(gmail, id, timeout),
+          (id) => fetchEmail(client, id, timeout),
           {
             concurrency: FETCH_CONCURRENCY,
           },

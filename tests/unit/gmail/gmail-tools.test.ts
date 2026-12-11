@@ -1,42 +1,97 @@
-import { assert, describe, expect, it } from "@effect/vitest";
-// `vi.mock` is only hoisted above the imports when `vi` comes from `vitest`
-// itself, not from its `@effect/vitest` re-export
-import { vi } from "vitest";
+import { assert, describe, expect, it, vi } from "@effect/vitest";
 import {
-  Array,
   Cause,
+  Context,
   Duration,
   Effect,
   Fiber,
   FileSystem,
   Function,
   Layer,
-  Match,
   Option,
   Path,
   PlatformError,
   Record,
 } from "effect";
-import { authenticate } from "@google-cloud/local-auth";
 import { TestClock } from "effect/testing";
-import { type Auth, google } from "googleapis";
+import type { Auth, Common } from "googleapis";
+import GmailApi from "../../../src/gmail/gmail-api.js";
 import GmailTools from "../../../src/gmail/gmail-tools.js";
 import FilePath from "../../../src/helpers/file-path.js";
 import GmailMessageId from "../../../src/helpers/gmail-message-id.js";
 import LabelId from "../../../src/helpers/label-id.js";
 import LabelName from "../../../src/helpers/label-name.js";
 
-// The browser consent flow never answers, as when the user walks away from
-// it; tests that reach it rely on its timeout
-vi.mock("@google-cloud/local-auth", () => ({
-  authenticate: vi.fn(() => new Promise<never>(() => undefined)),
-}));
+type GmailApiShape = Context.Service.Shape<typeof GmailApi>;
 
 const credentialsPath = FilePath.make("/config/gmail.json");
 const tokenPath = FilePath.make("/config/gmail-token.json");
 const credentials = JSON.stringify({
   installed: { client_id: "id", client_secret: "secret" },
 });
+
+/**
+ * The OAuth2 client the fake `makeOAuth2Client` builds, which the tests pass
+ * back in through the Gmail client so they can check what each request is
+ * authorized by
+ */
+const auth = {} as Auth.OAuth2Client;
+
+/**
+ * The whole response a Gmail API call resolves to, carrying the given body
+ */
+const response = <T>(data: T) =>
+  ({ data }) as unknown as Common.GaxiosResponseWithHTTP2<T>;
+
+/**
+ * A request that never answers
+ */
+const pending = () => new Promise<never>(Function.constVoid);
+
+/**
+ * A request the test did not expect, which fails
+ */
+const unexpected = () => Promise.reject(new Error("Unexpected request"));
+
+/**
+ * A stand-in for the Gmail library, recording what each method receives. The
+ * browser consent flow never answers, as when the user walks away from it;
+ * tests that reach it rely on its timeout. Every request the test does not
+ * set up fails.
+ */
+const makeGmailApi = () => ({
+  makeOAuth2Client: vi.fn<GmailApiShape["makeOAuth2Client"]>(() => auth),
+  authenticate: vi.fn<GmailApiShape["authenticate"]>(pending),
+  listMessages: vi.fn<GmailApiShape["listMessages"]>(unexpected),
+  getMessage: vi.fn<GmailApiShape["getMessage"]>(unexpected),
+  modifyMessage: vi.fn<GmailApiShape["modifyMessage"]>(unexpected),
+  listLabels: vi.fn<GmailApiShape["listLabels"]>(unexpected),
+});
+
+type FakeGmailApi = ReturnType<typeof makeGmailApi>;
+
+type ListMessagesResponse = Awaited<ReturnType<GmailApiShape["listMessages"]>>;
+
+/**
+ * The client local-auth's consent flow resolves to, holding the new token
+ */
+const consented = (token: Record<string, string>) =>
+  ({ credentials: token }) as unknown as Awaited<
+    ReturnType<GmailApiShape["authenticate"]>
+  >;
+
+/**
+ * `GmailTools` over the fake Gmail library and the given file system
+ */
+const layerFor = (
+  api: FakeGmailApi,
+  fileSystem: Layer.Layer<FileSystem.FileSystem> = FileSystem.layerNoop({}),
+) =>
+  GmailTools.layer.pipe(
+    Layer.provide(Layer.succeed(GmailApi, api)),
+    Layer.provide(fileSystem),
+    Layer.provide(Path.layer),
+  );
 
 /**
  * A file system holding only the given files, recording what is written and
@@ -49,41 +104,38 @@ const makeFileSystem = (files: Record<string, string>) => {
   const makeDirectory = vi.fn<FileSystem.FileSystem["makeDirectory"]>(
     () => Effect.void,
   );
-  const layer = GmailTools.layer.pipe(
-    Layer.provide(
-      FileSystem.layerNoop({
-        readFileString: (path) =>
-          path in files
-            ? Effect.succeed(files[path] ?? "")
-            : Effect.fail(
-                PlatformError.systemError({
-                  _tag: "NotFound",
-                  module: "FileSystem",
-                  method: "readFileString",
-                  pathOrDescriptor: path,
-                }),
-              ),
-        writeFileString,
-        makeDirectory,
-      }),
-    ),
-    Layer.provide(Path.layer),
-  );
+  const layer = FileSystem.layerNoop({
+    readFileString: (path) =>
+      path in files
+        ? Effect.succeed(files[path] ?? "")
+        : Effect.fail(
+            PlatformError.systemError({
+              _tag: "NotFound",
+              module: "FileSystem",
+              method: "readFileString",
+              pathOrDescriptor: path,
+            }),
+          ),
+    writeFileString,
+    makeDirectory,
+  });
   return { layer, writeFileString, makeDirectory };
 };
 
 /**
- * Loads the client against a file system holding only the given files, so no
- * network call or browser consent flow happens
+ * Loads the client against a file system holding only the given files and the
+ * fake Gmail library
  */
 const loadClient = (files: Record<string, string>) => {
   const fileSystem = makeFileSystem(files);
+  const api = makeGmailApi();
   return {
     ...fileSystem,
+    api,
     effect: Effect.gen(function* () {
       const gmailTools = yield* GmailTools;
       return yield* gmailTools.loadClient(credentialsPath, tokenPath);
-    }).pipe(Effect.provide(fileSystem.layer)),
+    }).pipe(Effect.provide(layerFor(api, fileSystem.layer))),
   };
 };
 
@@ -91,12 +143,14 @@ const consentTimeout = Duration.minutes(5);
 
 /**
  * Requests a token against a file system holding only the given files; the
- * browser consent flow is whatever the mocked `authenticate` does
+ * browser consent flow is whatever the fake `authenticate` does
  */
 const requestToken = (files: Record<string, string>) => {
   const fileSystem = makeFileSystem(files);
+  const api = makeGmailApi();
   return {
     ...fileSystem,
+    api,
     effect: Effect.gen(function* () {
       const gmailTools = yield* GmailTools;
       return yield* gmailTools.requestToken(
@@ -104,68 +158,14 @@ const requestToken = (files: Record<string, string>) => {
         tokenPath,
         consentTimeout,
       );
-    }).pipe(Effect.provide(fileSystem.layer)),
+    }).pipe(Effect.provide(layerFor(api, fileSystem.layer))),
   };
 };
 
 /**
- * A Gmail API response, an error to reject the request with, `pending` for a
- * request that never answers, or `later` for a response the test hands over
- * when it chooses
+ * The Gmail client pairing the stand-in OAuth2 client with the token path
  */
-type Reply =
-  | { readonly data: unknown }
-  | { readonly error: Error }
-  | { readonly pending: true }
-  | { readonly later: Promise<unknown> };
-
-/**
- * An OAuth2 client whose requests never reach the network: googleapis hands
- * each HTTP request to the client's `request`, which answers it from
- * `respond`
- */
-const fakeAuth = (
-  respond: (
-    url: string,
-    params: Record<string, unknown>,
-    body: unknown,
-  ) => Reply,
-): Auth.OAuth2Client => {
-  const auth = new google.auth.OAuth2();
-  auth.request = ((opts: {
-    url: string;
-    params?: Record<string, unknown>;
-    data?: unknown;
-  }) => {
-    const reply = respond(
-      opts.url,
-      Option.fromNullishOr(opts.params).pipe(Option.getOrElse(() => ({}))),
-      opts.data,
-    );
-    return Match.value(reply).pipe(
-      Match.when(
-        { pending: true },
-        () => new Promise<never>(Function.constVoid),
-      ),
-      Match.when({ later: Match.defined }, ({ later }) =>
-        later.then((data) => ({ data, headers: new Headers() })),
-      ),
-      Match.when({ error: Match.defined }, ({ error }) =>
-        Promise.reject(error),
-      ),
-      Match.when({ data: Match.any }, ({ data }) =>
-        Promise.resolve({ data, headers: new Headers() }),
-      ),
-      Match.exhaustive,
-    );
-  }) as typeof auth.request;
-  return auth;
-};
-
-/**
- * The Gmail client pairing a stand-in OAuth2 client with the token path
- */
-const clientFor = (auth: Auth.OAuth2Client) => ({ auth, tokenPath });
+const client = { auth, tokenPath };
 
 /**
  * Encodes an RFC 822 message as Gmail's `raw` format does
@@ -184,65 +184,47 @@ const messages =
   (
     byId: Record<string, readonly string[]>,
     internalDate = String(Date.parse(receivedAt)),
-  ) =>
-  (url: string): Reply =>
-    Array.last(url.split("/")).pipe(
+  ): GmailApiShape["getMessage"] =>
+  (_, params) =>
+    Option.fromNullishOr(params.id).pipe(
       Option.flatMap((id) =>
         Record.get(byId, id).pipe(Option.map((lines) => ({ id, lines }))),
       ),
       Option.match({
-        onNone: () => ({ error: new Error(`No message at ${url}`) }),
-        onSome: ({ id, lines }) => ({
-          data: {
-            id,
-            raw: raw(lines),
-            internalDate,
-          },
-        }),
+        onNone: () => Promise.reject(new Error("No such message")),
+        onSome: ({ id, lines }) =>
+          Promise.resolve(response({ id, raw: raw(lines), internalDate })),
       }),
     );
 
 const timeout = Duration.seconds(10);
 
-const NoFileSystemLayer = GmailTools.layer.pipe(
-  Layer.provide(FileSystem.layerNoop({})),
-  Layer.provide(Path.layer),
-);
-
-const listMessageIds = (auth: Auth.OAuth2Client) =>
+const listMessageIds = (api: FakeGmailApi) =>
   Effect.gen(function* () {
     const gmailTools = yield* GmailTools;
-    return yield* gmailTools.listMessageIds(
-      clientFor(auth),
-      "in:inbox",
-      timeout,
-    );
-  }).pipe(Effect.provide(NoFileSystemLayer));
+    return yield* gmailTools.listMessageIds(client, "in:inbox", timeout);
+  }).pipe(Effect.provide(layerFor(api)));
 
-const findLabelId = (auth: Auth.OAuth2Client, name: string) =>
+const findLabelId = (api: FakeGmailApi, name: string) =>
   Effect.gen(function* () {
     const gmailTools = yield* GmailTools;
-    return yield* gmailTools.findLabelId(
-      clientFor(auth),
-      LabelName.make(name),
-      timeout,
-    );
-  }).pipe(Effect.provide(NoFileSystemLayer));
+    return yield* gmailTools.findLabelId(client, LabelName.make(name), timeout);
+  }).pipe(Effect.provide(layerFor(api)));
 
 const addLabel = (
-  auth: Auth.OAuth2Client,
+  api: FakeGmailApi,
   messageId = "msg-1",
   labelId = "Label_1",
 ) =>
   Effect.gen(function* () {
     const gmailTools = yield* GmailTools;
     return yield* gmailTools.addLabel(
-      clientFor(auth),
+      client,
       GmailMessageId.make(messageId),
       LabelId.make(labelId),
       timeout,
     );
-  }).pipe(Effect.provide(NoFileSystemLayer));
+  }).pipe(Effect.provide(layerFor(api)));
 
 /**
  * The error googleapis rejects with for an HTTP failure: an `Error` carrying
@@ -254,39 +236,85 @@ const httpFailure = (status: number, body: unknown, message: string) =>
     response: { status, data: body },
   });
 
-const fetchEmails = (auth: Auth.OAuth2Client, ids: readonly string[]) =>
+/**
+ * A Gmail API stand-in whose `messages.modify` fails with the given error
+ */
+const modifyFailingWith = (error: Error) => {
+  const api = makeGmailApi();
+  api.modifyMessage.mockRejectedValue(error);
+  return api;
+};
+
+const fetchEmails = (api: FakeGmailApi, ids: readonly string[]) =>
   Effect.gen(function* () {
     const gmailTools = yield* GmailTools;
-    return yield* gmailTools.fetchEmails(clientFor(auth), ids, timeout);
-  }).pipe(Effect.provide(NoFileSystemLayer));
+    return yield* gmailTools.fetchEmails(client, ids, timeout);
+  }).pipe(Effect.provide(layerFor(api)));
 
 describe("GmailTools", () => {
   describe("loadClient", () => {
-    it.effect("should build a client from the saved token", () =>
-      Effect.gen(function* () {
-        const client = yield* loadClient({
-          [credentialsPath]: credentials,
-          [tokenPath]: JSON.stringify({
-            access_token: "access",
-            refresh_token: "refresh",
-            expiry_date: 1,
-          }),
-        }).effect;
+    it.effect(
+      "should build a client from the installed client's ID and secret and the saved token",
+      () =>
+        Effect.gen(function* () {
+          const subject = loadClient({
+            [credentialsPath]: credentials,
+            [tokenPath]: JSON.stringify({
+              access_token: "access",
+              refresh_token: "refresh",
+              expiry_date: 1,
+            }),
+          });
 
-        assert.strictEqual(client.tokenPath, tokenPath);
-        assert.deepStrictEqual(client.auth.credentials, {
-          access_token: "access",
-          refresh_token: "refresh",
-          expiry_date: 1,
-        });
-      }),
+          const loaded = yield* subject.effect;
+
+          assert.strictEqual(loaded.auth, auth);
+          assert.strictEqual(loaded.tokenPath, tokenPath);
+          expect(subject.api.makeOAuth2Client).toHaveBeenCalledExactlyOnceWith({
+            clientId: "id",
+            clientSecret: "secret",
+            credentials: {
+              access_token: "access",
+              refresh_token: "refresh",
+              expiry_date: 1,
+            },
+          });
+        }),
+    );
+
+    it.effect(
+      "should build a client from a web client's ID, secret and first redirect URI and the saved token",
+      () =>
+        Effect.gen(function* () {
+          const subject = loadClient({
+            [credentialsPath]: JSON.stringify({
+              web: {
+                client_id: "web-id",
+                client_secret: "web-secret",
+                redirect_uris: [
+                  "http://localhost:3000/callback",
+                  "http://localhost:4000/callback",
+                ],
+              },
+            }),
+            [tokenPath]: JSON.stringify({ access_token: "access" }),
+          });
+
+          yield* subject.effect;
+
+          expect(subject.api.makeOAuth2Client).toHaveBeenCalledExactlyOnceWith({
+            clientId: "web-id",
+            clientSecret: "web-secret",
+            redirectUri: "http://localhost:3000/callback",
+            credentials: { access_token: "access" },
+          });
+        }),
     );
 
     it.effect(
       "should fail with a GmailTokenMissingError naming the token file, without opening the browser or writing, when there is no token file",
       () =>
         Effect.gen(function* () {
-          vi.mocked(authenticate).mockClear();
           const subject = loadClient({ [credentialsPath]: credentials });
 
           const failure = yield* subject.effect.pipe(Effect.flip);
@@ -295,7 +323,8 @@ describe("GmailTools", () => {
           if (failure._tag === "GmailTokenMissingError") {
             assert.strictEqual(failure.tokenPath, tokenPath);
           }
-          expect(authenticate).not.toHaveBeenCalled();
+          expect(subject.api.authenticate).not.toHaveBeenCalled();
+          expect(subject.api.makeOAuth2Client).not.toHaveBeenCalled();
           expect(subject.writeFileString).not.toHaveBeenCalled();
           expect(subject.makeDirectory).not.toHaveBeenCalled();
         }),
@@ -361,14 +390,14 @@ describe("GmailTools", () => {
       "should create the Data directory and save the token with owner-only permissions after consent",
       () =>
         Effect.gen(function* () {
-          vi.mocked(authenticate).mockResolvedValueOnce({
-            credentials: { access_token: "access", refresh_token: "refresh" },
-          } as Awaited<ReturnType<typeof authenticate>>);
           const subject = requestToken({ [credentialsPath]: credentials });
+          subject.api.authenticate.mockResolvedValueOnce(
+            consented({ access_token: "access", refresh_token: "refresh" }),
+          );
 
           yield* subject.effect;
 
-          expect(authenticate).toHaveBeenLastCalledWith({
+          expect(subject.api.authenticate).toHaveBeenCalledExactlyOnceWith({
             keyfilePath: credentialsPath,
             scopes: ["https://www.googleapis.com/auth/gmail.modify"],
           });
@@ -391,17 +420,17 @@ describe("GmailTools", () => {
       "should overwrite the token without reading it when one already exists",
       () =>
         Effect.gen(function* () {
-          vi.mocked(authenticate).mockResolvedValueOnce({
-            credentials: { access_token: "new" },
-          } as Awaited<ReturnType<typeof authenticate>>);
           const subject = requestToken({
             [credentialsPath]: credentials,
             [tokenPath]: JSON.stringify({ access_token: "old" }),
           });
+          subject.api.authenticate.mockResolvedValueOnce(
+            consented({ access_token: "new" }),
+          );
 
           yield* subject.effect;
 
-          expect(authenticate).toHaveBeenCalled();
+          expect(subject.api.authenticate).toHaveBeenCalled();
           expect(subject.writeFileString).toHaveBeenCalledExactlyOnceWith(
             tokenPath,
             JSON.stringify({ access_token: "new" }),
@@ -446,8 +475,8 @@ describe("GmailTools", () => {
       "should fail with a GmailAuthError, writing nothing, when consent is cancelled",
       () =>
         Effect.gen(function* () {
-          vi.mocked(authenticate).mockRejectedValueOnce(new Error("denied"));
           const subject = requestToken({ [credentialsPath]: credentials });
+          subject.api.authenticate.mockRejectedValueOnce(new Error("denied"));
 
           const failure = yield* subject.effect.pipe(Effect.flip);
 
@@ -460,10 +489,10 @@ describe("GmailTools", () => {
       "should fail with a GmailAuthError naming the token file when the token can't be written",
       () =>
         Effect.gen(function* () {
-          vi.mocked(authenticate).mockResolvedValueOnce({
-            credentials: { access_token: "access" },
-          } as Awaited<ReturnType<typeof authenticate>>);
           const subject = requestToken({ [credentialsPath]: credentials });
+          subject.api.authenticate.mockResolvedValueOnce(
+            consented({ access_token: "access" }),
+          );
           subject.writeFileString.mockReturnValue(
             Effect.fail(
               PlatformError.systemError({
@@ -488,47 +517,66 @@ describe("GmailTools", () => {
       "should fail with a CredentialsReadError without opening the browser when the credentials file is not valid JSON",
       () =>
         Effect.gen(function* () {
-          vi.mocked(authenticate).mockClear();
+          const subject = requestToken({ [credentialsPath]: "not json" });
 
-          const failure = yield* requestToken({
-            [credentialsPath]: "not json",
-          }).effect.pipe(Effect.flip);
+          const failure = yield* subject.effect.pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "CredentialsReadError");
-          expect(authenticate).not.toHaveBeenCalled();
+          expect(subject.api.authenticate).not.toHaveBeenCalled();
         }),
     );
   });
 
   describe("listMessageIds", () => {
-    it.effect("should collect the message IDs from every page of results", () =>
-      Effect.gen(function* () {
-        const auth = fakeAuth((_, params) =>
-          params["pageToken"] === undefined
-            ? {
-                data: {
-                  messages: [{ id: "a" }, { id: "b" }],
-                  nextPageToken: "page-2",
-                },
-              }
-            : params["pageToken"] === "page-2"
-              ? { data: { messages: [{ id: "c" }] } }
-              : { error: new Error("Unexpected page") },
-        );
+    it.effect(
+      "should collect the message IDs from every page of results, asking for up to 500 matching messages per page",
+      () =>
+        Effect.gen(function* () {
+          const api = makeGmailApi();
+          api.listMessages.mockImplementation((_, params) =>
+            params.pageToken === undefined
+              ? Promise.resolve(
+                  response({
+                    messages: [{ id: "a" }, { id: "b" }],
+                    nextPageToken: "page-2",
+                  }),
+                )
+              : params.pageToken === "page-2"
+                ? Promise.resolve(response({ messages: [{ id: "c" }] }))
+                : unexpected(),
+          );
 
-        const ids = yield* listMessageIds(auth);
+          const ids = yield* listMessageIds(api);
 
-        expect([...ids]).toEqual(["a", "b", "c"]);
-      }),
+          expect([...ids]).toEqual(["a", "b", "c"]);
+          expect(api.listMessages.mock.calls).toEqual([
+            [
+              auth,
+              { userId: "me", q: "in:inbox", maxResults: 500 },
+              expect.any(AbortSignal),
+            ],
+            [
+              auth,
+              {
+                userId: "me",
+                q: "in:inbox",
+                maxResults: 500,
+                pageToken: "page-2",
+              },
+              expect.any(AbortSignal),
+            ],
+          ]);
+        }),
     );
 
     it.effect("should skip messages that have no ID", () =>
       Effect.gen(function* () {
-        const auth = fakeAuth(() => ({
-          data: { messages: [{ id: "a" }, {}] },
-        }));
+        const api = makeGmailApi();
+        api.listMessages.mockResolvedValue(
+          response({ messages: [{ id: "a" }, {}] }),
+        );
 
-        const ids = yield* listMessageIds(auth);
+        const ids = yield* listMessageIds(api);
 
         expect([...ids]).toEqual(["a"]);
       }),
@@ -536,9 +584,10 @@ describe("GmailTools", () => {
 
     it.effect("should return no IDs when no message matches", () =>
       Effect.gen(function* () {
-        const auth = fakeAuth(() => ({ data: { resultSizeEstimate: 0 } }));
+        const api = makeGmailApi();
+        api.listMessages.mockResolvedValue(response({ resultSizeEstimate: 0 }));
 
-        const ids = yield* listMessageIds(auth);
+        const ids = yield* listMessageIds(api);
 
         expect(ids.size).toBe(0);
       }),
@@ -546,23 +595,24 @@ describe("GmailTools", () => {
 
     it.effect("should stop paging at an empty next page token", () =>
       Effect.gen(function* () {
-        const auth = fakeAuth((_, params) =>
-          params["pageToken"] === undefined
-            ? { data: { messages: [{ id: "a" }], nextPageToken: "" } }
-            : { error: new Error("Unexpected page") },
+        const api = makeGmailApi();
+        api.listMessages.mockResolvedValueOnce(
+          response({ messages: [{ id: "a" }], nextPageToken: "" }),
         );
 
-        const ids = yield* listMessageIds(auth);
+        const ids = yield* listMessageIds(api);
 
         expect([...ids]).toEqual(["a"]);
+        expect(api.listMessages).toHaveBeenCalledTimes(1);
       }),
     );
 
     it.effect("should fail with a GmailListError when listing fails", () =>
       Effect.gen(function* () {
-        const auth = fakeAuth(() => ({ error: new Error("Quota exceeded") }));
+        const api = makeGmailApi();
+        api.listMessages.mockRejectedValue(new Error("Quota exceeded"));
 
-        const failure = yield* listMessageIds(auth).pipe(Effect.flip);
+        const failure = yield* listMessageIds(api).pipe(Effect.flip);
 
         assert.strictEqual(failure._tag, "GmailListError");
       }),
@@ -572,9 +622,10 @@ describe("GmailTools", () => {
       "should fail with a GmailListError wrapping a timeout when a page outlasts the timeout",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({ pending: true }));
+          const api = makeGmailApi();
+          api.listMessages.mockImplementation(pending);
 
-          const fiber = yield* listMessageIds(auth).pipe(
+          const fiber = yield* listMessageIds(api).pipe(
             Effect.flip,
             Effect.forkChild,
           );
@@ -594,20 +645,21 @@ describe("GmailTools", () => {
       "should give each page its own timeout rather than one for the whole listing",
       () =>
         Effect.gen(function* () {
-          const page1 = Promise.withResolvers<unknown>();
-          const page2 = Promise.withResolvers<unknown>();
-          const auth = fakeAuth((_, params) =>
-            params["pageToken"] === undefined
-              ? { later: page1.promise }
-              : { later: page2.promise },
-          );
+          const page1 = Promise.withResolvers<ListMessagesResponse>();
+          const page2 = Promise.withResolvers<ListMessagesResponse>();
+          const api = makeGmailApi();
+          api.listMessages
+            .mockReturnValueOnce(page1.promise)
+            .mockReturnValueOnce(page2.promise);
 
-          const fiber = yield* listMessageIds(auth).pipe(Effect.forkChild);
+          const fiber = yield* listMessageIds(api).pipe(Effect.forkChild);
           yield* TestClock.adjust(Duration.seconds(6));
-          page1.resolve({ messages: [{ id: "a" }], nextPageToken: "page-2" });
+          page1.resolve(
+            response({ messages: [{ id: "a" }], nextPageToken: "page-2" }),
+          );
           yield* Effect.promise(() => page1.promise);
           yield* TestClock.adjust(Duration.seconds(6));
-          page2.resolve({ messages: [{ id: "b" }] });
+          page2.resolve(response({ messages: [{ id: "b" }] }));
           const ids = yield* Fiber.join(fiber);
 
           expect([...ids]).toEqual(["a", "b"]);
@@ -617,10 +669,11 @@ describe("GmailTools", () => {
 
   describe("fetchEmails", () => {
     it.effect(
-      "should parse the sender, recipient, subject, body and receive date",
+      "should parse the sender, recipient, subject, body and receive date from the raw message",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(
+          const api = makeGmailApi();
+          api.getMessage.mockImplementation(
             messages({
               a: [
                 "From: Ada Lovelace <ada@example.com>",
@@ -633,7 +686,7 @@ describe("GmailTools", () => {
             }),
           );
 
-          const emails = yield* fetchEmails(auth, ["a"]);
+          const emails = yield* fetchEmails(api, ["a"]);
 
           expect(emails).toEqual([
             {
@@ -646,6 +699,11 @@ describe("GmailTools", () => {
               receivedAt,
             },
           ]);
+          expect(api.getMessage).toHaveBeenCalledExactlyOnceWith(
+            auth,
+            { userId: "me", id: "a", format: "raw" },
+            expect.any(AbortSignal),
+          );
         }),
     );
 
@@ -653,13 +711,14 @@ describe("GmailTools", () => {
       "should use an empty recipient name and address when the email has no To",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(
+          const api = makeGmailApi();
+          api.getMessage.mockImplementation(
             messages({
               a: ["From: ada@example.com", "Subject: Engines", "", "Body"],
             }),
           );
 
-          const [email] = yield* fetchEmails(auth, ["a"]);
+          const [email] = yield* fetchEmails(api, ["a"]);
 
           expect(email?.to).toEqual({ name: "", email: "" });
         }),
@@ -669,7 +728,8 @@ describe("GmailTools", () => {
       "should use the first recipient when the email has several To headers",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(
+          const api = makeGmailApi();
+          api.getMessage.mockImplementation(
             messages({
               a: [
                 "From: ada@example.com",
@@ -682,7 +742,7 @@ describe("GmailTools", () => {
             }),
           );
 
-          const [email] = yield* fetchEmails(auth, ["a"]);
+          const [email] = yield* fetchEmails(api, ["a"]);
 
           expect(email?.to).toEqual({
             name: "Charles",
@@ -695,11 +755,12 @@ describe("GmailTools", () => {
       "should use an empty subject and bodies when the email has none",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(
+          const api = makeGmailApi();
+          api.getMessage.mockImplementation(
             messages({ a: ["From: ada@example.com", "", ""] }),
           );
 
-          const [email] = yield* fetchEmails(auth, ["a"]);
+          const [email] = yield* fetchEmails(api, ["a"]);
 
           expect(email).toMatchObject({
             subject: "",
@@ -713,7 +774,8 @@ describe("GmailTools", () => {
       "should keep the HTML body of an HTML-only email with Unix line endings",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(
+          const api = makeGmailApi();
+          api.getMessage.mockImplementation(
             messages({
               a: [
                 "From: ada@example.com",
@@ -726,9 +788,32 @@ describe("GmailTools", () => {
             }),
           );
 
-          const [email] = yield* fetchEmails(auth, ["a"]);
+          const [email] = yield* fetchEmails(api, ["a"]);
 
           expect(email?.htmlBody).toBe("<p>First</p>\n<p>Second</p>");
+        }),
+    );
+
+    it.effect(
+      "should use an empty body when Gmail returns the message without its raw content",
+      () =>
+        Effect.gen(function* () {
+          const api = makeGmailApi();
+          api.getMessage.mockResolvedValue(
+            response({
+              id: "a",
+              internalDate: String(Date.parse(receivedAt)),
+            }),
+          );
+
+          const [email] = yield* fetchEmails(api, ["a"]);
+
+          expect(email).toMatchObject({
+            id: "a",
+            subject: "",
+            textBody: "",
+            receivedAt,
+          });
         }),
     );
 
@@ -736,9 +821,10 @@ describe("GmailTools", () => {
       "should fail with a GmailFetchError naming the message when fetching it fails",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(messages({}));
+          const api = makeGmailApi();
+          api.getMessage.mockImplementation(messages({}));
 
-          const failure = yield* fetchEmails(auth, ["missing"]).pipe(
+          const failure = yield* fetchEmails(api, ["missing"]).pipe(
             Effect.flip,
           );
 
@@ -751,11 +837,12 @@ describe("GmailTools", () => {
       "should fail with a GmailFetchError naming the message when its receive date can't be read",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(
+          const api = makeGmailApi();
+          api.getMessage.mockImplementation(
             messages({ a: ["From: ada@example.com", "", "Body"] }, "soon"),
           );
 
-          const failure = yield* fetchEmails(auth, ["a"]).pipe(Effect.flip);
+          const failure = yield* fetchEmails(api, ["a"]).pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailFetchError");
           assert.strictEqual(failure.messageId, "a");
@@ -766,9 +853,10 @@ describe("GmailTools", () => {
       "should fail with a GmailFetchError naming the message wrapping a timeout when a fetch outlasts the timeout",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({ pending: true }));
+          const api = makeGmailApi();
+          api.getMessage.mockImplementation(pending);
 
-          const fiber = yield* fetchEmails(auth, ["a"]).pipe(
+          const fiber = yield* fetchEmails(api, ["a"]).pipe(
             Effect.flip,
             Effect.forkChild,
           );
@@ -787,31 +875,41 @@ describe("GmailTools", () => {
   });
 
   describe("findLabelId", () => {
-    const labels = {
-      data: {
-        labels: [
-          { id: "INBOX", name: "INBOX", type: "system" },
-          { id: "Label_1", name: "processed", type: "user" },
-          { id: "Label_2", name: "Professional/Jobs", type: "user" },
-        ],
-      },
+    const labels = response({
+      labels: [
+        { id: "INBOX", name: "INBOX", type: "system" },
+        { id: "Label_1", name: "processed", type: "user" },
+        { id: "Label_2", name: "Professional/Jobs", type: "user" },
+      ],
+    });
+
+    /**
+     * A Gmail API stand-in whose `labels.list` answers with {@link labels}
+     */
+    const listingLabels = () => {
+      const api = makeGmailApi();
+      api.listLabels.mockResolvedValue(labels);
+      return api;
     };
 
     it.effect("should resolve the ID of the Label with that name", () =>
       Effect.gen(function* () {
-        const auth = fakeAuth(() => labels);
+        const api = listingLabels();
 
-        const id = yield* findLabelId(auth, "processed");
+        const id = yield* findLabelId(api, "processed");
 
         assert.strictEqual(id, LabelId.make("Label_1"));
+        expect(api.listLabels).toHaveBeenCalledExactlyOnceWith(
+          auth,
+          { userId: "me" },
+          expect.any(AbortSignal),
+        );
       }),
     );
 
     it.effect("should match a nested Label by its full path", () =>
       Effect.gen(function* () {
-        const auth = fakeAuth(() => labels);
-
-        const id = yield* findLabelId(auth, "Professional/Jobs");
+        const id = yield* findLabelId(listingLabels(), "Professional/Jobs");
 
         assert.strictEqual(id, LabelId.make("Label_2"));
       }),
@@ -821,9 +919,7 @@ describe("GmailTools", () => {
       "should fail with a GmailLabelNotFoundError when the name differs only in case",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => labels);
-
-          const failure = yield* findLabelId(auth, "Processed").pipe(
+          const failure = yield* findLabelId(listingLabels(), "Processed").pipe(
             Effect.flip,
           );
 
@@ -835,17 +931,14 @@ describe("GmailTools", () => {
       "should fail with a GmailLabelNotFoundError naming the Label when no label has that name, never creating one",
       () =>
         Effect.gen(function* () {
-          const requested: string[] = [];
-          const auth = fakeAuth((url) => {
-            requested.push(url);
-            return labels;
-          });
+          const api = listingLabels();
 
-          const failure = yield* findLabelId(auth, "missing").pipe(Effect.flip);
+          const failure = yield* findLabelId(api, "missing").pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailLabelNotFoundError");
           expect(failure).toMatchObject({ label: "missing" });
-          assert.strictEqual(requested.length, 1);
+          expect(api.listLabels).toHaveBeenCalledTimes(1);
+          expect(api.modifyMessage).not.toHaveBeenCalled();
         }),
     );
 
@@ -853,9 +946,9 @@ describe("GmailTools", () => {
       "should fail with a GmailBuiltInLabelError when the name is a built-in Gmail label",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => labels);
-
-          const failure = yield* findLabelId(auth, "INBOX").pipe(Effect.flip);
+          const failure = yield* findLabelId(listingLabels(), "INBOX").pipe(
+            Effect.flip,
+          );
 
           assert.strictEqual(failure._tag, "GmailBuiltInLabelError");
         }),
@@ -865,11 +958,12 @@ describe("GmailTools", () => {
       "should fail with a GmailLabelListError naming the Label when Gmail lists it without an ID",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({
-            data: { labels: [{ name: "processed", type: "user" }] },
-          }));
+          const api = makeGmailApi();
+          api.listLabels.mockResolvedValue(
+            response({ labels: [{ name: "processed", type: "user" }] }),
+          );
 
-          const failure = yield* findLabelId(auth, "processed").pipe(
+          const failure = yield* findLabelId(api, "processed").pipe(
             Effect.flip,
           );
 
@@ -880,9 +974,10 @@ describe("GmailTools", () => {
 
     it.effect("should fail with a GmailLabelListError when listing fails", () =>
       Effect.gen(function* () {
-        const auth = fakeAuth(() => ({ error: new Error("Quota exceeded") }));
+        const api = makeGmailApi();
+        api.listLabels.mockRejectedValue(new Error("Quota exceeded"));
 
-        const failure = yield* findLabelId(auth, "processed").pipe(Effect.flip);
+        const failure = yield* findLabelId(api, "processed").pipe(Effect.flip);
 
         assert.strictEqual(failure._tag, "GmailLabelListError");
       }),
@@ -892,9 +987,10 @@ describe("GmailTools", () => {
       "should fail with a GmailLabelListError wrapping a timeout when listing outlasts the timeout",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({ pending: true }));
+          const api = makeGmailApi();
+          api.listLabels.mockImplementation(pending);
 
-          const fiber = yield* findLabelId(auth, "processed").pipe(
+          const fiber = yield* findLabelId(api, "processed").pipe(
             Effect.flip,
             Effect.forkChild,
           );
@@ -916,19 +1012,20 @@ describe("GmailTools", () => {
       "should ask Gmail to add only that Label to only that message",
       () =>
         Effect.gen(function* () {
-          const requests: { url: string; body: unknown }[] = [];
-          const auth = fakeAuth((url, _, body) => {
-            requests.push({ url, body });
-            return { data: { id: "msg-1" } };
-          });
+          const api = makeGmailApi();
+          api.modifyMessage.mockResolvedValue(response({ id: "msg-1" }));
 
-          yield* addLabel(auth, "msg-1", "Label_1");
+          yield* addLabel(api, "msg-1", "Label_1");
 
-          assert.strictEqual(requests.length, 1);
-          expect(requests[0]?.url).toMatch(/\/messages\/msg-1\/modify$/);
-          assert.deepStrictEqual(requests[0]?.body, {
-            addLabelIds: ["Label_1"],
-          });
+          expect(api.modifyMessage).toHaveBeenCalledExactlyOnceWith(
+            auth,
+            {
+              userId: "me",
+              id: "msg-1",
+              requestBody: { addLabelIds: ["Label_1"] },
+            },
+            expect.any(AbortSignal),
+          );
         }),
     );
 
@@ -936,10 +1033,11 @@ describe("GmailTools", () => {
       "should succeed each time when the message already has the Label",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({ data: { id: "msg-1" } }));
+          const api = makeGmailApi();
+          api.modifyMessage.mockResolvedValue(response({ id: "msg-1" }));
 
-          yield* addLabel(auth);
-          yield* addLabel(auth);
+          yield* addLabel(api);
+          yield* addLabel(api);
         }),
     );
 
@@ -947,11 +1045,11 @@ describe("GmailTools", () => {
       "should fail with a GmailMessageNotFoundError naming the message when Gmail answers 404",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({
-            error: httpFailure(404, {}, "Requested entity was not found."),
-          }));
+          const api = modifyFailingWith(
+            httpFailure(404, {}, "Requested entity was not found."),
+          );
 
-          const failure = yield* addLabel(auth, "gone").pipe(Effect.flip);
+          const failure = yield* addLabel(api, "gone").pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailMessageNotFoundError");
           expect(failure).toMatchObject({ messageId: "gone" });
@@ -962,15 +1060,15 @@ describe("GmailTools", () => {
       "should fail with a GmailMessageNotFoundError naming the message when Gmail answers 400 for a malformed ID",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({
-            error: httpFailure(
+          const api = modifyFailingWith(
+            httpFailure(
               400,
               { error: { message: "Invalid id value" } },
               "Bad Request",
             ),
-          }));
+          );
 
-          const failure = yield* addLabel(auth, "foo").pipe(Effect.flip);
+          const failure = yield* addLabel(api, "foo").pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailMessageNotFoundError");
           expect(failure).toMatchObject({ messageId: "foo" });
@@ -981,15 +1079,15 @@ describe("GmailTools", () => {
       "should fail with a GmailLabelRequestError when Gmail answers 400 for an invalid Label",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({
-            error: httpFailure(
+          const api = modifyFailingWith(
+            httpFailure(
               400,
               { error: { message: "Invalid label: Label_9" } },
               "Bad Request",
             ),
-          }));
+          );
 
-          const failure = yield* addLabel(auth, "foo").pipe(Effect.flip);
+          const failure = yield* addLabel(api, "foo").pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailLabelRequestError");
         }),
@@ -999,11 +1097,11 @@ describe("GmailTools", () => {
       "should fail with a GmailLabelRequestError when a 400 body is plain text saying the ID is invalid",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({
-            error: httpFailure(400, "Invalid id value", "Bad Request"),
-          }));
+          const api = modifyFailingWith(
+            httpFailure(400, "Invalid id value", "Bad Request"),
+          );
 
-          const failure = yield* addLabel(auth, "foo").pipe(Effect.flip);
+          const failure = yield* addLabel(api, "foo").pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailLabelRequestError");
         }),
@@ -1013,8 +1111,8 @@ describe("GmailTools", () => {
       "should fail with a GmailInsufficientScopeError when Gmail answers 403 because the token's scope is too narrow",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({
-            error: httpFailure(
+          const api = modifyFailingWith(
+            httpFailure(
               403,
               {
                 error: {
@@ -1029,9 +1127,9 @@ describe("GmailTools", () => {
               },
               "Request had insufficient authentication scopes.",
             ),
-          }));
+          );
 
-          const failure = yield* addLabel(auth, "msg-1").pipe(Effect.flip);
+          const failure = yield* addLabel(api, "msg-1").pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailInsufficientScopeError");
           expect(failure).toMatchObject({ messageId: "msg-1", tokenPath });
@@ -1042,15 +1140,15 @@ describe("GmailTools", () => {
       "should fail with a GmailLabelRequestError when Gmail answers 403 for another reason",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({
-            error: httpFailure(
+          const api = modifyFailingWith(
+            httpFailure(
               403,
               { error: { errors: [{ reason: "rateLimitExceeded" }] } },
               "Rate limit exceeded",
             ),
-          }));
+          );
 
-          const failure = yield* addLabel(auth).pipe(Effect.flip);
+          const failure = yield* addLabel(api).pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailLabelRequestError");
         }),
@@ -1060,8 +1158,8 @@ describe("GmailTools", () => {
       "should fail with a GmailInsufficientScopeError when only the 403 details name the narrow scope",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({
-            error: httpFailure(
+          const api = modifyFailingWith(
+            httpFailure(
               403,
               {
                 error: {
@@ -1070,9 +1168,9 @@ describe("GmailTools", () => {
               },
               "Forbidden",
             ),
-          }));
+          );
 
-          const failure = yield* addLabel(auth).pipe(Effect.flip);
+          const failure = yield* addLabel(api).pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailInsufficientScopeError");
           expect(failure).toMatchObject({ tokenPath });
@@ -1083,11 +1181,11 @@ describe("GmailTools", () => {
       "should fail with a GmailLabelRequestError when a 403 body is plain text mentioning a scope reason",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({
-            error: httpFailure(403, "insufficientPermissions", "Forbidden"),
-          }));
+          const api = modifyFailingWith(
+            httpFailure(403, "insufficientPermissions", "Forbidden"),
+          );
 
-          const failure = yield* addLabel(auth).pipe(Effect.flip);
+          const failure = yield* addLabel(api).pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailLabelRequestError");
         }),
@@ -1097,9 +1195,9 @@ describe("GmailTools", () => {
       "should fail with a GmailLabelRequestError when the request fails",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({ error: new Error("Quota exceeded") }));
+          const api = modifyFailingWith(new Error("Quota exceeded"));
 
-          const failure = yield* addLabel(auth).pipe(Effect.flip);
+          const failure = yield* addLabel(api).pipe(Effect.flip);
 
           assert.strictEqual(failure._tag, "GmailLabelRequestError");
         }),
@@ -1109,9 +1207,10 @@ describe("GmailTools", () => {
       "should fail with a GmailLabelRequestError wrapping a timeout when the request outlasts the timeout",
       () =>
         Effect.gen(function* () {
-          const auth = fakeAuth(() => ({ pending: true }));
+          const api = makeGmailApi();
+          api.modifyMessage.mockImplementation(pending);
 
-          const fiber = yield* addLabel(auth).pipe(
+          const fiber = yield* addLabel(api).pipe(
             Effect.flip,
             Effect.forkChild,
           );
