@@ -172,6 +172,12 @@ const firstAddress = (header: Option.Option<AddressObject>) =>
   );
 
 /**
+ * Builds the Gmail API object that sends requests as the client
+ */
+const gmailFor = (client: GmailClient): gmail_v1.Gmail =>
+  google.gmail({ version: "v1", auth: client.auth });
+
+/**
  * A collection of tools from Gmail
  */
 class GmailTools extends Context.Service<
@@ -385,7 +391,7 @@ class GmailTools extends Context.Service<
           query: string,
           timeout: Duration.Duration,
         ) {
-          const gmail = google.gmail({ version: "v1", auth: client.auth });
+          const gmail = gmailFor(client);
           const listPage = (pageToken: Option.Option<string>) =>
             tryRequest({
               try: (signal) =>
@@ -432,7 +438,7 @@ class GmailTools extends Context.Service<
         name: typeof LabelName.Type,
         timeout: Duration.Duration,
       ) {
-        const gmail = google.gmail({ version: "v1", auth: client.auth });
+        const gmail = gmailFor(client);
         const { data } = yield* tryRequest({
           try: (signal) =>
             gmail.users.labels.list({ userId: "me" }, { signal }),
@@ -474,7 +480,7 @@ class GmailTools extends Context.Service<
         labelId: typeof LabelId.Type,
         timeout: Duration.Duration,
       ) {
-        const gmail = google.gmail({ version: "v1", auth: client.auth });
+        const gmail = gmailFor(client);
         yield* tryRequest({
           try: (signal) =>
             gmail.users.messages.modify(
@@ -564,7 +570,7 @@ class GmailTools extends Context.Service<
         ids: readonly string[],
         timeout: Duration.Duration,
       ) {
-        const gmail = google.gmail({ version: "v1", auth: client.auth });
+        const gmail = gmailFor(client);
         return yield* Effect.forEach(
           ids,
           (id) => fetchEmail(gmail, id, timeout),
