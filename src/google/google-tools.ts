@@ -262,17 +262,11 @@ class GoogleTools extends Context.Service<
         }
 
         const folder = yield* Array.head(folders).pipe(
-          Option.match({
-            onNone: () => new FolderNotFoundError({ folderName }),
-            onSome: (x) => Effect.succeed(x),
-          }),
+          Effect.fromOption(() => new FolderNotFoundError({ folderName })),
         );
 
         return yield* brandOption(FolderId, folder.id).pipe(
-          Option.match({
-            onNone: () => new MissingFolderIdError({ folderName }),
-            onSome: (x) => Effect.succeed(x),
-          }),
+          Effect.fromOption(() => new MissingFolderIdError({ folderName })),
         );
       });
 
@@ -303,17 +297,11 @@ class GoogleTools extends Context.Service<
         }
 
         const file = yield* Array.head(files).pipe(
-          Option.match({
-            onNone: () => new FileNotFoundError({ fileName }),
-            onSome: (x) => Effect.succeed(x),
-          }),
+          Effect.fromOption(() => new FileNotFoundError({ fileName })),
         );
 
         return yield* brandOption(FileId, file.id).pipe(
-          Option.match({
-            onNone: () => new MissingFileIdError({ fileName }),
-            onSome: (x) => Effect.succeed(x),
-          }),
+          Effect.fromOption(() => new MissingFileIdError({ fileName })),
         );
       });
 
@@ -334,14 +322,13 @@ class GoogleTools extends Context.Service<
         }).pipe(Effect.map(({ data }) => orEmptyArray(data.sheets)));
 
         const targetTab = yield* Array.get(availableTabs, tabIndex).pipe(
-          Option.match({
-            onNone: () =>
+          Effect.fromOption(
+            () =>
               new InvalidTabIndexError({
                 indexRequested: tabIndex,
                 totalCount: availableTabs.length,
               }),
-            onSome: (x) => Effect.succeed(x),
-          }),
+          ),
         );
 
         return yield* tryRequest({
