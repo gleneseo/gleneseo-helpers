@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import locateGmailFiles from "../../../../../src/cli/command-handlers/helpers/locate-gmail-files.js";
-import CredentialsFileNotFoundError from "../../../../../src/config/credentials-file-not-found-error.js";
-import CredentialsFileResolver from "../../../../../src/config/credentials-file-resolver.js";
-import WellKnownFileLocator from "../../../../../src/config/well-known-file-locator.js";
-import FilePath from "../../../../../src/helpers/file-path.js";
+import locateGmailFiles from "../../../src/gmail/locate-gmail-files.js";
+import CredentialsFileNotFoundError from "../../../src/config/credentials-file-not-found-error.js";
+import CredentialsFileResolver from "../../../src/config/credentials-file-resolver.js";
+import WellKnownFileLocator from "../../../src/config/well-known-file-locator.js";
+import FilePath from "../../../src/helpers/file-path.js";
 
 const credentials = FilePath.make("/secrets/client.json");
 const token = FilePath.make("/data/token.json");
