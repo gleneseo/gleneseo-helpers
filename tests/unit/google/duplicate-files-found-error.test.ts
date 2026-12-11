@@ -25,25 +25,49 @@ describe("DuplicateFilesFoundError", () => {
   });
 
   describe("fromArray", () => {
-    it("should extract only the id and name of each duplicate", () => {
+    it("should extract only the id, name and Drive link of each duplicate", () => {
       const files: drive_v3.Schema$File[] = [
         {
           id: "1",
           name: "first",
           mimeType: "application/vnd.google-apps.spreadsheet",
+          webViewLink: "https://docs.google.com/spreadsheets/d/1",
         },
         {
           id: "2",
           name: "second",
           mimeType: "application/vnd.google-apps.spreadsheet",
+          webViewLink: "https://docs.google.com/spreadsheets/d/2",
         },
       ];
 
       const error = DuplicateFilesFoundError.fromArray(files);
 
-      expect(error.duplicates).toEqual([
-        { id: "1", name: "first" },
+      expect(error.duplicates).toStrictEqual([
+        {
+          id: "1",
+          name: "first",
+          webViewLink: "https://docs.google.com/spreadsheets/d/1",
+        },
+        {
+          id: "2",
+          name: "second",
+          webViewLink: "https://docs.google.com/spreadsheets/d/2",
+        },
+      ]);
+    });
+
+    it("should keep a Drive link that the Drive API left out as missing", () => {
+      const files: drive_v3.Schema$File[] = [
+        { id: "1", name: "first", webViewLink: null },
         { id: "2", name: "second" },
+      ];
+
+      const error = DuplicateFilesFoundError.fromArray(files);
+
+      expect(error.duplicates).toStrictEqual([
+        { id: "1", name: "first", webViewLink: null },
+        { id: "2", name: "second", webViewLink: undefined },
       ]);
     });
   });

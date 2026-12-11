@@ -4,6 +4,7 @@ import { drive_v3 } from "googleapis";
 const Item = Schema.Struct({
   id: Schema.NullishOr(Schema.String),
   name: Schema.NullishOr(Schema.String),
+  webViewLink: Schema.NullishOr(Schema.String),
 });
 
 const AtLeastTwoItemsArray = Schema.Array(Item)
@@ -23,7 +24,8 @@ class DuplicateFilesFoundError extends Schema.TaggedError<DuplicateFilesFoundErr
 ) {
   /**
    * Builds a {@link DuplicateFilesFoundError} from the raw Drive API file
-   * list, extracting only the `id` and `name` of each duplicate
+   * list, extracting only the `id`, `name` and `webViewLink` (the link that
+   * opens it in Google Drive) of each duplicate
    *
    * @param files - The Drive files that were found to be duplicates
    * @returns A new {@link DuplicateFilesFoundError} instance
@@ -31,7 +33,11 @@ class DuplicateFilesFoundError extends Schema.TaggedError<DuplicateFilesFoundErr
   static readonly fromArray = (files: drive_v3.Schema$File[]) =>
     new DuplicateFilesFoundError({
       duplicates: AtLeastTwoItemsArray.make(
-        files.map((x) => ({ id: x.id, name: x.name })),
+        files.map((x) => ({
+          id: x.id,
+          name: x.name,
+          webViewLink: x.webViewLink,
+        })),
       ),
     });
 

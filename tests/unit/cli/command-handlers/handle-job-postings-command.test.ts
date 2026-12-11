@@ -256,8 +256,16 @@ describe("handleJobPostingsCommand", () => {
     () =>
       Effect.gen(function* () {
         const error = DuplicateFoldersFoundError.fromArray([
-          { id: "1", name: "reports" },
-          { id: "2", name: "reports" },
+          {
+            id: "1",
+            name: "reports",
+            webViewLink: "https://drive.google.com/drive/folders/1",
+          },
+          {
+            id: "2",
+            name: "reports",
+            webViewLink: "https://drive.google.com/drive/folders/2",
+          },
         ]);
         const googleTools = makeGoogleToolsTestDouble({
           getFolder: () => Effect.fail(error),
@@ -277,8 +285,41 @@ describe("handleJobPostingsCommand", () => {
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           msgAuthenticating,
           msgSearchingForFolder,
-          `❌ Multiple folders found for [${folderName}]. The folder name must be unique.`,
-          error.duplicates,
+          `❌ Multiple folders found for [${folderName}]. The folder name must be unique. Matching links: https://drive.google.com/drive/folders/1, https://drive.google.com/drive/folders/2`,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should show (no link) for a duplicate folder that has no Drive link",
+    () =>
+      Effect.gen(function* () {
+        const error = DuplicateFoldersFoundError.fromArray([
+          {
+            id: "1",
+            name: "reports",
+            webViewLink: "https://drive.google.com/drive/folders/1",
+          },
+          { id: "2", name: "reports", webViewLink: null },
+          { id: "3", name: "reports" },
+        ]);
+        const googleTools = makeGoogleToolsTestDouble({
+          getFolder: () => Effect.fail(error),
+        });
+
+        yield* handleJobPostingsCommand(
+          Option.some(key),
+          folderName,
+          fileName,
+          tabIndex,
+          quiet,
+          timeoutSeconds,
+        ).pipe(provideTestDoubles(googleTools), Effect.flip);
+
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          msgAuthenticating,
+          msgSearchingForFolder,
+          `❌ Multiple folders found for [${folderName}]. The folder name must be unique. Matching links: https://drive.google.com/drive/folders/1, (no link), (no link)`,
         ]);
       }),
   );
@@ -348,8 +389,16 @@ describe("handleJobPostingsCommand", () => {
     () =>
       Effect.gen(function* () {
         const error = DuplicateFilesFoundError.fromArray([
-          { id: "1", name: "Job Postings" },
-          { id: "2", name: "Job Postings" },
+          {
+            id: "1",
+            name: "Job Postings",
+            webViewLink: "https://docs.google.com/spreadsheets/d/1/edit",
+          },
+          {
+            id: "2",
+            name: "Job Postings",
+            webViewLink: "https://docs.google.com/spreadsheets/d/2/edit",
+          },
         ]);
         const googleTools = makeGoogleToolsTestDouble({
           getFile: () => Effect.fail(error),
@@ -370,8 +419,7 @@ describe("handleJobPostingsCommand", () => {
           msgAuthenticating,
           msgSearchingForFolder,
           msgSearchingForFile,
-          `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique.`,
-          error.duplicates,
+          `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique. Matching links: https://docs.google.com/spreadsheets/d/1/edit, https://docs.google.com/spreadsheets/d/2/edit`,
         ]);
       }),
   );

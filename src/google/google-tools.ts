@@ -213,7 +213,7 @@ class GoogleTools extends Context.Service<
             google.drive({ version: "v3", auth: options.auth }).files.list(
               {
                 q: options.q,
-                fields: "files(id, name)",
+                fields: "files(id, name, webViewLink)",
                 pageSize: 10,
               },
               { signal },

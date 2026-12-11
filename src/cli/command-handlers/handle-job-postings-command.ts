@@ -50,6 +50,25 @@ type JobPostingsError =
   | TabValuesFetchError;
 
 /**
+ * Lists the Drive link of each duplicate, separated by commas, for the end of
+ * a duplicate files or folders Error message. A duplicate that the Drive API
+ * returned without a link shows as `(no link)`.
+ *
+ * @param error - The duplicate files or folders error to list the links of
+ * @returns The links, ready to follow `Matching links: `
+ */
+const matchingLinks = (
+  error: DuplicateFilesFoundError | DuplicateFoldersFoundError,
+): string =>
+  error.duplicates
+    .map((duplicate) =>
+      Option.fromNullishOr(duplicate.webViewLink).pipe(
+        Option.getOrElse(() => "(no link)"),
+      ),
+    )
+    .join(", ");
+
+/**
  * Resolves the key file, authenticates with Google using it, locates the Job
  * Postings sheet by folder and file name, reads the given tab, sorts its
  * values, and prints them to standard out as CSV, logging status messages to
@@ -144,14 +163,14 @@ const handleJobPostingsCommand: (
   }).pipe(
     Effect.withSpan("job-postings-command"),
     Effect.catchTags({
-      DuplicateFilesFoundError: logAndFail((e) => [
-        `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique.`,
-        e.duplicates,
-      ]),
-      DuplicateFoldersFoundError: logAndFail((e) => [
-        `❌ Multiple folders found for [${folderName}]. The folder name must be unique.`,
-        e.duplicates,
-      ]),
+      DuplicateFilesFoundError: logAndFail(
+        (e) =>
+          `❌ Multiple files found for [${fileName}] in folder [${folderName}]. The file name must be unique. Matching links: ${matchingLinks(e)}`,
+      ),
+      DuplicateFoldersFoundError: logAndFail(
+        (e) =>
+          `❌ Multiple folders found for [${folderName}]. The folder name must be unique. Matching links: ${matchingLinks(e)}`,
+      ),
       FileNotFoundError: logAndFail(
         () =>
           `❌ Could not find file [${fileName}] in folder [${folderName}]. Make sure the file exists and that the service account has access.`,
