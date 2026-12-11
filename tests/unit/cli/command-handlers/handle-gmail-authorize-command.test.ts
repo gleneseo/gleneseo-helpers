@@ -93,7 +93,7 @@ const withTTY = <A, E, R>(isTTY: boolean, effect: Effect.Effect<A, E, R>) =>
 
 describe("handleGmailAuthorizeCommand", () => {
   it.effect(
-    "should request the token with the given paths and timeout, logging progress and the saved path to standard error only",
+    "should request the token with the given paths and timeout, logging status messages, including the saved path, to standard error only",
     () =>
       Effect.gen(function* () {
         const doubles = makeDoubles();

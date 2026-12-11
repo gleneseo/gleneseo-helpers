@@ -1,6 +1,7 @@
 import { Effect, type Option } from "effect";
 import type { Auth } from "googleapis";
 import locateGmailFiles from "./locate-gmail-files.js";
+import type { LogStatus } from "./make-log-status.js";
 import type CredentialsFileNotFoundError from "../../../config/credentials-file-not-found-error.js";
 import type CredentialsFileResolver from "../../../config/credentials-file-resolver.js";
 import type WellKnownFileLocator from "../../../config/well-known-file-locator.js";
@@ -26,7 +27,7 @@ import type FilePath from "../../../helpers/file-path.js";
 const loadGmailClient: (
   credentials: Option.Option<typeof FilePath.Type>,
   token: Option.Option<typeof FilePath.Type>,
-  logStatus: (message: string) => Effect.Effect<void>,
+  logStatus: LogStatus,
 ) => Effect.Effect<
   {
     readonly auth: Auth.OAuth2Client;

@@ -1,5 +1,6 @@
 import { Console, Duration, Effect, type Option } from "effect";
 import printBanner from "../print-banner.js";
+import makeLogStatus from "./helpers/make-log-status.js";
 import credentialsErrorReports from "./helpers/credentials-error-reports.js";
 import oauthTokenLoadErrorReports from "./helpers/oauth-token-load-error-reports.js";
 import loadGmailClient from "./helpers/load-gmail-client.js";
@@ -75,8 +76,7 @@ const handleGmailLabelCommand: (
     const gmailTools = yield* GmailTools;
     const timeout = Duration.seconds(timeoutSeconds);
 
-    const logStatus = (message: string) =>
-      quiet ? Effect.void : Console.error(message);
+    const logStatus = makeLogStatus(quiet);
 
     yield* printBanner(quiet);
 

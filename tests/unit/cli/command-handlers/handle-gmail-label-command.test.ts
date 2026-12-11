@@ -121,7 +121,7 @@ const run = (doubles: ReturnType<typeof makeDoubles>, quiet = false) =>
 
 describe("handleGmailLabelCommand", () => {
   it.effect(
-    "should add the Label found by name to the message and log its status lines to standard error only",
+    "should add the Label found by name to the message and log its status messages to standard error only",
     () =>
       Effect.gen(function* () {
         const doubles = makeDoubles();
