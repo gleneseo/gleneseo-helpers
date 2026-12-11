@@ -13,6 +13,7 @@ import WellKnownFileLocator from "./config/well-known-file-locator.js";
 import CredentialsFileResolver from "./config/credentials-file-resolver.js";
 import KeyFileResolver from "./config/key-file-resolver.js";
 import EmailStore from "./gmail/email-store.js";
+import GmailApi from "./gmail/gmail-api.js";
 import GmailTools from "./gmail/gmail-tools.js";
 import GoogleTools from "./google/google-tools.js";
 
@@ -48,7 +49,7 @@ Command.run(gleneseoHelpersCommand, { version: packageJson.version }).pipe(
   Effect.provide(
     Layer.mergeAll(
       GoogleTools.layer,
-      GmailTools.layer,
+      GmailTools.layer.pipe(Layer.provide(GmailApi.layer)),
       EmailStore.layer,
       KeyFileResolver.layer,
       CredentialsFileResolver.layer,
