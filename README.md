@@ -148,17 +148,17 @@ Each file is named `<Gmail message ID> - <subject>.txt` (or `.html`), e.g. `18c3
 
 ### `validate-preferences`
 
-Reads the Preferences file at the given path and checks that it exists and contains valid JSON, printing a success message when it does. The path is a required argument and has no well-known location, so it must always be given.
+Reads the Preferences file at the given path and checks that it exists and contains valid JSON, printing a status message when it does. Status messages go to standard error, so a successful run prints nothing to standard out but the banner. The path is a required argument and has no well-known location, so it must always be given.
 
 ```sh
 npm start -- validate-preferences ./preferences.json
 ```
 
-A missing or unreadable file fails with `PreferencesFileReadError` (exit `70`), and a file that is not valid JSON fails with `PreferencesFileParseError` (exit `71`); see [Exit codes](#exit-codes). Pass `--quiet`/`-q` to suppress the banner and the success message, leaving only error output.
+A missing or unreadable file fails with `PreferencesFileReadError` (exit `70`), and a file that is not valid JSON fails with `PreferencesFileParseError` (exit `71`); see [Exit codes](#exit-codes). Pass `--quiet`/`-q` to suppress the banner and status messages, leaving only error output.
 
-| Flag            | Description                                 | Default |
-| --------------- | ------------------------------------------- | ------- |
-| `--quiet`, `-q` | Suppress the banner and the success message | `false` |
+| Flag            | Description                             | Default |
+| --------------- | --------------------------------------- | ------- |
+| `--quiet`, `-q` | Suppress the banner and status messages | `false` |
 
 ### Running the compiled CLI
 

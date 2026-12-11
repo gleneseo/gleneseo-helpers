@@ -8,7 +8,7 @@ const path = Argument.String("path").pipe(
   Argument.withDescription("The path to the Preferences file to validate"),
 );
 
-const quiet = quietFlag("the banner and the success message");
+const quiet = quietFlag("the banner and status messages");
 
 const validatePreferencesCommand = Command.make(
   "validate-preferences",

@@ -1,5 +1,6 @@
 import { Console, Effect, FileSystem, Schema } from "effect";
 import printBanner from "../print-banner.js";
+import makeLogStatus from "./helpers/make-log-status.js";
 import FilePath from "../../helpers/file-path.js";
 import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
 import PreferencesFileParseError from "../../preferences/preferences-file-parse-error.js";
@@ -14,11 +15,11 @@ type ValidatePreferencesError =
 
 /**
  * Reads the Preferences file at the given path and checks that it contains
- * valid JSON, printing the banner and a success message when it does, and,
+ * valid JSON, printing the banner and a status message when it does, and,
  * for a domain error, a human-readable message before failing with it
  *
  * @param path - Path to the Preferences file to validate
- * @param quiet - When true, suppresses the banner and the success message;
+ * @param quiet - When true, suppresses the banner and the status message;
  * errors are still printed
  * @returns An effect that resolves once the Preferences file has been
  * validated, or fails with the {@link ValidatePreferencesError} that stopped
@@ -34,8 +35,7 @@ const handleValidatePreferencesCommand: (
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
 
-    const logStatus = (message: string) =>
-      quiet ? Effect.void : Console.log(message);
+    const logStatus = makeLogStatus(quiet);
 
     yield* printBanner(quiet);
 
