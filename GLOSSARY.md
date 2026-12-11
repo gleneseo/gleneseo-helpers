@@ -26,6 +26,10 @@ _Avoid_: Job list, spreadsheet
 One of the pages inside the Job Postings sheet. The `job-postings` Helper reads a single Tab, chosen by its position, the first one by default.
 _Avoid_: Sheet (that is the whole Job Postings sheet), worksheet
 
+**Duplicate**:
+One of two or more Google Drive folders, or spreadsheet files in one folder, whose name matches the name a Helper searched for, which must be unique. A Helper stops when it finds Duplicates, because it can't tell which one is meant.
+_Avoid_: Match, conflict, collision
+
 **Service account key file**:
 The JSON credentials file that lets the `job-postings` Helper act as a Google Cloud service account when reading Google Drive and Sheets. It is either given explicitly or, by default, found in the Config directory as `job-postings.json`.
 _Avoid_: Credentials, API key
