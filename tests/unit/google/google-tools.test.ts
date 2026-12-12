@@ -38,7 +38,7 @@ type GoogleApiShape = Context.Service.Shape<typeof GoogleApi>;
  * The auth client the fake `makeServiceAccountAuth` builds, which the tests
  * pass back in so they can check what each request is authorized by
  */
-const auth = {} as Auth.GoogleAuth;
+const auth = {} as unknown as Auth.GoogleAuth;
 
 /**
  * A stand-in for the Drive, Sheets and auth libraries, recording what each

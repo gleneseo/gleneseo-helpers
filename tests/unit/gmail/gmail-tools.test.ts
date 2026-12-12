@@ -40,7 +40,7 @@ const credentials = JSON.stringify({
  * back in through the Gmail client so they can check what each request is
  * authorized by
  */
-const auth = {} as Auth.OAuth2Client;
+const auth = {} as unknown as Auth.OAuth2Client;
 
 /**
  * A stand-in for the Gmail library, recording what each method receives. The

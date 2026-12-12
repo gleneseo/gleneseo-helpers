@@ -11,7 +11,7 @@ import FilePath from "../../../../../src/helpers/file-path.js";
 const credentials = FilePath.make("/secrets/client.json");
 const token = FilePath.make("/data/token.json");
 // A stand-in client: the loader never uses it, it only passes it along
-const client = { auth: {} as Auth.OAuth2Client, tokenPath: token };
+const client = { auth: {} as unknown as Auth.OAuth2Client, tokenPath: token };
 const statusLine = `Loading OAuth token [${token}] with OAuth2 credentials file [${credentials}] (flag).`;
 
 const makeDoubles = (failure?: GmailTokenMissingError) => {
