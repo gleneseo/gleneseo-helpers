@@ -32,7 +32,7 @@ const label = LabelName.make("processed");
 const labelId = LabelId.make("Label_1");
 const timeoutSeconds = TimeoutSeconds.make(10);
 // A stand-in client: the doubles never use it, they only pass it along
-const client = { auth: {} as Auth.OAuth2Client, tokenPath: token };
+const client = { auth: {} as unknown as Auth.OAuth2Client, tokenPath: token };
 
 type Stage = "resolve" | "loadClient" | "findLabelId" | "addLabel";
 
