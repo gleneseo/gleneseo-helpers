@@ -1,4 +1,4 @@
-import { Console, Duration, Effect, Option } from "effect";
+import { Array, Console, Duration, Effect, Option } from "effect";
 import printBanner from "../print-banner.js";
 import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
@@ -13,7 +13,6 @@ import FileName from "../../helpers/file-name.js";
 import TabIndex from "../../helpers/tab-index.js";
 import TimeoutSeconds from "../../helpers/timeout-seconds.js";
 import MissingFileIdError from "../../google/missing-file-id-error.js";
-import sortValues from "../../helpers/sort-values.js";
 import createCsv from "../../helpers/create-csv.js";
 import DuplicateFiles from "../../helpers/duplicate-files.js";
 import DuplicateFolders from "../../helpers/duplicate-folders.js";
@@ -70,8 +69,8 @@ const formatMatchingLinks = (
 
 /**
  * Resolves the key file, authenticates with Google using it, locates the Job
- * Postings sheet by folder and file name, reads the given tab, sorts its
- * values, and prints them to standard out as CSV, logging status messages to
+ * Postings sheet by folder and file name, reads the given tab, and prints
+ * its values in tab order, without the blank rows at the top, to standard out as CSV, logging status messages to
  * standard error along the way and, for a domain error, a human-readable
  * message before failing with it
  *
@@ -146,12 +145,10 @@ const handleJobPostingsCommand: (
       return yield* new NoTabDataError({ tabIndex });
     }
 
-    yield* logStatus(`Sorting values from [${fileName}].`);
-    yield* sortValues(values).pipe(
-      Effect.andThen((x) => createCsv(x)),
-      Effect.andThen((x) => Console.log(x)),
-      Effect.andThen(() => logStatus("Success.")),
-    );
+    const rows = Array.dropWhile(values, (row) => row.length === 0);
+
+    yield* Console.log(yield* createCsv(rows));
+    yield* logStatus("Success.");
   }).pipe(
     Effect.withSpan("job-postings-command"),
     Effect.catchTags({

@@ -65,7 +65,7 @@ const jobPostingsCommand = Command.make(
     ),
 ).pipe(
   Command.withDescription(
-    "Sort a Google Sheet's job postings and print them to standard out as CSV",
+    "Print a Google Sheet's job postings to standard out as CSV",
   ),
 );
 

@@ -2,14 +2,14 @@
 
 A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-helpers --help` to list them.
 
-| Subcommand             | Description                                                                              |
-| ---------------------- | ---------------------------------------------------------------------------------------- |
-| `job-postings`         | Downloads a Google Sheet of job postings, sorts it, and prints it to standard out as CSV |
-| `gmail`                | Downloads inbox emails into SQLite and prints them to standard out as a table            |
-| `gmail-authorize`      | Opens the browser consent page and saves the OAuth token that `gmail` uses               |
-| `gmail-label`          | Adds an existing Label to a message                                                      |
-| `validate-preferences` | Checks that the Preferences file at the given path exists and contains valid JSON        |
-| `help`                 | Shows the application help                                                               |
+| Subcommand             | Description                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `job-postings`         | Downloads a Google Sheet of job postings and prints it to standard out as CSV     |
+| `gmail`                | Downloads inbox emails into SQLite and prints them to standard out as a table     |
+| `gmail-authorize`      | Opens the browser consent page and saves the OAuth token that `gmail` uses        |
+| `gmail-label`          | Adds an existing Label to a message                                               |
+| `validate-preferences` | Checks that the Preferences file at the given path exists and contains valid JSON |
+| `help`                 | Shows the application help                                                        |
 
 ## Requirements
 
@@ -64,7 +64,7 @@ Treat this file as a secret.
 
 ### `job-postings`
 
-Locates a Google Sheet in Drive by folder and file name, sorts its rows by `Last Contact` date (undated rows first, then rows whose date can't be read, then dated rows oldest first; ties broken lexicographically by `Company`, ignoring case), and prints the result to standard out as CSV, so it can be redirected to a file or piped into another CLI. If the target tab has no rows, the subcommand exits with `NoTabDataError` (see [Exit codes](#exit-codes)) instead of printing a CSV.
+Locates a Google Sheet in Drive by folder and file name, and prints its rows, in the order they have in the tab (minus any blank rows at the top), to standard out as CSV, so it can be redirected to a file or piped into another CLI. If the target tab has no rows, the subcommand exits with `NoTabDataError` (see [Exit codes](#exit-codes)) instead of printing a CSV.
 
 ```sh
 npm start -- job-postings

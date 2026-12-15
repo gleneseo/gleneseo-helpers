@@ -44,7 +44,6 @@ const msgSearchingForFolder = `Searching for folder [${folderName}].`;
 const msgSearchingForFile = `Searching for file [${fileName}] in folder [${folderName}].`;
 const msgFetchingTabValues = (index: typeof TabIndex.Type) =>
   `Fetching values for tab at index [${index.toString()}] in file [${fileName}].`;
-const msgSorting = `Sorting values from [${fileName}].`;
 
 const makeGoogleToolsTestDouble = (overrides: {
   getAuth?: (
@@ -126,7 +125,7 @@ const provideTestDoubles = (
 
 describe("handleJobPostingsCommand", () => {
   it.effect(
-    "should authenticate, search for the folder and file, sort the tab, and print the outcome as CSV to standard out",
+    "should authenticate, search for the folder and file, and print the outcome as CSV to standard out",
     () =>
       Effect.gen(function* () {
         const googleTools = makeGoogleToolsTestDouble({});
@@ -164,8 +163,64 @@ describe("handleJobPostingsCommand", () => {
           msgSearchingForFolder,
           msgSearchingForFile,
           msgFetchingTabValues(tabIndex),
-          msgSorting,
           "Success.",
+        ]);
+      }),
+  );
+
+  it.effect("should print the rows in the order they have in the tab", () =>
+    Effect.gen(function* () {
+      const googleTools = makeGoogleToolsTestDouble({
+        getTabValues: () =>
+          Effect.succeed([
+            ["Company", "Last Contact"],
+            ["Zeta", "2026-03-01"],
+            ["Alpha", "2026-01-01"],
+            ["Mid", "2026-02-01"],
+          ]),
+      });
+
+      yield* handleJobPostingsCommand(
+        Option.some(key),
+        folderName,
+        fileName,
+        tabIndex,
+        quiet,
+        timeoutSeconds,
+      ).pipe(provideTestDoubles(googleTools));
+
+      assert.deepStrictEqual(yield* TestConsole.logLines, [
+        "Company,Last Contact\nZeta,2026-03-01\nAlpha,2026-01-01\nMid,2026-02-01",
+      ]);
+    }),
+  );
+
+  it.effect(
+    "should skip the blank rows at the top of the tab but keep the ones further down",
+    () =>
+      Effect.gen(function* () {
+        const googleTools = makeGoogleToolsTestDouble({
+          getTabValues: () =>
+            Effect.succeed([
+              [],
+              [],
+              ["Company", "Last Contact"],
+              [],
+              ["Alpha", "2026-01-01"],
+            ]),
+        });
+
+        yield* handleJobPostingsCommand(
+          Option.some(key),
+          folderName,
+          fileName,
+          tabIndex,
+          quiet,
+          timeoutSeconds,
+        ).pipe(provideTestDoubles(googleTools));
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          "Company,Last Contact\n\nAlpha,2026-01-01",
         ]);
       }),
   );
