@@ -168,6 +168,33 @@ describe("handleJobPostingsCommand", () => {
       }),
   );
 
+  it.effect("should print the rows in the order they have in the tab", () =>
+    Effect.gen(function* () {
+      const googleTools = makeGoogleToolsTestDouble({
+        getTabValues: () =>
+          Effect.succeed([
+            ["Company", "Last Contact"],
+            ["Zeta", "2026-03-01"],
+            ["Alpha", "2026-01-01"],
+            ["Mid", "2026-02-01"],
+          ]),
+      });
+
+      yield* handleJobPostingsCommand(
+        Option.some(key),
+        folderName,
+        fileName,
+        tabIndex,
+        quiet,
+        timeoutSeconds,
+      ).pipe(provideTestDoubles(googleTools));
+
+      assert.deepStrictEqual(yield* TestConsole.logLines, [
+        "Company,Last Contact\nZeta,2026-03-01\nAlpha,2026-01-01\nMid,2026-02-01",
+      ]);
+    }),
+  );
+
   it.effect(
     "should fail with a distinct exit code on a missing folder ID after logging it and without searching for the file",
     () =>

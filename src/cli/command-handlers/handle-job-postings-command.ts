@@ -70,7 +70,7 @@ const formatMatchingLinks = (
 /**
  * Resolves the key file, authenticates with Google using it, locates the Job
  * Postings sheet by folder and file name, reads the given tab, and prints
- * its values in sheet order to standard out as CSV, logging status messages to
+ * its values in tab order to standard out as CSV, logging status messages to
  * standard error along the way and, for a domain error, a human-readable
  * message before failing with it
  *

@@ -64,7 +64,7 @@ Treat this file as a secret.
 
 ### `job-postings`
 
-Locates a Google Sheet in Drive by folder and file name, and prints its rows, in the order they have in the sheet, to standard out as CSV, so it can be redirected to a file or piped into another CLI. If the target tab has no rows, the subcommand exits with `NoTabDataError` (see [Exit codes](#exit-codes)) instead of printing a CSV.
+Locates a Google Sheet in Drive by folder and file name, and prints its rows, in the order they have in the tab, to standard out as CSV, so it can be redirected to a file or piped into another CLI. If the target tab has no rows, the subcommand exits with `NoTabDataError` (see [Exit codes](#exit-codes)) instead of printing a CSV.
 
 ```sh
 npm start -- job-postings
