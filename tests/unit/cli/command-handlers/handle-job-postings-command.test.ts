@@ -44,7 +44,6 @@ const msgSearchingForFolder = `Searching for folder [${folderName}].`;
 const msgSearchingForFile = `Searching for file [${fileName}] in folder [${folderName}].`;
 const msgFetchingTabValues = (index: typeof TabIndex.Type) =>
   `Fetching values for tab at index [${index.toString()}] in file [${fileName}].`;
-const msgSorting = `Sorting values from [${fileName}].`;
 
 const makeGoogleToolsTestDouble = (overrides: {
   getAuth?: (
@@ -126,7 +125,7 @@ const provideTestDoubles = (
 
 describe("handleJobPostingsCommand", () => {
   it.effect(
-    "should authenticate, search for the folder and file, sort the tab, and print the outcome as CSV to standard out",
+    "should authenticate, search for the folder and file, and print the outcome as CSV to standard out",
     () =>
       Effect.gen(function* () {
         const googleTools = makeGoogleToolsTestDouble({});
@@ -164,7 +163,6 @@ describe("handleJobPostingsCommand", () => {
           msgSearchingForFolder,
           msgSearchingForFile,
           msgFetchingTabValues(tabIndex),
-          msgSorting,
           "Success.",
         ]);
       }),
