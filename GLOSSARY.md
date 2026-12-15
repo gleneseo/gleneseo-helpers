@@ -2,73 +2,13 @@
 
 ## Language
 
-**Helper**:
-A single-purpose function of the `gleneseo-helpers` tool, exposed as a top-level subcommand, e.g. `job-postings` or `gmail`. The bare `gleneseo-helpers` command and `help` only show what is available, so neither is a Helper.
-_Avoid_: Tool (that is the whole `gleneseo-helpers` CLI), script
-
-**Status message**:
-A line a Helper writes to say what it is doing or has done, which `--quiet` suppresses. The data a Helper produces, such as the CSV or the table, is not a Status message, and neither is an error message.
-_Avoid_: Progress message, status line
-
-**Error message**:
-The `❌` line a Helper writes to standard error when it stops because of a failure, saying what went wrong and what to do about it. `--quiet` never suppresses it. It is neither a Status message nor data a Helper produces.
-_Avoid_: Error report, error log
-
-**Banner**:
-The decorative ASCII art that `gleneseo-helpers` writes to standard error before it runs. It appears only when standard error is a terminal, so there is none when that goes to a file or a pipe. It is neither a Status message nor data a Helper produces, and a Helper's `--quiet` suppresses it along with Status messages. The bare `gleneseo-helpers` command and `help` have no `--quiet`, so they always show it on a terminal.
-_Avoid_: Logo, header, splash
-
-**Job Postings sheet**:
-The Google Sheet, kept in a Google Drive folder, that tracks the user's job postings and that the `job-postings` Helper downloads.
-_Avoid_: Job list, spreadsheet
-
-**Tab**:
-One of the pages inside the Job Postings sheet. The `job-postings` Helper reads a single Tab, chosen by its position, the first one by default.
-_Avoid_: Sheet (that is the whole Job Postings sheet), worksheet
-
-**Duplicate**:
-One of two or more Google Drive folders, or spreadsheet files in one folder, whose name matches the name a Helper searched for, which must be unique. A Helper stops when it finds Duplicates, because it can't tell which one is meant.
-_Avoid_: Match, conflict, collision
-
-**Service account key file**:
-The JSON credentials file that lets the `job-postings` Helper act as a Google Cloud service account when reading Google Drive and Sheets. It is either given explicitly or, by default, found in the Config directory as `job-postings.json`.
-_Avoid_: Credentials, API key
-
-**OAuth2 credentials file**:
-The JSON file holding the OAuth2 credentials that let the `gmail` Helper act as the application when accessing the user's Gmail. It is not a Service account key file. It is either given explicitly or, by default, found in the Config directory as `gmail.json`.
-_Avoid_: Access file, key file, service account key
-
 **Authorize**:
 The act of the user consenting, in the browser, to let the Helpers read their mailbox and add existing Labels to messages. Only the `gmail-authorize` Helper does it, and it asks for consent every time it runs. The `gmail` Helper never authorizes: without an OAuth token it stops and tells the user to run `gmail-authorize`.
 _Avoid_: Login, sign in
 
-**OAuth token**:
-The result of the user authorizing, saved so the Helpers can read their mailbox and add Labels on later runs without asking again. The `gmail-authorize` Helper writes it and the `gmail` Helper only uses it. It is either given explicitly or, by default, kept in the Data directory as `gmail-token.json`.
-_Avoid_: Credentials, access token file
-
-**Email database**:
-The SQLite file where the `gmail` Helper stores the emails it downloads, so later runs only fetch new messages. It is either given explicitly or, by default, kept in the Data directory as `gmail.sqlite`.
-_Avoid_: Cache, inbox
-
-**Gmail message ID**:
-The ID Gmail gives each message, which the `gmail` Helper uses to tell emails apart and to find them in the Email database. It is Gmail's own identifier for the message, not the standard `Message-ID` email header, which the sender sets and which holds a different value.
-_Avoid_: Message-ID (the standard email header), thread ID
-
-**Label**:
-A user-created Gmail label, such as `processed` or `Professional/Jobs`, that the `gmail-label` Helper adds to a message. It is named by its full name, matched exactly and case-sensitively, and must already exist: Helpers never create Labels. Gmail's built-in labels, such as `INBOX` or `STARRED`, are not Labels.
-_Avoid_: Tag, folder, category, system label
-
-**Preferences file**:
-The JSON file that holds the user's job-search preferences, which the `validate-preferences` Helper checks. Its path is always given explicitly, so it has no Well-known location.
-_Avoid_: Config file, settings file, prefs
-
-**Well-known location**:
-The place a Helper looks for one of its files when the user doesn't give a path. It is the file's name inside the Config directory or the Data directory, depending on whether the file is configuration or generated data. The home of each directory comes from an environment variable when that is set to an absolute path, and otherwise falls back to a default under the user's home directory.
-_Avoid_: Default path, default location
-
-**Well-known file**:
-A file that a Helper finds in a Well-known location when none is given explicitly, such as the Service account key file, the OAuth2 credentials file, the OAuth token, and the Email database.
-_Avoid_: Default file
+**Banner**:
+The decorative ASCII art that `gleneseo-helpers` writes to standard error before it runs. It appears only when standard error is a terminal, so there is none when that goes to a file or a pipe. It is neither a Status message nor data a Helper produces, and a Helper's `--quiet` suppresses it along with Status messages. The bare `gleneseo-helpers` command and `help` have no `--quiet`, so they always show it on a terminal.
+_Avoid_: Logo, header, splash
 
 **Config directory**:
 The `gleneseo-helpers` directory, under the user's configuration home, where Helpers keep their configuration files. It is shared by all Helpers.
@@ -77,3 +17,63 @@ _Avoid_: Settings folder, config folder
 **Data directory**:
 The `gleneseo-helpers` directory, under the user's data home, where Helpers keep the data they generate, such as the OAuth token and the Email database. It is shared by all Helpers and is separate from the Config directory.
 _Avoid_: Storage folder, data folder, cache
+
+**Duplicate**:
+One of two or more Google Drive folders, or spreadsheet files in one folder, whose name matches the name a Helper searched for, which must be unique. A Helper stops when it finds Duplicates, because it can't tell which one is meant.
+_Avoid_: Match, conflict, collision
+
+**Email database**:
+The SQLite file where the `gmail` Helper stores the emails it downloads, so later runs only fetch new messages. It is either given explicitly or, by default, kept in the Data directory as `gmail.sqlite`.
+_Avoid_: Cache, inbox
+
+**Error message**:
+The `❌` line a Helper writes to standard error when it stops because of a failure, saying what went wrong and what to do about it. `--quiet` never suppresses it. It is neither a Status message nor data a Helper produces.
+_Avoid_: Error report, error log
+
+**Gmail message ID**:
+The ID Gmail gives each message, which the `gmail` Helper uses to tell emails apart and to find them in the Email database. It is Gmail's own identifier for the message, not the standard `Message-ID` email header, which the sender sets and which holds a different value.
+_Avoid_: Message-ID (the standard email header), thread ID
+
+**Helper**:
+A single-purpose function of the `gleneseo-helpers` tool, exposed as a top-level subcommand, e.g. `job-postings` or `gmail`. The bare `gleneseo-helpers` command and `help` only show what is available, so neither is a Helper.
+_Avoid_: Tool (that is the whole `gleneseo-helpers` CLI), script
+
+**Job Postings sheet**:
+The Google Sheet, kept in a Google Drive folder, that tracks the user's job postings and that the `job-postings` Helper downloads.
+_Avoid_: Job list, spreadsheet
+
+**Label**:
+A user-created Gmail label, such as `processed` or `Professional/Jobs`, that the `gmail-label` Helper adds to a message. It is named by its full name, matched exactly and case-sensitively, and must already exist: Helpers never create Labels. Gmail's built-in labels, such as `INBOX` or `STARRED`, are not Labels.
+_Avoid_: Tag, folder, category, system label
+
+**OAuth token**:
+The result of the user authorizing, saved so the Helpers can read their mailbox and add Labels on later runs without asking again. The `gmail-authorize` Helper writes it and the `gmail` Helper only uses it. It is either given explicitly or, by default, kept in the Data directory as `gmail-token.json`.
+_Avoid_: Credentials, access token file
+
+**OAuth2 credentials file**:
+The JSON file holding the OAuth2 credentials that let the `gmail` Helper act as the application when accessing the user's Gmail. It is not a Service account key file. It is either given explicitly or, by default, found in the Config directory as `gmail.json`.
+_Avoid_: Access file, key file, service account key
+
+**Preferences file**:
+The JSON file that holds the user's job-search preferences, which the `validate-preferences` Helper checks. Its path is always given explicitly, so it has no Well-known location.
+_Avoid_: Config file, settings file, prefs
+
+**Service account key file**:
+The JSON credentials file that lets the `job-postings` Helper act as a Google Cloud service account when reading Google Drive and Sheets. It is either given explicitly or, by default, found in the Config directory as `job-postings.json`.
+_Avoid_: Credentials, API key
+
+**Status message**:
+A line a Helper writes to say what it is doing or has done, which `--quiet` suppresses. The data a Helper produces, such as the CSV or the table, is not a Status message, and neither is an error message.
+_Avoid_: Progress message, status line
+
+**Tab**:
+One of the pages inside the Job Postings sheet. The `job-postings` Helper reads a single Tab, chosen by its position, the first one by default.
+_Avoid_: Sheet (that is the whole Job Postings sheet), worksheet
+
+**Well-known file**:
+A file that a Helper finds in a Well-known location when none is given explicitly, such as the Service account key file, the OAuth2 credentials file, the OAuth token, and the Email database.
+_Avoid_: Default file
+
+**Well-known location**:
+The place a Helper looks for one of its files when the user doesn't give a path. It is the file's name inside the Config directory or the Data directory, depending on whether the file is configuration or generated data. The home of each directory comes from an environment variable when that is set to an absolute path, and otherwise falls back to a default under the user's home directory.
+_Avoid_: Default path, default location
