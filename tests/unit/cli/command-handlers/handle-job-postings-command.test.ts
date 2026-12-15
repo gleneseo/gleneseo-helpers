@@ -196,6 +196,36 @@ describe("handleJobPostingsCommand", () => {
   );
 
   it.effect(
+    "should skip the blank rows at the top of the tab but keep the ones further down",
+    () =>
+      Effect.gen(function* () {
+        const googleTools = makeGoogleToolsTestDouble({
+          getTabValues: () =>
+            Effect.succeed([
+              [],
+              [],
+              ["Company", "Last Contact"],
+              [],
+              ["Alpha", "2026-01-01"],
+            ]),
+        });
+
+        yield* handleJobPostingsCommand(
+          Option.some(key),
+          folderName,
+          fileName,
+          tabIndex,
+          quiet,
+          timeoutSeconds,
+        ).pipe(provideTestDoubles(googleTools));
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          "Company,Last Contact\n\nAlpha,2026-01-01",
+        ]);
+      }),
+  );
+
+  it.effect(
     "should fail with a distinct exit code on a missing folder ID after logging it and without searching for the file",
     () =>
       Effect.gen(function* () {
