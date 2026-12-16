@@ -1,14 +1,6 @@
-import os from "node:os";
-import {
-  Config,
-  Context,
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  Path,
-} from "effect";
+import { Config, Context, Effect, Layer, Option, Path } from "effect";
 import FilePath from "../helpers/file-path.js";
+import PathInspector from "./path-inspector.js";
 
 /**
  * A located config file: where it is, how that location was determined, and
@@ -66,58 +58,49 @@ class WellKnownFileLocator extends Context.Service<
   }
 >()("@app/WellKnownFileLocator") {
   /**
-   * Builds a layer that resolves `~` with the given home directory lookup
-   *
-   * @param homeDirectory - Returns the current user's home directory
+   * Locates files with the `PathInspector`, which supplies the home
+   * directory `~` stands for and checks what is at each located path
    */
-  static readonly layerWith = (homeDirectory: () => string) =>
-    Layer.effect(
-      WellKnownFileLocator,
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
+  static readonly layer = Layer.effect(
+    WellKnownFileLocator,
+    Effect.gen(function* () {
+      const pathInspector = yield* PathInspector;
+      const path = yield* Path.Path;
 
-        const wellKnownPath = Effect.fn(
-          "well-known-file-locator.well-known-path",
-        )(function* (directory: WellKnownDirectory, fileName: string) {
-          const { variable, fallback } = wellKnownHomes[directory];
-          const xdgHome = yield* Config.String(variable).pipe(
-            Config.option,
-            Effect.orDie,
-          );
-          const home = xdgHome.pipe(
-            Option.filter((x) => x !== "" && path.isAbsolute(x)),
-            Option.getOrElse(() => path.join(homeDirectory(), ...fallback)),
-          );
-          return FilePath.make(path.join(home, "gleneseo-helpers", fileName));
-        });
+      const wellKnownPath = Effect.fn(
+        "well-known-file-locator.well-known-path",
+      )(function* (directory: WellKnownDirectory, fileName: string) {
+        const { variable, fallback } = wellKnownHomes[directory];
+        const xdgHome = yield* Config.String(variable).pipe(
+          Config.option,
+          Effect.orDie,
+          Effect.map(Option.filter((x) => x !== "" && path.isAbsolute(x))),
+        );
+        const home = Option.isSome(xdgHome)
+          ? xdgHome.value
+          : path.join(yield* pathInspector.homeDirectory(), ...fallback);
+        return FilePath.make(path.join(home, "gleneseo-helpers", fileName));
+      });
 
-        const isRegularFile = (filePath: typeof FilePath.Type) =>
-          fileSystem.stat(filePath).pipe(
-            Effect.map((info) => info.type === "File"),
-            Effect.orElseSucceed(() => false),
-          );
+      const locate = Effect.fn("well-known-file-locator.locate")(function* (
+        explicitPath: Option.Option<typeof FilePath.Type>,
+        directory: WellKnownDirectory,
+        fileName: string,
+      ) {
+        const located = Option.isSome(explicitPath)
+          ? { path: explicitPath.value, source: "flag" as const }
+          : {
+              path: yield* wellKnownPath(directory, fileName),
+              source: "well-known location" as const,
+            };
 
-        const locate = Effect.fn("well-known-file-locator.locate")(function* (
-          explicitPath: Option.Option<typeof FilePath.Type>,
-          directory: WellKnownDirectory,
-          fileName: string,
-        ) {
-          const located = Option.isSome(explicitPath)
-            ? { path: explicitPath.value, source: "flag" as const }
-            : {
-                path: yield* wellKnownPath(directory, fileName),
-                source: "well-known location" as const,
-              };
+        const inspection = yield* pathInspector.inspectFile(located.path);
+        return { ...located, exists: inspection._tag === "RegularFile" };
+      });
 
-          return { ...located, exists: yield* isRegularFile(located.path) };
-        });
-
-        return { locate };
-      }),
-    );
-
-  static readonly layer = WellKnownFileLocator.layerWith(os.homedir);
+      return { locate };
+    }),
+  );
 }
 
 export default WellKnownFileLocator;
