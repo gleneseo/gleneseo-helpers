@@ -9,7 +9,7 @@ Apply every rule to the whole diff, including the docs and tests the change touc
 Names, log and error messages, flag descriptions, TSDoc and docs use the terms defined in `GLOSSARY.md`, and avoid each term's _Avoid_ words.
 
 - A page inside the Job Postings sheet is a **Tab**. "Sheet" means the whole Job Postings sheet, and "Google Sheets" or "spreadsheet" names the product or file type.
-- When a change introduces or redefines a domain concept, it adds or updates the `GLOSSARY.md` entry in the same change.
+- When a change introduces or redefines a domain concept, it adds or updates the `GLOSSARY.md` entry in the same change. When the originating issue or spec says which entries to add or leave out, it wins.
 - External API identifiers (e.g. Google's `data.sheets`, `spreadsheetId`) keep their own names. The rule applies to the names this repo chooses.
 
 ## 2. Branded types for domain values
