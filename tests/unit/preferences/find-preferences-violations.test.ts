@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
 import findPreferencesViolations from "../../../src/preferences/find-preferences-violations.js";
 import example from "../../../preferences.example.json" with { type: "json" };
@@ -10,6 +11,17 @@ const linesFor = (input: unknown) =>
 describe("findPreferencesViolations", () => {
   it("should find no violations in the example Preferences file, a copy of job-tracking's", () => {
     assert.deepStrictEqual(linesFor(example), []);
+  });
+
+  it("should match the example Preferences file shown in the README", () => {
+    const readme = readFileSync("README.md", "utf8");
+    const shown =
+      /preferences\.example\.json\)[^`]*```json\n([\s\S]*?)\n```/.exec(
+        readme,
+      )?.[1];
+
+    assert.isDefined(shown, "the README shows no example Preferences file");
+    assert.deepStrictEqual(JSON.parse(shown), example);
   });
 
   it("should report every violation of every rule in one list, sorted by location", () => {
