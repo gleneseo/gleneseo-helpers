@@ -17,67 +17,72 @@ const isTrimmed = Schema.isPattern(/^\S+(\s\S+)*$/u, {
 });
 
 /**
- * A trimmed string of at most the given length
+ * A string schema narrowed to trimmed strings of at most the given length
  *
+ * @param base - The string schema to narrow
  * @param maxLength - The most characters the string may have
- * @returns The string schema
+ * @returns The narrowed schema
  */
-const trimmedString = (maxLength: number) =>
-  Schema.String.check(isTrimmed, Schema.isMaxLength(maxLength));
+const trimmedString = <S extends Schema.Top & { readonly Type: string }>(
+  base: S,
+  maxLength: number,
+) => base.check(isTrimmed, Schema.isMaxLength(maxLength));
 
 /**
- * A trimmed string of one kind: at most the given length, and matching the
- * kind's pattern
+ * A string schema narrowed to trimmed strings of one kind: at most the given
+ * length, and matching the kind's pattern
  *
+ * @param base - The string schema to narrow
  * @param pattern - The pattern the kind follows
  * @param expected - What the pattern expects, as the violation states it
  * @param maxLength - The most characters the string may have
- * @returns The string schema
+ * @returns The narrowed schema
  */
-const stringKind = (pattern: RegExp, expected: string, maxLength: number) =>
-  Schema.String.check(
+const stringKind = <S extends Schema.Top & { readonly Type: string }>(
+  base: S,
+  pattern: RegExp,
+  expected: string,
+  maxLength: number,
+) =>
+  base.check(
     isTrimmed,
     Schema.isPattern(pattern, { expected }),
     Schema.isMaxLength(maxLength),
   );
 
 /** The path to the resume data: a trimmed path ending in `.json` */
-const ResumePath = FilePath.check(
-  isTrimmed,
-  Schema.isPattern(/\.json$/u, { expected: "a path ending in .json" }),
-  Schema.isMaxLength(255),
+const ResumePath = stringKind(
+  FilePath,
+  /\.json$/u,
+  "a path ending in .json",
+  255,
 );
 
 /** The output home: a trimmed absolute path, or one under the home folder */
-const OutputHome = FilePath.check(
-  isTrimmed,
-  Schema.isPattern(/^(\/|~(\/|$))/u, {
-    expected: "a path starting with / or ~/, or exactly ~",
-  }),
-  Schema.isMaxLength(255),
+const OutputHome = stringKind(
+  FilePath,
+  /^(\/|~(\/|$))/u,
+  "a path starting with / or ~/, or exactly ~",
+  255,
 );
 
 /** The full name of a Gmail Label */
-const ProcessedLabel = LabelName.check(isTrimmed, Schema.isMaxLength(225));
+const ProcessedLabel = trimmedString(LabelName, 225);
 
 /**
  * A Sender in the `domains` list: a lowercase domain, or a lowercase address
  * at one. The `gmail` Helper's `--sender` takes any non-empty Sender.
  */
-const DomainsSender = Sender.check(
-  isTrimmed,
-  Schema.isPattern(
-    /^([a-z0-9._+-]+@)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/u,
-    {
-      expected:
-        "a lowercase domain or email address (e.g. linkedin.com or alerts@ziprecruiter.com)",
-    },
-  ),
-  Schema.isMaxLength(100),
+const DomainsSender = stringKind(
+  Sender,
+  /^([a-z0-9._+-]+@)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/u,
+  "a lowercase domain or email address (e.g. linkedin.com or alerts@ziprecruiter.com)",
+  100,
 );
 
 /** A company name, as listed in `blacklist` and `aliases` */
 const CompanyName = stringKind(
+  Schema.String,
   /^[A-Za-z0-9][A-Za-z0-9 &+,.'()-]*$/u,
   "a company name: a letter or digit, then letters, digits, spaces or & + , . ' ( ) -",
   80,
@@ -85,6 +90,7 @@ const CompanyName = stringKind(
 
 /** A job title, as listed in `ignoredTitles` */
 const Title = stringKind(
+  Schema.String,
   /^[A-Za-z0-9.][A-Za-z0-9 +#.-]*$/u,
   "a title: a letter, digit or ., then letters, digits, spaces or + # . -",
   60,
@@ -92,6 +98,7 @@ const Title = stringKind(
 
 /** A topic, as listed in `automaticLow` */
 const Topic = stringKind(
+  Schema.String,
   /^[A-Za-z0-9.][A-Za-z0-9 +#./-]*$/u,
   "a topic: a letter, digit or ., then letters, digits, spaces or + # . / -",
   40,
@@ -99,16 +106,17 @@ const Topic = stringKind(
 
 /** A city, as listed in `inStateTooFar` */
 const City = stringKind(
+  Schema.String,
   /^[A-Za-z][A-Za-z .'-]*$/u,
   "a city: a letter, then letters, spaces or . ' -",
   30,
 );
 
 /** A one-click reason the dashboard offers */
-const Reason = trimmedString(30);
+const Reason = trimmedString(Schema.String, 30);
 
 /** A personal fact about the user */
-const PersonalFact = trimmedString(200);
+const PersonalFact = trimmedString(Schema.String, 200);
 
 /** A match percentage: an integer from 1 to 100 */
 const MatchPercentage = Schema.Int.check(

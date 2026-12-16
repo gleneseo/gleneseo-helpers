@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import findOrderingViolations from "../../../src/preferences/find-ordering-violations.js";
-import { formatViolationPath } from "../../../src/preferences/format-preferences-violation.js";
+import { violationLines } from "../../support/preferences-violation-lines.js";
 
 /** Values that follow every ordering rule */
 const ordered = {
@@ -11,9 +11,7 @@ const ordered = {
 
 /** Finds the ordering violations in the given input, as `<location> <message>` lines */
 const linesFor = (input: unknown) =>
-  findOrderingViolations(input).map(
-    ({ path, message }) => `${formatViolationPath(path)} ${message}`,
-  );
+  violationLines(findOrderingViolations(input));
 
 describe("findOrderingViolations", () => {
   it("should find no violations when every pair is ordered", () => {

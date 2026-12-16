@@ -1,12 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
 import findRepeatViolations from "../../../src/preferences/find-repeat-violations.js";
-import { formatViolationPath } from "../../../src/preferences/format-preferences-violation.js";
+import { violationLines } from "../../support/preferences-violation-lines.js";
 
 /** Finds the repeat violations in the given input, as `<location> <message>` lines */
 const linesFor = (input: unknown) =>
-  findRepeatViolations(input).map(
-    ({ path, message }) => `${formatViolationPath(path)} ${message}`,
-  );
+  violationLines(findRepeatViolations(input));
 
 describe("findRepeatViolations", () => {
   describe("lists", () => {

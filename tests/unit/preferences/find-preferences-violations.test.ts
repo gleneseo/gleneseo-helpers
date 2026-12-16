@@ -1,13 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import findPreferencesViolations from "../../../src/preferences/find-preferences-violations.js";
-import { formatViolationPath } from "../../../src/preferences/format-preferences-violation.js";
 import example from "../../../preferences.example.json" with { type: "json" };
+import { violationLines } from "../../support/preferences-violation-lines.js";
 
 /** Finds every violation in the given input, as `<location> <message>` lines */
 const linesFor = (input: unknown) =>
-  findPreferencesViolations(input).map(
-    ({ path, message }) => `${formatViolationPath(path)} ${message}`,
-  );
+  violationLines(findPreferencesViolations(input));
 
 describe("findPreferencesViolations", () => {
   it("should find no violations in the example Preferences file, a copy of job-tracking's", () => {

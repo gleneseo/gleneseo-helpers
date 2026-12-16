@@ -1,17 +1,15 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Record } from "effect";
 import findSchemaViolations from "../../../src/preferences/find-schema-violations.js";
-import { formatViolationPath } from "../../../src/preferences/format-preferences-violation.js";
 import example from "../../../preferences.example.json" with { type: "json" };
+import { violationLines } from "../../support/preferences-violation-lines.js";
 
 /** A Preferences file that follows every rule */
 const valid = example;
 
 /** Finds the schema violations in the given input, as `<location> <message>` lines */
 const linesFor = (input: unknown) =>
-  findSchemaViolations(input).map(
-    ({ path, message }) => `${formatViolationPath(path)} ${message}`,
-  );
+  violationLines(findSchemaViolations(input));
 
 /** Finds the schema violations in the valid file with one value replaced */
 const linesWith = (key: string, value: unknown) =>
