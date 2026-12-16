@@ -1,36 +1,40 @@
-import { Array, Effect, Path } from "effect";
-import PathInspector from "../config/path-inspector.js";
-import FilePath from "../helpers/file-path.js";
-import findDuplicateViolations from "./find-duplicate-violations.js";
-import findMatchOrderingViolations from "./find-match-ordering-violations.js";
+import { Array, Order } from "effect";
+import findOrderingViolations from "./find-ordering-violations.js";
+import findRepeatViolations from "./find-repeat-violations.js";
 import findSchemaViolations from "./find-schema-violations.js";
-import findResumeViolations from "./find-resume-violations.js";
 import PreferencesViolation from "./preferences-violation.js";
+
+/**
+ * Orders violations by location, comparing the keys and indexes one by one
+ * as text, so a location comes before the locations inside it
+ */
+const byLocation: Order.Order<PreferencesViolation> = Order.mapInput(
+  Order.Array(Order.String),
+  (violation) => violation.path.map(String),
+);
 
 /**
  * Checks the parsed contents of a Preferences file against every rule and
  * gathers all the violations into one list. Each rule runs on the raw input
  * independently of the others, so one rule's violations never hide
- * another's. A new rule is one more effect in the list below.
+ * another's, and the rules that relate several values skip a value whose
+ * type is wrong, so it is reported once.
  *
- * @param path - Path to the Preferences file the input was read from
  * @param input - The parsed JSON of the Preferences file
- * @returns An effect that resolves with every violation found, grouped by
- * rule in the order the rules are listed; empty when the file is valid
+ * @returns Every violation found, sorted by location, with the schema
+ * violations first among those at the same location; empty when the file is
+ * valid
  */
 const findPreferencesViolations = (
-  path: typeof FilePath.Type,
   input: unknown,
-): Effect.Effect<
-  readonly PreferencesViolation[],
-  never,
-  PathInspector | Path.Path
-> =>
-  Effect.all([
-    Effect.sync(() => findSchemaViolations(input)),
-    Effect.sync(() => findMatchOrderingViolations(input)),
-    Effect.sync(() => findDuplicateViolations(input)),
-    findResumeViolations(path, input),
-  ]).pipe(Effect.map(Array.flatten));
+): readonly PreferencesViolation[] =>
+  Array.sort(
+    [
+      ...findSchemaViolations(input),
+      ...findOrderingViolations(input),
+      ...findRepeatViolations(input),
+    ],
+    byLocation,
+  );
 
 export default findPreferencesViolations;

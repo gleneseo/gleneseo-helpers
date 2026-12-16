@@ -1,0 +1,25 @@
+{
+  "resume": "/path/to/resume.json",
+  "outputHome": "~/job-tracking",
+  "processedLabel": "Professional/Jobs",
+  "profile": { "personalFacts": [] },
+  "matchPercentages": { "medium": 60, "high": 80 },
+  "matchLimits": { "medium": 4, "high": 2 },
+  "domains": ["linkedin.com", "alerts@ziprecruiter.com"],
+  "minimumSalary": { "hourly": 85, "yearly": 180000 },
+  "blacklist": ["Example Corp"],
+  "aliases": [{ "name": "Example Corp", "aliases": ["Example Corp, Inc."] }],
+  "ignoredTitles": ["Engineering Manager"],
+  "blacklistReasons": [
+    "AI company",
+    "Crypto",
+    "Data engineering",
+    "Defense",
+    "High traffic",
+    "JVM",
+    "Rust"
+  ],
+  "ignoredTitleReasons": ["Wrong discipline"],
+  "automaticLow": ["blockchain"],
+  "inStateTooFar": ["San Francisco"]
+}

@@ -1,69 +1,66 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Layer, Path, Runtime } from "effect";
+import { Effect, FileSystem, Layer, PlatformError, Runtime } from "effect";
 import { TestConsole } from "effect/testing";
 import handleValidatePreferencesCommand from "../../../../src/cli/command-handlers/handle-validate-preferences-command.js";
 import PreferencesFileReadError from "../../../../src/preferences/preferences-file-read-error.js";
 import PreferencesFileParseError from "../../../../src/preferences/preferences-file-parse-error.js";
 import PreferencesViolationsError from "../../../../src/preferences/preferences-violations-error.js";
 import FilePath from "../../../../src/helpers/file-path.js";
-import PathInspector from "../../../../src/config/path-inspector.js";
-import statFiles, { systemError } from "../../setup/stat-files.js";
+import example from "../../../../preferences.example.json" with { type: "json" };
 
-const path = FilePath.make("/config/preferences.json");
+const path = FilePath.make("./preferences.json");
 
 /** A Preferences file that follows every rule */
-const valid = {
-  resume: "/path/to/resume.json",
-  matchPercentages: { medium: 60, high: 80 },
-  matchLimits: { medium: 4, high: 2 },
-  domains: ["@linkedin.com"],
-  minimumSalary: { hourly: 85, yearly: 180000 },
-};
-const validContents = JSON.stringify(valid);
+const validContents = JSON.stringify(example);
 
-/** Valid JSON that breaks two rules: a missing key and an out-of-range value */
+/**
+ * Valid JSON that breaks three rules: a missing key, an out-of-range value
+ * and a repeat
+ */
 const invalidContents = JSON.stringify({
-  ...valid,
+  ...example,
   resume: undefined,
   matchPercentages: { medium: 0, high: 80 },
+  blacklist: ["Acme", "ACME"],
 });
 
+/** The error message, then one line per violation, written to standard error at once */
 const violationErrorLines = [
-  `❌ Preferences file [${path}] is invalid. Fix each field listed below and try again:`,
-  "resume Missing key",
-  "matchPercentages/medium Expected a value between 1 and 100",
+  `❌ Preferences file [${path}] breaks the Preferences rules. Fix each value listed below and try again.`,
+  `${path}: blacklist/1 Repeats blacklist/0 ("Acme"), ignoring case`,
+  `${path}: matchPercentages/medium Expected a value between 1 and 100`,
+  `${path}: resume Missing key`,
 ];
 
 /**
  * Provides a file system whose `readFileString` returns the given contents,
  * or fails with a `NotFound` system error when `contents` is omitted, so a
- * missing or unreadable Preferences file can be simulated. Only the valid
- * Preferences file's resume exists in it as a regular file.
+ * missing or unreadable Preferences file can be simulated. Nothing else in it
+ * exists, so a check of the resume file would fail.
  */
 const provideTestDoubles = (contents?: string) =>
   Effect.provide(
-    PathInspector.layerWith(() => FilePath.make("/home/test")).pipe(
-      Layer.provideMerge(
-        Layer.mergeAll(
-          FileSystem.layerNoop({
-            readFileString: (filePath) =>
-              contents === undefined
-                ? Effect.fail(
-                    systemError("NotFound", "readFileString", filePath),
-                  )
-                : Effect.succeed(contents),
-            stat: statFiles({ [valid.resume]: "File" }),
-          }),
-          Path.layer,
-          TestConsole.layer,
-        ),
-      ),
+    Layer.mergeAll(
+      FileSystem.layerNoop({
+        readFileString: (filePath) =>
+          contents === undefined
+            ? Effect.fail(
+                PlatformError.systemError({
+                  _tag: "NotFound",
+                  module: "FileSystem",
+                  method: "readFileString",
+                  pathOrDescriptor: filePath,
+                }),
+              )
+            : Effect.succeed(contents),
+      }),
+      TestConsole.layer,
     ),
   );
 
 describe("handleValidatePreferencesCommand", () => {
   it.effect(
-    "should write the status message to standard error and nothing to standard out when the Preferences file is valid JSON",
+    "should write the status message to standard error and nothing to standard out when the Preferences file is valid",
     () =>
       Effect.gen(function* () {
         yield* handleValidatePreferencesCommand(path, false).pipe(
@@ -78,7 +75,7 @@ describe("handleValidatePreferencesCommand", () => {
   );
 
   it.effect(
-    "should print nothing when the Preferences file is valid JSON and quiet is set",
+    "should print nothing when the Preferences file is valid and quiet is set",
     () =>
       Effect.gen(function* () {
         yield* handleValidatePreferencesCommand(path, true).pipe(
@@ -158,10 +155,9 @@ describe("handleValidatePreferencesCommand", () => {
         expect(failure).toBeInstanceOf(PreferencesViolationsError);
         expect(Runtime.getErrorExitCode(failure)).toBe(72);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
-        assert.deepStrictEqual(
-          yield* TestConsole.errorLines,
-          violationErrorLines,
-        );
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          violationErrorLines.join("\n"),
+        ]);
       }),
   );
 
@@ -176,32 +172,31 @@ describe("handleValidatePreferencesCommand", () => {
 
         expect(failure).toBeInstanceOf(PreferencesViolationsError);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
-        assert.deepStrictEqual(
-          yield* TestConsole.errorLines,
-          violationErrorLines,
-        );
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          violationErrorLines.join("\n"),
+        ]);
       }),
   );
 
-  it.effect(
-    "should list a missing resume file as a violation when the Preferences file follows the schema",
-    () =>
-      Effect.gen(function* () {
-        const failure = yield* handleValidatePreferencesCommand(
-          path,
-          false,
-        ).pipe(
-          provideTestDoubles(
-            JSON.stringify({ ...valid, resume: "resume.json" }),
+  it.effect("should never look for the resume file or the output home", () =>
+    Effect.gen(function* () {
+      yield* handleValidatePreferencesCommand(path, false).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            FileSystem.layerNoop({
+              readFileString: () => Effect.succeed(validContents),
+              exists: () => Effect.die("exists was called"),
+              stat: () => Effect.die("stat was called"),
+              access: () => Effect.die("access was called"),
+            }),
+            TestConsole.layer,
           ),
-          Effect.flip,
-        );
+        ),
+      );
 
-        expect(failure).toBeInstanceOf(PreferencesViolationsError);
-        assert.deepStrictEqual(yield* TestConsole.errorLines, [
-          `❌ Preferences file [${path}] is invalid. Fix each field listed below and try again:`,
-          "resume No resume file found at /config/resume.json",
-        ]);
-      }),
+      assert.deepStrictEqual(yield* TestConsole.errorLines, [
+        `✅ Preferences file [${path}] is valid.`,
+      ]);
+    }),
   );
 });

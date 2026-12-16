@@ -10,6 +10,10 @@ The `gleneseo-helpers` CLI, which downloads the user's job postings and Gmail em
 A single-purpose function of the `gleneseo-helpers` tool, exposed as a top-level subcommand, e.g. `job-postings` or `gmail`. The bare `gleneseo-helpers` command and `help` only show what is available, so neither is a Helper.
 _Avoid_: Tool (that is the whole `gleneseo-helpers` CLI), script
 
+**User**:
+The person who runs the Helpers and whose job postings, emails and preferences they handle.
+_Avoid_: Job seeker
+
 ### Output
 
 **Status message**:
@@ -64,6 +68,10 @@ _Avoid_: Cache, inbox
 The ID Gmail gives each message, which the `gmail` Helper uses to tell emails apart and to find them in the Email database. It is Gmail's own identifier for the message, not the standard `Message-ID` email header, which the sender sets and which holds a different value.
 _Avoid_: Message-ID (the standard email header), thread ID
 
+**Sender**:
+An email address or a domain to search for in the `from:` field of Gmail messages (e.g. `jobs@example.com` or `example.com`). The `gmail` Helper takes them with `--sender`, and the `domains` list of a Preferences file holds them.
+_Avoid_: Domain (a Sender may be a full address)
+
 **Label**:
 A user-created Gmail label, such as `processed` or `Professional/Jobs`, that the `gmail-label` Helper adds to a message. It is named by its full name, matched exactly and case-sensitively, and must already exist: Helpers never create Labels. Gmail's built-in labels, such as `INBOX` or `STARRED`, are not Labels.
 _Avoid_: Tag, folder, category, system label
@@ -73,6 +81,10 @@ _Avoid_: Tag, folder, category, system label
 **Preferences file**:
 The JSON file that holds the user's job-search preferences, which the `validate-preferences` Helper checks. Its path is always given explicitly, so it has no Well-known location.
 _Avoid_: Config file, settings file, prefs
+
+**Preferences violation**:
+One way in which a Preferences file breaks a rule of its format (e.g. a missing required key, an out-of-range value or a repeated entry), located by the keys and indexes that lead to the value. The `validate-preferences` Helper reports every violation in a file in one run, one per line.
+_Avoid_: Validation error, schema error
 
 ### File locations
 

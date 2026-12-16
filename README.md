@@ -2,14 +2,14 @@
 
 A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-helpers --help` to list them.
 
-| Subcommand             | Description                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------- |
-| `job-postings`         | Downloads a Google Sheet of job postings and prints it to standard out as CSV     |
-| `gmail`                | Downloads inbox emails into SQLite and prints them to standard out as a table     |
-| `gmail-authorize`      | Opens the browser consent page and saves the OAuth token that `gmail` uses        |
-| `gmail-label`          | Adds an existing Label to a message                                               |
-| `validate-preferences` | Checks that the Preferences file at the given path exists and contains valid JSON |
-| `help`                 | Shows the application help                                                        |
+| Subcommand             | Description                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| `job-postings`         | Downloads a Google Sheet of job postings and prints it to standard out as CSV           |
+| `gmail`                | Downloads inbox emails into SQLite and prints them to standard out as a table           |
+| `gmail-authorize`      | Opens the browser consent page and saves the OAuth token that `gmail` uses              |
+| `gmail-label`          | Adds an existing Label to a message                                                     |
+| `validate-preferences` | Checks that the Preferences file at the given path is valid JSON that follows its rules |
+| `help`                 | Shows the application help                                                              |
 
 ## Requirements
 
@@ -148,13 +148,84 @@ Each file is named `<Gmail message ID> - <subject>.txt` (or `.html`), e.g. `18c3
 
 ### `validate-preferences`
 
-Reads the Preferences file at the given path and checks that it exists and contains valid JSON, printing a status message when it does. Status messages go to standard error, as does the banner, so a successful run prints nothing to standard out. The path is a required argument and has no well-known location, so it must always be given.
+Reads the Preferences file at the given path and checks that it contains valid JSON that follows every rule of the Preferences format, printing a status message when it does. Status messages go to standard error, as does the banner, so a successful run prints nothing to standard out. The path is a required argument and has no well-known location, so it must always be given.
 
 ```sh
 npm start -- validate-preferences ./preferences.json
 ```
 
-A missing or unreadable file fails with `PreferencesFileReadError` (exit `70`), and a file that is not valid JSON fails with `PreferencesFileParseError` (exit `71`); see [Exit codes](#exit-codes). Pass `--quiet`/`-q` to suppress the banner and status messages, leaving only error output.
+[`preferences.example.json`](preferences.example.json) is a Preferences file that follows every rule:
+
+```json
+{
+  "resume": "/path/to/resume.json",
+  "outputHome": "~/job-tracking",
+  "processedLabel": "Professional/Jobs",
+  "profile": { "personalFacts": [] },
+  "matchPercentages": { "medium": 60, "high": 80 },
+  "matchLimits": { "medium": 4, "high": 2 },
+  "domains": ["linkedin.com", "alerts@ziprecruiter.com"],
+  "minimumSalary": { "hourly": 85, "yearly": 180000 },
+  "blacklist": ["Example Corp"],
+  "aliases": [{ "name": "Example Corp", "aliases": ["Example Corp, Inc."] }],
+  "ignoredTitles": ["Engineering Manager"],
+  "blacklistReasons": [
+    "AI company",
+    "Crypto",
+    "Data engineering",
+    "Defense",
+    "High traffic",
+    "JVM",
+    "Rust"
+  ],
+  "ignoredTitleReasons": ["Wrong discipline"],
+  "automaticLow": ["blockchain"],
+  "inStateTooFar": ["San Francisco"]
+}
+```
+
+The rules match job-tracking's `/validate-preferences` skill:
+
+- **Keys.** Every key above is required except `outputHome` and `processedLabel`, and so are `profile.personalFacts`, `medium` and `high` in `matchPercentages` and `matchLimits`, `hourly` and `yearly` in `minimumSalary`, and `name` and `aliases` in each `aliases` group. No other key is allowed, at any level.
+- **Strings.** Every string is trimmed: no leading or trailing whitespace, and words separated by single whitespace characters, so an empty string fails. Each kind of string also has a pattern and a maximum length:
+
+  | Kind          | Values                                                 | Pattern                                                          | Max length |
+  | ------------- | ------------------------------------------------------ | ---------------------------------------------------------------- | ---------- |
+  | Resume path   | `resume`                                               | ends in `.json`                                                  | 255        |
+  | Output home   | `outputHome`                                           | starts with `/` or `~/`, or is exactly `~`                       | 255        |
+  | Gmail Label   | `processedLabel`                                       | none                                                             | 225        |
+  | Personal fact | `profile.personalFacts[]`                              | none                                                             | 200        |
+  | Sender        | `domains[]`                                            | `^([a-z0-9._+-]+@)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$` | 100        |
+  | Company name  | `blacklist[]`, `aliases[].name`, `aliases[].aliases[]` | `^[A-Za-z0-9][A-Za-z0-9 &+,.'()-]*$`                             | 80         |
+  | Title         | `ignoredTitles[]`                                      | `^[A-Za-z0-9.][A-Za-z0-9 +#.-]*$`                                | 60         |
+  | Topic         | `automaticLow[]`                                       | `^[A-Za-z0-9.][A-Za-z0-9 +#./-]*$`                               | 40         |
+  | City          | `inStateTooFar[]`                                      | `^[A-Za-z][A-Za-z .'-]*$`                                        | 30         |
+  | Reason        | `blacklistReasons[]`, `ignoredTitleReasons[]`          | none                                                             | 30         |
+
+  The Sender pattern applies to `domains` only; `gmail --sender` takes any non-empty Sender.
+
+- **Numbers.** All are integers: `matchPercentages` values from 1 to 100, `matchLimits` values from 0 to 10, `minimumSalary.hourly` at least 50, and `minimumSalary.yearly` at least 104000.
+- **Lists.** `domains` and each group's `aliases` have at least one entry; every other list may be empty.
+- **Values that relate to each other**, each reported at the value named first:
+  - No list repeats an entry, ignoring case: `domains`, `blacklist`, `ignoredTitles`, `blacklistReasons`, `ignoredTitleReasons`, `automaticLow`, `inStateTooFar` and `profile.personalFacts`. Each later repeat is reported.
+  - A name belongs to one alias group: across all of `aliases`, no group name or alias appears twice, ignoring case, and a group's own name is not one of its aliases.
+  - `matchPercentages/medium` is less than `matchPercentages/high`, and `matchLimits/high` is less than `matchLimits/medium`.
+  - `minimumSalary/yearly` is at least `minimumSalary/hourly` times 2080 (52 weeks of 40 hours).
+
+  These rules skip a value whose type is already wrong, so it is reported once.
+
+Only the format of the values is checked: the Helper never looks for the `resume` file or the `outputHome` directory, and never asks Gmail whether the `processedLabel` Label exists. The tools that use those values check them.
+
+A missing or unreadable file fails with `PreferencesFileReadError` (exit `70`), a file that is not valid JSON fails with `PreferencesFileParseError` (exit `71`), and a file that breaks any rule fails with `PreferencesViolationsError` (exit `72`); see [Exit codes](#exit-codes). Every violation in the file is reported in the same run, after the error message, one per line as `<file>: <location> <message>`. The location is the keys and indexes joined by `/`, or `(root)` for the top level, and the lines are sorted by location:
+
+```text
+❌ Preferences file [./preferences.json] breaks the Preferences rules. Fix each value listed below and try again.
+./preferences.json: blacklist/1 Repeats blacklist/0 ("Acme"), ignoring case
+./preferences.json: matchPercentages/medium Expected a value between 1 and 100
+./preferences.json: resume Missing key
+```
+
+Pass `--quiet`/`-q` to suppress the banner and status messages, leaving only error output; the violations still print.
 
 | Flag            | Description                             | Default |
 | --------------- | --------------------------------------- | ------- |
@@ -257,6 +328,7 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `61`      | `EmailFilesWriteError`         | Writing the email files failed.                                                             |
 | `70`      | `PreferencesFileReadError`     | The Preferences file does not exist or could not be read.                                   |
 | `71`      | `PreferencesFileParseError`    | The Preferences file does not contain valid JSON.                                           |
+| `72`      | `PreferencesViolationsError`   | The Preferences file breaks one or more Preferences rules.                                  |
 | `130`     | —                              | Interrupted (e.g. `Ctrl+C`).                                                                |
 
 A request that exceeds `--timeout` fails with the same error and exit code its underlying call would otherwise use (e.g. a folder search that times out is a `FolderSearchError`, exit `10`, and a Gmail message fetch that times out is a `GmailFetchError`, exit `52`) — timing out doesn't introduce a separate code. The same holds for the `gmail-authorize` consent wait bounded by its `--timeout`, which fails with `GmailAuthError`, exit `50`.

@@ -28,10 +28,100 @@ const findUndescribed = (schema: JsonSchema, location: string): string[] => [
     : findUndescribed(schema.items, `${location}/[]`)),
 ];
 
-describe("Preferences", () => {
-  it("should describe every property and array item in its JSON Schema", () => {
-    const { schema } = Schema.toJsonSchemaDocument(Preferences);
+/** The JSON Schema generated from the Preferences schema */
+const { schema } = Schema.toJsonSchemaDocument(Preferences, {
+  onExcessProperty: "error",
+});
 
+/** The trimmed-string pattern every string carries */
+const trimmed = { pattern: "^\\S+(\\s\\S+)*$" };
+
+/** A string of one kind: trimmed, matching the kind's pattern, and at most `maxLength` long */
+const kind = (pattern: string, maxLength: number) => ({
+  ...trimmed,
+  allOf: [{ pattern }],
+  maxLength,
+});
+
+const companyName = kind("^[A-Za-z0-9][A-Za-z0-9 &+,.'()-]*$", 80);
+
+describe("Preferences", () => {
+  it("should keep every pattern, maximum length, bound and minimum list length in its JSON Schema", () => {
+    expect(schema).toMatchObject({
+      additionalProperties: false,
+      required: [
+        "resume",
+        "profile",
+        "matchPercentages",
+        "matchLimits",
+        "domains",
+        "minimumSalary",
+        "blacklist",
+        "aliases",
+        "ignoredTitles",
+        "blacklistReasons",
+        "ignoredTitleReasons",
+        "automaticLow",
+        "inStateTooFar",
+      ],
+      properties: {
+        resume: kind("\\.json$", 255),
+        outputHome: kind("^(\\/|~(\\/|$))", 255),
+        processedLabel: { ...trimmed, maxLength: 225 },
+        profile: {
+          additionalProperties: false,
+          properties: {
+            personalFacts: { items: { ...trimmed, maxLength: 200 } },
+          },
+        },
+        matchPercentages: {
+          additionalProperties: false,
+          properties: {
+            medium: { type: "integer", minimum: 1, maximum: 100 },
+            high: { type: "integer", minimum: 1, maximum: 100 },
+          },
+        },
+        matchLimits: {
+          additionalProperties: false,
+          properties: {
+            medium: { type: "integer", minimum: 0, maximum: 10 },
+            high: { type: "integer", minimum: 0, maximum: 10 },
+          },
+        },
+        domains: {
+          minItems: 1,
+          items: kind(
+            "^([a-z0-9._+-]+@)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$",
+            100,
+          ),
+        },
+        minimumSalary: {
+          additionalProperties: false,
+          properties: {
+            hourly: { type: "integer", minimum: 50 },
+            yearly: { type: "integer", minimum: 104000 },
+          },
+        },
+        blacklist: { items: companyName },
+        aliases: {
+          items: {
+            additionalProperties: false,
+            properties: {
+              name: companyName,
+              aliases: { minItems: 1, items: companyName },
+            },
+          },
+        },
+        ignoredTitles: { items: kind("^[A-Za-z0-9.][A-Za-z0-9 +#.-]*$", 60) },
+        blacklistReasons: { items: { ...trimmed, maxLength: 30 } },
+        ignoredTitleReasons: { items: { ...trimmed, maxLength: 30 } },
+        automaticLow: { items: kind("^[A-Za-z0-9.][A-Za-z0-9 +#./-]*$", 40) },
+        inStateTooFar: { items: kind("^[A-Za-z][A-Za-z .'-]*$", 30) },
+      },
+    });
+  });
+
+  it("should describe every property and array item in its JSON Schema", () => {
     expect(findUndescribed(schema as JsonSchema, "#")).toStrictEqual([]);
   });
 });
