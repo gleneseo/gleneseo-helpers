@@ -4,6 +4,8 @@ The `gleneseo-helpers` CLI, which downloads the user's job postings and Gmail em
 
 ## Language
 
+<!-- Terms are not sorted alphabetically within a section. Each term comes after the terms it builds on, so a reader meets Authorize before OAuth token and Status message before the Output terms that refer to it. Keep that order when adding terms. -->
+
 ### Helpers
 
 **Helper**:
