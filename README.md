@@ -15,7 +15,7 @@ A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-h
 
 - Node.js `>=26.13.0 <27`
 - npm `^12.2.2`
-- A running Docker daemon — required by the integration tests (and therefore by `npm test`, `npm run test:coverage`, and `npm run build`). See [Testing](#testing).
+- Optional: a Docker daemon, to run the local OpenTelemetry collector (see [Docker Compose](#docker-compose)).
 - For the `job-postings` subcommand: a Google Cloud service account with the Drive and Sheets APIs enabled, its JSON key file downloaded locally, and read access to the target Drive folder (share the folder with the service account's email). See [Usage](#usage).
 - For the `gmail` subcommand: a Google OAuth client (Desktop app) with the Gmail API enabled, its JSON credentials file downloaded locally, and an OAuth token saved by `gmail-authorize`. See [Google OAuth client setup](#google-oauth-client-setup).
 
@@ -335,62 +335,29 @@ A request that exceeds `--timeout` fails with the same error and exit code its u
 
 ## Scripts
 
-| Script                     | Description                                                                               |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| `npm run build`            | Clean, check formatting, lint, compile, and test. Requires Docker.                        |
-| `npm run build:tsc`        | Compile TypeScript.                                                                       |
-| `npm run typecheck`        | Type-check without emitting output files (only updates the incremental cache in `dist/`). |
-| `npm start`                | Run the CLI.                                                                              |
-| `npm run start:env`        | Run the CLI with `.env.example` loaded, exporting traces to the local `otel-collector`.   |
-| `npm test`                 | Run every test project. Requires Docker.                                                  |
-| `npm run test:coverage`    | Run every test project with coverage. Requires Docker.                                    |
-| `npm run test:unit`        | Run the unit project only. No Docker required.                                            |
-| `npm run test:integration` | Run the integration project only. Requires Docker.                                        |
-| `npm run lint`             | Run ESLint.                                                                               |
-| `npm run prettier:check`   | Check formatting.                                                                         |
-| `npm run prettier:write`   | Apply formatting.                                                                         |
-| `npm run clean`            | Remove build and coverage output.                                                         |
+| Script                   | Description                                                                               |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| `npm run build`          | Clean, check formatting, lint, compile, and test.                                         |
+| `npm run build:tsc`      | Compile TypeScript.                                                                       |
+| `npm run typecheck`      | Type-check without emitting output files (only updates the incremental cache in `dist/`). |
+| `npm start`              | Run the CLI.                                                                              |
+| `npm run start:env`      | Run the CLI with `.env.example` loaded, exporting traces to the local `otel-collector`.   |
+| `npm test`               | Run the unit tests.                                                                       |
+| `npm run test:coverage`  | Run the unit tests with coverage.                                                         |
+| `npm run lint`           | Run ESLint.                                                                               |
+| `npm run prettier:check` | Check formatting.                                                                         |
+| `npm run prettier:write` | Apply formatting.                                                                         |
+| `npm run clean`          | Remove build and coverage output.                                                         |
 
 ## Testing
 
-The suite is split into two [vitest projects](https://vitest.dev/guide/projects):
-
-- **unit** (`tests/unit/**/*.test.ts`) — pure, fast, no external dependencies.
-- **integration** (`tests/integration/**/*.test.ts`) — starts real services in throwaway containers via [Testcontainers](https://node.testcontainers.org/).
-
-### Docker requirement
-
-The integration project talks to a Docker daemon over its socket to pull images, start containers, map ports, and tear them down. There is no embedded fallback: with no reachable daemon, the containers fail to start and every integration test fails with them.
-
-`npm test`, `npm run test:coverage`, and `npm run build` all run **every** project, so all three require a running daemon. Any Docker-compatible runtime works — Docker Desktop, Colima, Podman exposing a Docker socket, or a remote host via `DOCKER_HOST`. CI needs a Docker-capable runner.
-
-Use `npm run test:unit` to run the unit project without Docker.
-
-The first run on a machine pays the container image pull, so expect the first integration run to be slower than later ones.
-
-### Shared containers
-
-Containers are started from a [`globalSetup`](https://vitest.dev/config/#globalsetup) registered on the integration project, which runs once in the vitest main process before any test worker spawns. Every integration test file therefore shares **one** container per run, rather than each suite or file starting its own.
-
-Connection details are published with `project.provide()` and read in tests with `inject()`:
-
-```ts
-import { inject } from "vitest";
-
-const postgres = inject("postgres");
-```
-
-The type of each provided value comes from the `ProvidedContext` interface augmented in `tests/integration/setup/postgres.ts`. Values must be structured-cloneable, so tests receive plain connection details rather than the container handle itself.
-
-Because the container is shared, integration tests are **not** isolated from each other's data. Tests that write to Postgres are responsible for their own isolation — use a schema per file, or truncate what you touched.
-
-This is separate from [Docker Compose](#docker-compose) below — the integration tests manage their own containers on random ports and do not use the Compose services.
+The unit tests live in `tests/unit/**/*.test.ts`, mirroring the `src/` hierarchy. They are pure and fast, with no external dependencies, so no test command needs Docker.
 
 ### Coverage
 
-Coverage is configured once at the root of `vitest.config.ts` and is measured **across all projects**, not per project. The 100% threshold is evaluated against the union of what every project exercises in `src`, so a line covered only by an integration test counts the same as one covered only by a unit test.
+Coverage is configured in `vitest.config.ts` and measured over everything the unit tests exercise in `src`, against a 100% threshold.
 
-Because of that, only `npm run test:coverage` (and `npm run build`, which calls it) produces meaningful numbers. Running a single project does not collect coverage, since one project's figures would be checked against a threshold that assumes all of them. Note that plain `npm test` does not enforce the threshold either — a green `npm test` is not a guarantee that `npm run build` will pass.
+Only `npm run test:coverage` (and `npm run build`, which calls it) collects coverage and enforces the threshold. Plain `npm test` does not, so a green `npm test` is not a guarantee that `npm run build` will pass.
 
 ## Docker Compose
 
@@ -456,7 +423,6 @@ Effect packages (`effect`, `@effect/*`) are bumped with the `/check-effect-updat
 For everything else, after any bump run `npm run build` (formatting, lint, typecheck, coverage). Some packages must move together or stay put:
 
 - **`vitest` and `@vitest/coverage-v8`** — keep them on the same version; the coverage package peers on the exact vitest version.
-- **`testcontainers` and `@testcontainers/postgresql`** — update as a pair.
 - **`@commitlint/cli` and `@commitlint/config-conventional`** — update as a pair.
 - **`prettier`** — pinned to an exact version so formatting output doesn't change unexpectedly. Bump it deliberately and run `npm run prettier:check`.
 - **`@types/node`** — stay on the `26.x` line to match the Node 26 runtime.
