@@ -9,7 +9,7 @@
   "scripts": {
     "clean": "rimraf dist .coverage .eslint",
     "build": "npm-run-all clean prettier:check lint build:tsc test:coverage proof",
-    "build:tsc": "tsc",
+    "build:tsc": "tsc && chmod +x dist/src/index.js",
     "typecheck": "tsc --noEmit",
     "start": "tsx src/index.ts",
     "start:env": "tsx --env-file=.env.example src/index.ts",
