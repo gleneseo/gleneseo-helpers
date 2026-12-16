@@ -394,7 +394,7 @@ Because of that, only `npm run test:coverage` (and `npm run build`, which calls 
 
 ## Docker Compose
 
-`docker-compose.yml` provisions local Postgres, Redis, and an OpenTelemetry collector for development.
+`docker-compose.yml` provisions a local OpenTelemetry collector for development.
 
 ### Start services
 
@@ -416,13 +416,11 @@ docker compose down
 
 ### Services
 
-- **postgres** — Postgres 18, exposed on `localhost:5432` (override with `POSTGRES_PORT`). Credentials and database name default to `postgres` / `postgres` / `default`, configurable via `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`.
-- **redis** — Redis 8, exposed on `localhost:6379` (override with `REDIS_PORT`).
 - **otel-collector** — [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm), an all-in-one OpenTelemetry collector plus Grafana, Prometheus, Loki, and Tempo. Exposes the OTLP gRPC receiver on `localhost:4317` (override with `OTEL_COLLECTOR_GRPC_PORT`), the OTLP HTTP receiver on `localhost:4318` (override with `OTEL_COLLECTOR_HTTP_PORT`), and the Grafana UI on `localhost:3000` (override with `OTEL_GRAFANA_PORT`, login `admin` / `admin`).
 
 Override any of these by setting environment variables in your shell or in a `.env` file next to `docker-compose.yml`.
 
-Data is persisted to `.data/postgres`, `.data/redis`, and `.data/otel-lgtm` on the host, so it survives container restarts. Delete those directories to reset a service to a clean state.
+Data is persisted to `.data/otel-lgtm` on the host, so it survives container restarts. Delete that directory to reset the collector to a clean state.
 
 ### Sending traces to the local collector
 
