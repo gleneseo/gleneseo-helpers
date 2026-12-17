@@ -27,9 +27,11 @@ A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-h
 npm install
 ```
 
-To install the `gleneseo-helpers` command locally, run `./install.sh`. It pulls the latest code (fast-forward only), installs dependencies, builds, offers to remove a conflicting `gleneseo-helpers` already on your `PATH`, runs `npm link`, and checks that `gleneseo-helpers --help` works.
+To install the `gleneseo-helpers` command locally, run `./link.sh`. It installs whatever is checked out and never runs `git pull`, so pulling the latest code is up to you. It checks that the active Node and npm satisfy `engines` in `package.json`, runs `npm ci` only when `package-lock.json` is newer than the installed dependencies (`./link.sh --force` always runs it), builds, makes `dist/src/index.js` executable, and runs `npm link` unless the command on your `PATH` already comes from this repo. If an unrelated `gleneseo-helpers` is on your `PATH`, it offers to remove it first. Finally it checks that `gleneseo-helpers --help` works.
 
-To remove it, run `./uninstall.sh`. It runs `npm unlink -g` for the active Node version and checks that the command is gone from your `PATH`. It leaves `node_modules/` and `dist/` alone, and refuses to remove a `gleneseo-helpers` that does not come from this repo.
+Re-run `./link.sh` after any build. `npm run build` runs `clean` first, and `tsc` writes the entry point without the executable bit, so the linked command stops working until `./link.sh` restores it.
+
+To remove it, run `./link.sh --uninstall`. It runs `npm unlink -g` for the active Node version and checks that the command is gone from your `PATH`. It leaves `node_modules/` and `dist/` alone, and refuses to remove a `gleneseo-helpers` that does not come from this repo. Run `./link.sh --help` for the usage.
 
 ## Google Cloud service account setup
 
