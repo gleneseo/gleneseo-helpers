@@ -5,7 +5,7 @@
   "profile": { "personalFacts": [] },
   "matchPercentages": { "medium": 60, "high": 80 },
   "matchLimits": { "medium": 4, "high": 2 },
-  "domains": ["linkedin.com", "alerts@ziprecruiter.com"],
+  "senders": ["linkedin.com", "alerts@ziprecruiter.com"],
   "minimumSalary": { "hourly": 85, "yearly": 180000 },
   "blacklist": ["Example Corp"],
   "aliases": [{ "name": "Example Corp", "aliases": ["Example Corp, Inc."] }],

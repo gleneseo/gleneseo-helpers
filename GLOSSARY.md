@@ -69,7 +69,7 @@ The ID Gmail gives each message, which the `gmail` Helper uses to tell emails ap
 _Avoid_: Message-ID (the standard email header), thread ID
 
 **Sender**:
-An email address or a domain to search for in the `from:` field of Gmail messages (e.g. `jobs@example.com` or `example.com`). The `gmail` Helper takes them with `--sender`, and the `domains` list of a Preferences file holds them.
+An email address or a domain to search for in the `from:` field of Gmail messages (e.g. `jobs@example.com` or `example.com`). The `gmail` Helper takes them with `--sender`, and the `senders` list of a Preferences file holds them.
 _Avoid_: Domain (a Sender may be a full address)
 
 **Label**:

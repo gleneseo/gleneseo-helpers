@@ -4,7 +4,7 @@ import PreferencesViolation from "./preferences-violation.js";
 
 /** The root lists of strings in which no two entries may match, ignoring case */
 const uniqueLists = [
-  "domains",
+  "senders",
   "blacklist",
   "ignoredTitles",
   "blacklistReasons",

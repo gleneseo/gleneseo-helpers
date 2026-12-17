@@ -9,7 +9,7 @@ const linesFor = (input: unknown) =>
 describe("findRepeatViolations", () => {
   describe("lists", () => {
     it.each([
-      "domains",
+      "senders",
       "blacklist",
       "ignoredTitles",
       "blacklistReasons",
@@ -52,7 +52,7 @@ describe("findRepeatViolations", () => {
     it("should accept lists without repeats", () => {
       assert.deepStrictEqual(
         linesFor({
-          domains: ["linkedin.com", "alerts@ziprecruiter.com"],
+          senders: ["linkedin.com", "alerts@ziprecruiter.com"],
           blacklist: ["Acme", "Acme Labs"],
           profile: { personalFacts: ["US citizen", "Lives in Los Angeles"] },
         }),

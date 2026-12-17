@@ -70,10 +70,10 @@ const OutputHome = stringKind(
 const ProcessedLabel = trimmedString(LabelName, 225);
 
 /**
- * A Sender in the `domains` list: a lowercase domain, or a lowercase address
+ * A Sender in the `senders` list: a lowercase domain, or a lowercase address
  * at one. The `gmail` Helper's `--sender` takes any non-empty Sender.
  */
-const DomainsSender = stringKind(
+const ListedSender = stringKind(
   Sender,
   /^([a-z0-9._+-]+@)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/u,
   "a lowercase domain or email address (e.g. linkedin.com or alerts@ziprecruiter.com)",
@@ -208,8 +208,8 @@ const Preferences = Schema.Struct({
       "Maximum number of potential problems allowed for the Medium and High match levels",
   }),
   /** Senders whose emails are downloaded */
-  domains: describedList(
-    DomainsSender,
+  senders: describedList(
+    ListedSender,
     "Senders to download emails from: domains or full addresses; at least one; no repeats, ignoring case",
     "A sender domain (e.g. linkedin.com) or full address (e.g. alerts@ziprecruiter.com)",
   ).check(Schema.isMinLength(1)),
