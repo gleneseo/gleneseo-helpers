@@ -27,7 +27,7 @@ A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-h
 npm install
 ```
 
-To install the `gleneseo-helpers` command locally, run `./link.sh`. It installs whatever is checked out and never runs `git pull`, so pulling the latest code is up to you. It checks that the active Node and npm satisfy `engines` in `package.json`, runs `npm ci` only when `package-lock.json` is newer than the installed dependencies (`./link.sh --force` always runs it), builds, makes `dist/src/index.js` executable, and runs `npm link` unless the command on your `PATH` already comes from this repo. If an unrelated `gleneseo-helpers` is on your `PATH`, it offers to remove it first. Finally it checks that `gleneseo-helpers --help` works.
+To install the `gleneseo-helpers` command locally, run `./link.sh`. It installs whatever is checked out and never runs `git pull`, so pulling the latest code is up to you. It checks that the active Node and npm satisfy `engines` in `package.json`, runs `npm ci` only when the dependencies were never installed by `npm ci` (`node_modules/.package-lock.json` is missing) or `package-lock.json` is newer than them (`./link.sh --force` always runs it), builds, makes `dist/src/index.js` executable, and runs `npm link` unless the command on your `PATH` already comes from this repo. If an unrelated `gleneseo-helpers` is on your `PATH`, it offers to remove it first. Finally it checks that `gleneseo-helpers --help` works.
 
 Re-run `./link.sh` after any build. `npm run build` runs `clean` first, and `tsc` writes the entry point without the executable bit, so the linked command stops working until `./link.sh` restores it.
 

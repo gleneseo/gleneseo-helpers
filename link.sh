@@ -50,8 +50,26 @@ fi
 # Resolves a path, following symlinks
 resolve() { realpath "$1" 2>/dev/null || readlink -f "$1"; }
 
-# Succeeds if the gleneseo-helpers on the PATH resolves into this repo
-is_ours() { case "$1" in "$REPO_DIR"/*) return 0 ;; *) return 1 ;; esac }
+# Succeeds if the path is inside this repo
+is_ours() { case "$1" in "$REPO_DIR" | "$REPO_DIR"/*) return 0 ;; *) return 1 ;; esac }
+
+# Prints the gleneseo-helpers found on the PATH, or nothing
+bin_on_path() { command -v "$BIN_NAME" || true; }
+
+# Succeeds if the global package at the given path resolves into this repo.
+# A dangling symlink counts as ours only when its target path is inside this repo; anything else unresolvable is not ours.
+global_package_is_ours() {
+  local package="$1" target
+  if [ -e "$package" ]; then
+    target="$(resolve "$package")" || return 1
+    is_ours "$target"
+  elif [ -L "$package" ]; then
+    target="$(node -e 'const p = require("path"); console.log(p.resolve(p.dirname(process.argv[1]), process.argv[2]))' "$package" "$(readlink "$package")")" || return 1
+    is_ours "$target"
+  else
+    return 1
+  fi
+}
 
 # Fails unless the active Node and npm satisfy the `engines` field of package.json.
 # Global links are kept per nvm Node version, so under the wrong Node the link would land, or be looked for, in the wrong place.
@@ -85,15 +103,15 @@ process.exit(ok ? 0 : 1);
 JS
 }
 
-# Succeeds if the dependencies must be installed: node_modules was never installed by npm ci, or package-lock.json is newer
+# Succeeds if the dependencies are out of date: node_modules was never installed by npm ci, or package-lock.json is newer
 needs_npm_ci() {
-  [ "$FORCE" = true ] || [ ! -e node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]
+  [ ! -e node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]
 }
 
 # Links the application unless this repo's install is already on the PATH, offering to remove an unrelated install first
 link_app() {
   local existing target
-  existing="$(command -v "$BIN_NAME" || true)"
+  existing="$(bin_on_path)"
   if [ -n "$existing" ]; then
     target="$(resolve "$existing")"
     if is_ours "$target"; then
@@ -121,7 +139,7 @@ link_app() {
 }
 
 install_app() {
-  if needs_npm_ci; then
+  if [ "$FORCE" = true ] || needs_npm_ci; then
     log "Running npm ci"
     npm ci
   else
@@ -138,28 +156,34 @@ install_app() {
 
   log "Verifying"
   hash -r
-  if ! command -v "$BIN_NAME" >/dev/null; then
+  if [ -z "$(bin_on_path)" ]; then
     fail "$BIN_NAME is not on the PATH; add \"$(npm prefix -g)/bin\" to your PATH"
   fi
   "$BIN_NAME" --help >/dev/null || fail "'$BIN_NAME --help' failed"
 
-  log "Installed $BIN_NAME at $(command -v "$BIN_NAME")"
+  log "Installed $BIN_NAME at $(bin_on_path)"
 }
 
-# Succeeds if a global npm link for the application exists
+# Succeeds if a global npm link for the application exists, given the path of its global package
 is_linked() {
-  [ -n "$(command -v "$BIN_NAME" || true)" ] || [ -e "$(npm root -g)/$BIN_NAME" ] || [ -L "$(npm root -g)/$BIN_NAME" ]
+  [ -n "$(bin_on_path)" ] || [ -e "$1" ] || [ -L "$1" ]
 }
 
 uninstall_app() {
-  local existing target
-  existing="$(command -v "$BIN_NAME" || true)"
+  local existing target package
+  existing="$(bin_on_path)"
   if [ -n "$existing" ]; then
     target="$(resolve "$existing")"
     is_ours "$target" || fail "$existing resolves to $target, which is not part of this repo; it was not removed"
   fi
 
-  if ! is_linked; then
+  # npm unlink -g removes the global package even when its command is not on the PATH, so it must come from this repo too
+  package="$(npm root -g)/$BIN_NAME"
+  if [ -e "$package" ] || [ -L "$package" ]; then
+    global_package_is_ours "$package" || fail "$package is not a link to this repo; it was not removed"
+  fi
+
+  if ! is_linked "$package"; then
     log "$BIN_NAME is not installed; nothing to do"
     return 0
   fi
@@ -170,7 +194,7 @@ uninstall_app() {
   log "Verifying"
   hash -r
   local remaining
-  remaining="$(command -v "$BIN_NAME" || true)"
+  remaining="$(bin_on_path)"
   [ -z "$remaining" ] || fail "$BIN_NAME is still on the PATH at $remaining"
 
   log "Uninstalled $BIN_NAME"
