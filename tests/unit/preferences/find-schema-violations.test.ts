@@ -58,7 +58,7 @@ describe("findSchemaViolations", () => {
         ...Record.remove(valid, "senders"),
         domains: ["linkedin.com"],
       }),
-      ["senders Missing key", "domains Expected no excess property"],
+      ["domains Expected no excess property", "senders Missing key"],
     );
   });
 
