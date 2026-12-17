@@ -1,5 +1,7 @@
 # gleneseo-helpers
 
+[![CI](https://github.com/gleneseo/gleneseo-helpers/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/gleneseo/gleneseo-helpers/actions/workflows/ci.yml?query=branch%3Amaster)
+
 A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-helpers --help` to list them.
 
 | Subcommand             | Description                                                                             |
