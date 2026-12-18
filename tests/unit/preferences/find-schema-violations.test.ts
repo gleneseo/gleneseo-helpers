@@ -37,7 +37,7 @@ describe("findSchemaViolations", () => {
     "profile",
     "matchPercentages",
     "matchLimits",
-    "domains",
+    "senders",
     "minimumSalary",
     "blacklist",
     "aliases",
@@ -50,6 +50,16 @@ describe("findSchemaViolations", () => {
     assert.deepStrictEqual(linesFor(Record.remove(valid, key)), [
       `${key} Missing key`,
     ]);
+  });
+
+  it("should reject the former domains key", () => {
+    assert.deepStrictEqual(
+      linesFor({
+        ...Record.remove(valid, "senders"),
+        domains: ["linkedin.com"],
+      }),
+      ["domains Expected no excess property", "senders Missing key"],
+    );
   });
 
   it.each<[string, unknown, string]>([
@@ -140,7 +150,7 @@ describe("findSchemaViolations", () => {
         outputHome: "~/a ",
         processedLabel: " Jobs",
         profile: { personalFacts: ["US  citizen"] },
-        domains: [" linkedin.com"],
+        senders: [" linkedin.com"],
         blacklist: ["Acme "],
         aliases: [{ name: "Acme  Corp", aliases: ["Acme "] }],
         ignoredTitles: ["Lead "],
@@ -155,7 +165,7 @@ describe("findSchemaViolations", () => {
           "outputHome",
           "processedLabel",
           "profile/personalFacts/0",
-          "domains/0",
+          "senders/0",
           "blacklist/0",
           "aliases/0/name",
           "aliases/0/aliases/0",
@@ -186,15 +196,15 @@ describe("findSchemaViolations", () => {
         "Expected a path starting with / or ~/, or exactly ~",
       ],
       [
-        "domains",
+        "senders",
         ["LinkedIn.com"],
-        "domains/0",
+        "senders/0",
         "Expected a lowercase domain or email address (e.g. linkedin.com or alerts@ziprecruiter.com)",
       ],
       [
-        "domains",
+        "senders",
         ["@linkedin.com"],
-        "domains/0",
+        "senders/0",
         "Expected a lowercase domain or email address (e.g. linkedin.com or alerts@ziprecruiter.com)",
       ],
       [
@@ -247,7 +257,7 @@ describe("findSchemaViolations", () => {
       ["outputHome", "/srv/job-tracking"],
       ["outputHome", "~"],
       ["outputHome", "~/job-tracking"],
-      ["domains", ["linkedin.com", "jobs-alerts+1@mail.example.co.uk"]],
+      ["senders", ["linkedin.com", "jobs-alerts+1@mail.example.co.uk"]],
       ["blacklist", ["AT&T", "Procter & Gamble (P&G)", "O'Reilly, Inc.", "3M"]],
       ["ignoredTitles", [".NET Developer", "C# Lead", "C++ Engineer"]],
       ["automaticLow", ["CI/CD", ".NET", "C#"]],
@@ -274,7 +284,7 @@ describe("findSchemaViolations", () => {
         200,
         0,
       ],
-      ["domains", (text) => [`${text}.com`], "domains/0", 100, 4],
+      ["senders", (text) => [`${text}.com`], "senders/0", 100, 4],
       ["blacklist", (text) => [text], "blacklist/0", 80, 0],
       [
         "aliases",
@@ -346,9 +356,9 @@ describe("findSchemaViolations", () => {
   });
 
   describe("list lengths", () => {
-    it("should report an empty domains list", () => {
-      assert.deepStrictEqual(linesWith("domains", []), [
-        "domains Expected a value with a length of at least 1",
+    it("should report an empty senders list", () => {
+      assert.deepStrictEqual(linesWith("senders", []), [
+        "senders Expected a value with a length of at least 1",
       ]);
     });
 

@@ -168,7 +168,7 @@ npm start -- validate-preferences ./preferences.json
   "profile": { "personalFacts": [] },
   "matchPercentages": { "medium": 60, "high": 80 },
   "matchLimits": { "medium": 4, "high": 2 },
-  "domains": ["linkedin.com", "alerts@ziprecruiter.com"],
+  "senders": ["linkedin.com", "alerts@ziprecruiter.com"],
   "minimumSalary": { "hourly": 85, "yearly": 180000 },
   "blacklist": ["Example Corp"],
   "aliases": [{ "name": "Example Corp", "aliases": ["Example Corp, Inc."] }],
@@ -199,19 +199,19 @@ The rules match job-tracking's `/validate-preferences` skill:
   | Output home   | `outputHome`                                           | starts with `/` or `~/`, or is exactly `~`                       | 255        |
   | Gmail Label   | `processedLabel`                                       | none                                                             | 225        |
   | Personal fact | `profile.personalFacts[]`                              | none                                                             | 200        |
-  | Sender        | `domains[]`                                            | `^([a-z0-9._+-]+@)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$` | 100        |
+  | Sender        | `senders[]`                                            | `^([a-z0-9._+-]+@)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$` | 100        |
   | Company name  | `blacklist[]`, `aliases[].name`, `aliases[].aliases[]` | `^[A-Za-z0-9][A-Za-z0-9 &+,.'()-]*$`                             | 80         |
   | Title         | `ignoredTitles[]`                                      | `^[A-Za-z0-9.][A-Za-z0-9 +#.-]*$`                                | 60         |
   | Topic         | `automaticLow[]`                                       | `^[A-Za-z0-9.][A-Za-z0-9 +#./-]*$`                               | 40         |
   | City          | `inStateTooFar[]`                                      | `^[A-Za-z][A-Za-z .'-]*$`                                        | 30         |
   | Reason        | `blacklistReasons[]`, `ignoredTitleReasons[]`          | none                                                             | 30         |
 
-  The Sender pattern applies to `domains` only; `gmail --sender` takes any non-empty Sender.
+  The Sender pattern applies to `senders` only; `gmail --sender` takes any non-empty Sender.
 
 - **Numbers.** All are integers: `matchPercentages` values from 1 to 100, `matchLimits` values from 0 to 10, `minimumSalary.hourly` at least 50, and `minimumSalary.yearly` at least 104000.
-- **Lists.** `domains` and each group's `aliases` have at least one entry; every other list may be empty.
+- **Lists.** `senders` and each group's `aliases` have at least one entry; every other list may be empty.
 - **Values that relate to each other**, each reported at the value named first:
-  - No list repeats an entry, ignoring case: `domains`, `blacklist`, `ignoredTitles`, `blacklistReasons`, `ignoredTitleReasons`, `automaticLow`, `inStateTooFar` and `profile.personalFacts`. Each later repeat is reported.
+  - No list repeats an entry, ignoring case: `senders`, `blacklist`, `ignoredTitles`, `blacklistReasons`, `ignoredTitleReasons`, `automaticLow`, `inStateTooFar` and `profile.personalFacts`. Each later repeat is reported.
   - A name belongs to one alias group: across all of `aliases`, no group name or alias appears twice, ignoring case, and a group's own name is not one of its aliases.
   - `matchPercentages/medium` is less than `matchPercentages/high`, and `matchLimits/high` is less than `matchLimits/medium`.
   - `minimumSalary/yearly` is at least `minimumSalary/hourly` times 2080 (52 weeks of 40 hours).

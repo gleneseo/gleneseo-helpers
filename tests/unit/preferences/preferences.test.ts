@@ -54,7 +54,7 @@ describe("Preferences", () => {
         "profile",
         "matchPercentages",
         "matchLimits",
-        "domains",
+        "senders",
         "minimumSalary",
         "blacklist",
         "aliases",
@@ -88,7 +88,7 @@ describe("Preferences", () => {
             high: { type: "integer", minimum: 0, maximum: 10 },
           },
         },
-        domains: {
+        senders: {
           minItems: 1,
           items: kind(
             "^([a-z0-9._+-]+@)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$",
