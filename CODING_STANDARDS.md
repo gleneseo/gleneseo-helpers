@@ -1,6 +1,6 @@
 # Coding standards
 
-The rules a reviewer applies to every change. They are judgement calls that no linter or type checker can enforce. Formatting, lint and type rules live in the tooling (`npm run build`). Commit, branch and layout conventions live in `CLAUDE.md`.
+The rules a reviewer applies to every change. They are judgement calls that no linter or type checker can enforce. Formatting, lint and type rules live in the tooling (`npm run build`). Layout conventions live in `AGENTS.md`; commit and branch conventions live in the Home Repo's `AGENTS.md`.
 
 Apply every rule to the whole diff, including the docs and tests the change touches. Cite the rule by its number.
 
