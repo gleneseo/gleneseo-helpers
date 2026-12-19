@@ -764,6 +764,16 @@ describe("parseJobPostingEmail", () => {
         chosen: "Austin, TX",
         remote: false,
       },
+      {
+        location: "Los Angeles, CA or Remote in the US",
+        chosen: "Remote in the US",
+        remote: true,
+      },
+      {
+        location: "Remote, US or Remote, Canada",
+        chosen: "Remote, US",
+        remote: true,
+      },
     ])(
       "should choose $chosen among the options listed in $location",
       ({ location, chosen, remote }) =>
@@ -1691,6 +1701,54 @@ Learn more
             [builtInPosting({ remote: true })],
           );
         }),
+    );
+
+    it.effect.each([
+      {
+        name: "hybrid in Los Angeles over in office there",
+        workplaces: "On-site and Hybrid",
+        location: "Los Angeles, CA",
+        flag: "hybrid",
+      },
+      {
+        name: "in office in Los Angeles over an unknown workplace",
+        workplaces: "Contract and On-site",
+        location: "Los Angeles, CA",
+        flag: "inOffice",
+      },
+      {
+        name: "the first workplace listed when the location isn't Los Angeles",
+        workplaces: "On-site and Hybrid",
+        location: "Austin",
+        flag: "inOffice",
+      },
+      ...["los angeles, CA", "Downtown Los Angeles", "LOS ANGELES"].map(
+        (location) => ({
+          name: `hybrid in ${location}, which is Los Angeles in any case`,
+          workplaces: "On-site and Hybrid",
+          location,
+          flag: "hybrid",
+        }),
+      ),
+      ...["East Los Angeles2", "XLos Angeles", "Los Angelesé"].map(
+        (location) => ({
+          name: `the first workplace listed in ${location}, where Los Angeles is part of a longer word`,
+          workplaces: "On-site and Hybrid",
+          location,
+          flag: "inOffice",
+        }),
+      ),
+    ])("should choose $name", ({ workplaces, location, flag }) =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* parseHtml(
+            builtInCards(
+              `<a href="https://builtin.com/job/engineer/1"><p>Acme</p><p>Engineer</p><p>${workplaces}</p><p>${location}</p></a>`,
+            ),
+          ),
+          [builtInPosting({ location, [flag]: true })],
+        );
+      }),
     );
 
     it.effect(

@@ -60,5 +60,4 @@ const chooseOption = (
   options: Array.NonEmptyReadonlyArray<LocationOption>,
 ): LocationOption => Array.min(options, Order.mapInput(Order.Number, rank));
 
-export type { LocationOption };
 export default chooseOption;
