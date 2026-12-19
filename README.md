@@ -256,6 +256,7 @@ The three paths are required positional arguments, in this order. Each must name
 The email is routed by its sender, the `From` header of a `.txt` file, to the parser of the first job site whose domain the sender contains:
 
 - LinkedIn (`linkedin.com`)
+- YC Work at a Startup (`ycombinator.com`)
 
 The Company names file is UTF-8 text with one company name per line and no header. Surrounding whitespace is trimmed and blank lines are skipped, and an empty file is accepted.
 

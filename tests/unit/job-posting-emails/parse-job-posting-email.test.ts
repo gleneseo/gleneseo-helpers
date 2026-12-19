@@ -509,4 +509,209 @@ describe("parseJobPostingEmail", () => {
         }),
     );
   });
+
+  describe("YC Work at a Startup", () => {
+    const workAtAStartupPath = FilePath.make("abc - YC startup jobs.txt");
+
+    /** A trimmed, redacted YC Work at a Startup Job posting email */
+    const workAtAStartupEmail = `From: Y Combinator <workatastartup@ycombinator.com>
+To:  <seeker@example.com>
+Subject: YC startup jobs for you: RevenueCat (S18), FluxCap (P26), and 8 more
+Received: 2026-11-27T23:46:57.000Z
+
+Hi, Job Seeker,
+
+Read the story: https://www.workatastartup.com/blog/REDACTED
+
+Here are some job opportunities that match your profile on YC's Work at a Startup:
+
+Senior Data Scientist, Product
+RevenueCat (S18)
+Build and grow your app business
+$220K / 
+https://www.workatastartup.com/jobs/119213
+
+Forward Deployed Engineer
+FirstWork (S24)
+Applied AI for workforce operations
+ / 
+https://www.workatastartup.com/jobs/122385
+
+Founding Engineer
+e2e (W26)
+the software verification layer for the agentic coding era
+LLMs / Android / iOS
+$80K - $150K / 0.50% - 1.50%
+https://www.workatastartup.com/jobs/121124
+
+
+478 new jobs have been posted on Work at a Startup since your last visit.
+View all jobs: https://www.workatastartup.com/jobs
+`;
+
+    const parseWorkAtAStartup = (text: string) =>
+      parseJobPostingEmail(workAtAStartupPath, text, rules, []);
+
+    /**
+     * Builds a redacted YC Work at a Startup email with one job card
+     *
+     * @param card - The lines of the card, above its job URL line
+     * @returns The email
+     */
+    const workAtAStartupCard = (...card: readonly string[]) =>
+      [
+        "From: Y Combinator <workatastartup@ycombinator.com>",
+        "Subject: YC startup jobs for you",
+        "Received: 2026-11-27T23:46:57.000Z",
+        "",
+        ...card,
+        "https://www.workatastartup.com/jobs/1",
+      ].join("\n");
+
+    it.effect(
+      "should read the title, the company without its batch and the salary above each job URL",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parseWorkAtAStartup(workAtAStartupEmail);
+
+          const shared = {
+            subject:
+              "YC startup jobs for you: RevenueCat (S18), FluxCap (P26), and 8 more",
+            receivedAt: "2026-11-27T23:46:57.000Z",
+            lowSalary: false,
+            hybrid: false,
+            remote: false,
+            inOffice: false,
+            outOfState: false,
+            inStateTooFar: false,
+            ignoredTitle: false,
+          };
+
+          assert.deepStrictEqual(postings, [
+            {
+              title: "Senior Data Scientist, Product",
+              url: "https://www.workatastartup.com/jobs/119213",
+              company: "RevenueCat",
+              ...shared,
+              salary: "$220K",
+              location: "Unspecified",
+              blacklisted: false,
+            },
+            {
+              title: "Forward Deployed Engineer",
+              url: "https://www.workatastartup.com/jobs/122385",
+              company: "FirstWork",
+              ...shared,
+              location: "Unspecified",
+              blacklisted: false,
+            },
+            {
+              title: "Founding Engineer",
+              url: "https://www.workatastartup.com/jobs/121124",
+              company: "e2e",
+              ...shared,
+              salary: "$80K - $150K",
+              location: "Unspecified",
+              blacklisted: false,
+            },
+          ]);
+        }),
+    );
+
+    it.effect.each([
+      { title: "Founding Engineer (remote)" },
+      { title: "Founding Engineer (Remote) " },
+    ])(
+      "should make the posting remote, located Remote, for the title $title",
+      ({ title }) =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseWorkAtAStartup(
+            workAtAStartupCard(title, "Acme (W22)", "$150K - $200K /"),
+          );
+
+          assert.deepStrictEqual(
+            posting && {
+              title: posting.title,
+              remote: posting.remote,
+              location: posting.location,
+            },
+            { title: title.trim(), remote: true, location: "Remote" },
+          );
+        }),
+    );
+
+    it.effect.each([
+      { line: "$220 - $285 / 0.10%", salary: "$220 - $285/hr" },
+      { line: "$85 /", salary: "$85/hr" },
+      { line: "$999.50 /", salary: "$999.50/hr" },
+      { line: "$1,000 /", salary: "$1,000" },
+      { line: "$ /", salary: "$" },
+      { line: "$500k /", salary: "$500k" },
+      { line: "$900 - $1.5M /", salary: "$900 - $1.5M" },
+      { line: "$150K - $200K / monthlyish", salary: "$150K - $200K" },
+      { line: "$150K - $200K / 1.00% - 5.00%", salary: "$150K - $200K" },
+    ])(
+      "should read the salary $salary from the pay line $line",
+      ({ line, salary }) =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseWorkAtAStartup(
+            workAtAStartupCard("Engineer", "Acme", "Tagline", line),
+          );
+
+          assert.strictEqual(posting?.salary, salary);
+        }),
+    );
+
+    it.effect.each([
+      { line: "$12K / monthly", reason: "monthly pay" },
+      {
+        line: "$12K / monthly-ish",
+        reason: "pay followed by the word monthly",
+      },
+      { line: "€50K - €80K /", reason: "pay in another currency" },
+      { line: "/", reason: "no pay" },
+      { line: "$150K", reason: "a last line without a slash" },
+      { line: "Rust/Go / TypeScript", reason: "a skills line" },
+    ])("should give no salary for $reason", ({ line }) =>
+      Effect.gen(function* () {
+        const [posting] = yield* parseWorkAtAStartup(
+          workAtAStartupCard("Engineer", "Acme", "Tagline", line),
+        );
+
+        assert.isDefined(posting);
+        assert.notProperty(posting, "salary");
+      }),
+    );
+
+    it.effect(
+      "should skip a job URL with fewer than two lines above it and keep a batch other than S, W, F or X",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parseWorkAtAStartup(
+            workAtAStartupCard(
+              "Lonely title",
+              "https://www.workatastartup.com/jobs/2",
+              "",
+              "Engineer",
+              "FluxCap (P26)",
+            ),
+          );
+
+          assert.deepStrictEqual(
+            postings.map(({ title, company, url }) => ({
+              title,
+              company,
+              url,
+            })),
+            [
+              {
+                title: "Engineer",
+                company: "FluxCap (P26)",
+                url: "https://www.workatastartup.com/jobs/1",
+              },
+            ],
+          );
+        }),
+    );
+  });
 });
