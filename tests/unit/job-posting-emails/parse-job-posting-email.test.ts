@@ -693,6 +693,314 @@ describe("parseJobPostingEmail", () => {
     );
   });
 
+  describe("ZipRecruiter", () => {
+    const zipPath = FilePath.make("abc - ZipRecruiter.txt");
+
+    /** A trimmed, redacted ZipRecruiter email listing several jobs */
+    const multiJob = `From: Phil @ ZipRecruiter <phil@ziprecruiter.com>
+To:  <seeker@example.com>
+Subject: Are you still interested in these jobs?
+Received: 2026-11-20T17:35:33.000Z
+
+ <https://www.ziprecruiter.com/km/REDACTED0?tsid=1>
+
+ Hi Job Seeker,
+ Here are some jobs you viewed but never applied to.
+
+ Technician - Test - Level 3 - Day Shift (Must have RF experience, testing, ...  <https://www.ziprecruiter.com/km/REDACTED1?tsid=1&auth_token=REDACTED>
+
+On Time Hire • Burbank, CA
+
+ 1-Click Apply  <https://www.ziprecruiter.com/km/REDACTED2?tsid=1>
+ Senior Software Engineer  <https://www.ziprecruiter.com/km/REDACTED3?tsid=1&auth_token=REDACTED>
+
+Bluebeam • Pasadena, CA • Remote
+
+$133K - $176K/yr
+Estimated Pay
+ 1-Click Apply  <https://www.ziprecruiter.com/km/REDACTED4?tsid=1>
+
+ Show Me More →  <https://www.ziprecruiter.com/km/REDACTED5?tsid=1>
+
+ Phil
+ Your Career Advisor
+`;
+
+    const multiJobSubject = "Are you still interested in these jobs?";
+    const multiJobReceivedAt = "2026-11-20T17:35:33.000Z";
+
+    const parseZip = (text: string) => parse(text, zipPath);
+
+    it.effect(
+      "should return one Parsed posting per title and details line pair in an email listing several jobs",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(yield* parseZip(multiJob), [
+            {
+              title:
+                "Technician - Test - Level 3 - Day Shift (Must have RF experience, testing, ...",
+              url: "https://www.ziprecruiter.com/km/REDACTED1?tsid=1&auth_token=REDACTED",
+              company: "On Time Hire",
+              subject: multiJobSubject,
+              receivedAt: multiJobReceivedAt,
+              lowSalary: false,
+              hybrid: false,
+              remote: false,
+              inOffice: false,
+              outOfState: false,
+              inStateTooFar: false,
+              ignoredTitle: false,
+              location: "Burbank, CA",
+              blacklisted: false,
+            },
+            {
+              title: "Senior Software Engineer",
+              url: "https://www.ziprecruiter.com/km/REDACTED3?tsid=1&auth_token=REDACTED",
+              company: "Bluebeam",
+              subject: multiJobSubject,
+              receivedAt: multiJobReceivedAt,
+              lowSalary: false,
+              hybrid: false,
+              remote: true,
+              inOffice: false,
+              outOfState: false,
+              inStateTooFar: false,
+              ignoredTitle: false,
+              salary: "$133K - $176K/yr",
+              location: "Pasadena, CA",
+              blacklisted: false,
+            },
+          ]);
+        }),
+    );
+
+    /** A trimmed, redacted ZipRecruiter email about a single job */
+    const singleJob = `From: Phil @ ZipRecruiter <phil@ziprecruiter.com>
+To:  <seeker@example.com>
+Subject: Horizontal Talent is looking for candidates like you!
+Received: 2026-12-02T09:59:43.000Z
+
+ <https://www.ziprecruiter.com/km/REDACTED0?tsid=2>
+
+ Hi Job Seeker,
+
+ I recently found a Senior Associate, Full Stack Engineer job at Horizontal Talent for you! I think you'd be a great fit for it.
+
+ Senior Associate, Full Stack Engineer
+ <https://www.ziprecruiter.com/ekm/REDACTED1?tsid=2&auth_token=REDACTED>
+ * Horizontal Talent
+ * Los Angeles, CA • Hybrid
+ *
+$41 - $78/hr
+
+ *
+Full-time
+
+ * New
+
+ View Details  <https://www.ziprecruiter.com/ekm/REDACTED1?tsid=2&auth_token=REDACTED>
+
+ View More Jobs  <https://www.ziprecruiter.com/km/REDACTED2?tsid=2>
+
+ Phil
+`;
+
+    it.effect(
+      "should return the Parsed posting of an email about a single job",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(yield* parseZip(singleJob), [
+            {
+              title: "Senior Associate, Full Stack Engineer",
+              url: "https://www.ziprecruiter.com/ekm/REDACTED1?tsid=2&auth_token=REDACTED",
+              company: "Horizontal Talent",
+              subject: "Horizontal Talent is looking for candidates like you!",
+              receivedAt: "2026-12-02T09:59:43.000Z",
+              lowSalary: false,
+              hybrid: true,
+              remote: false,
+              inOffice: false,
+              outOfState: false,
+              inStateTooFar: false,
+              ignoredTitle: false,
+              salary: "$41 - $78/hr",
+              location: "Los Angeles, CA",
+              blacklisted: false,
+            },
+          ]);
+        }),
+    );
+
+    /**
+     * Builds a redacted ZipRecruiter email from its body lines
+     *
+     * @param lines - The lines of the email's body
+     * @returns The email
+     */
+    const zipEmail = (...lines: readonly string[]) =>
+      [
+        "From: ZipRecruiter <alerts@ziprecruiter.com>",
+        "Subject: Jobs for you",
+        "Received: 2026-12-02T16:04:14.000Z",
+        "",
+        ...lines,
+      ].join("\n");
+
+    /** The fields the edge case tests check of each Parsed posting */
+    const summary = (postings: Effect.Success<ReturnType<typeof parse>>) =>
+      postings.map(({ title, company, location, hybrid, remote, salary }) => ({
+        title,
+        company,
+        location,
+        hybrid,
+        remote,
+        salary,
+      }));
+
+    it.effect(
+      "should skip a title line whose next line is a bullet or has no details, and read the details without counts or missing parts",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parseZip(
+            zipEmail(
+              "Bulleted  <https://www.ziprecruiter.com/k/0>",
+              "  * Acme • Austin, TX",
+              "No details  <https://www.ziprecruiter.com/k/1>",
+              "Acme",
+              "With counts  <https://www.ziprecruiter.com/k/2>",
+              "",
+              "  Acme • Los Angeles, CA +2 • Hybrid +1 • Extra",
+              "Company only  <https://www.ziprecruiter.com/k/3>",
+              "Acme • ",
+              "Empty location  <https://www.ziprecruiter.com/k/4>",
+              "Acme •  • Remote",
+              "Last line  <https://www.ziprecruiter.com/k/5>",
+            ),
+          );
+
+          assert.deepStrictEqual(summary(postings), [
+            {
+              title: "With counts",
+              company: "Acme",
+              location: "Los Angeles, CA",
+              hybrid: true,
+              remote: false,
+              salary: undefined,
+            },
+            {
+              title: "Company only",
+              company: "Acme •",
+              location: "Unspecified",
+              hybrid: false,
+              remote: false,
+              salary: undefined,
+            },
+            {
+              title: "Empty location",
+              company: "Acme",
+              location: "Unspecified",
+              hybrid: false,
+              remote: true,
+              salary: undefined,
+            },
+          ]);
+        }),
+    );
+
+    it.effect(
+      "should take the first salary line after the details and stop at the next title line",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parseZip(
+            zipEmail(
+              "First  <https://www.ziprecruiter.com/k/0>",
+              "Acme • Austin, TX",
+              "Estimated Pay",
+              "  $120K - $150K/yr  ",
+              "$1/hr",
+              "Second  <https://www.ziprecruiter.com/k/1>",
+              "Acme • Austin, TX",
+              "1-Click Apply  <https://www.ziprecruiter.com/k/2>",
+              "$90K/yr",
+            ),
+          );
+
+          assert.deepStrictEqual(
+            postings.map(({ salary }) => salary),
+            ["$120K - $150K/yr", undefined],
+          );
+        }),
+    );
+
+    it.effect(
+      "should read a single job's salary past later link lines, and keep counts and extra parts in its details",
+      () =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseZip(
+            zipEmail(
+              "  Engineer  ",
+              "<https://www.ziprecruiter.com/k/0>",
+              "",
+              "* Acme",
+              "Austin, TX  • On-site +1 • Full-time",
+              " <https://www.ziprecruiter.com/k/1>",
+              "$60/hr",
+            ),
+          );
+
+          assert.deepStrictEqual(
+            summary(posting === undefined ? [] : [posting]),
+            [
+              {
+                title: "Engineer",
+                company: "Acme",
+                location: "Austin, TX ",
+                hybrid: false,
+                remote: false,
+                salary: "$60/hr",
+              },
+            ],
+          );
+          assert.isFalse(posting?.inOffice);
+        }),
+    );
+
+    it.effect(
+      "should skip a link line without a title above it, a company line or a details line, and say Unspecified for a single job without a location",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parseZip(
+            zipEmail(
+              "<https://www.ziprecruiter.com/k/0>",
+              "* Acme",
+              "* Austin, TX",
+              "No company",
+              "<https://www.ziprecruiter.com/k/1>",
+              "  *Acme",
+              "No location",
+              "<https://www.ziprecruiter.com/k/2>",
+              "*  Acme  ",
+              "*",
+              "No details",
+              "<https://www.ziprecruiter.com/k/3>",
+              "* Acme",
+            ),
+          );
+
+          assert.deepStrictEqual(summary(postings), [
+            {
+              title: "No location",
+              company: "Acme",
+              location: "Unspecified",
+              hybrid: false,
+              remote: false,
+              salary: undefined,
+            },
+          ]);
+        }),
+    );
+  });
+
   describe("preference flags", () => {
     /**
      * Parses a LinkedIn email with one job card under some parsing rules

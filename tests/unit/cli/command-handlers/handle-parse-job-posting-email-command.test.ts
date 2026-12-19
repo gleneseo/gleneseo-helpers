@@ -135,6 +135,31 @@ describe("handleParseJobPostingEmailCommand", () => {
     }),
   );
 
+  it.effect("should print the Parsed postings of a ZipRecruiter email", () =>
+    Effect.gen(function* () {
+      yield* run({
+        [emailPath]: [
+          "From: Phil @ ZipRecruiter <phil@ziprecruiter.com>",
+          "To:  <seeker@example.com>",
+          "Subject: Are you still interested in these jobs?",
+          "Received: 2026-11-20T17:35:33.000Z",
+          "",
+          " Senior Software Engineer  <https://www.ziprecruiter.com/km/REDACTED?tsid=1> ",
+          "",
+          "Bluebeam • Pasadena, CA • Remote",
+          "",
+          "$190K - $220K/yr",
+          "Estimated Pay ",
+          " 1-Click Apply  <https://www.ziprecruiter.com/km/REDACTED?tsid=2> ",
+        ].join("\n"),
+      });
+
+      assert.deepStrictEqual(yield* TestConsole.logLines, [
+        '[{"title":"Senior Software Engineer","url":"https://www.ziprecruiter.com/km/REDACTED?tsid=1","company":"Bluebeam","subject":"Are you still interested in these jobs?","receivedAt":"2026-11-20T17:35:33.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$190K - $220K/yr","location":"Pasadena, CA","blacklisted":false}]',
+      ]);
+    }),
+  );
+
   it.effect(
     "should print an empty array and a status message when a known sender's email has no Parsed postings",
     () =>

@@ -255,6 +255,7 @@ The three paths are required positional arguments, in this order. Each must name
 
 The email is routed by its sender, the `From` header of a `.txt` file, to the parser of the first job site whose domain the sender contains:
 
+- ZipRecruiter (`ziprecruiter.com`)
 - LinkedIn (`linkedin.com`)
 - Dice (`dice.com`)
 - YC Work at a Startup (`ycombinator.com`)
