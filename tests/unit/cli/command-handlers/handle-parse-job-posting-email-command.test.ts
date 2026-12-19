@@ -61,7 +61,7 @@ type Files = Partial<Record<string, string>>;
 const defaultFiles: Files = {
   [emailPath]: twoCardEmail,
   [preferencesPath]: validPreferences,
-  [companyNamesPath]: "Acme\n",
+  [companyNamesPath]: "Initech\n",
 };
 
 /**
@@ -131,6 +131,31 @@ describe("handleParseJobPostingEmailCommand", () => {
 
       assert.deepStrictEqual(yield* TestConsole.errorLines, [
         `✅ Found 1 Parsed posting in email file [${emailPath}].`,
+      ]);
+    }),
+  );
+
+  it.effect("should print the Parsed postings of a ZipRecruiter email", () =>
+    Effect.gen(function* () {
+      yield* run({
+        [emailPath]: [
+          "From: Phil @ ZipRecruiter <phil@ziprecruiter.com>",
+          "To:  <seeker@example.com>",
+          "Subject: Are you still interested in these jobs?",
+          "Received: 2026-11-20T17:35:33.000Z",
+          "",
+          " Senior Software Engineer  <https://www.ziprecruiter.com/km/REDACTED?tsid=1> ",
+          "",
+          "Bluebeam • Pasadena, CA • Remote",
+          "",
+          "$190K - $220K/yr",
+          "Estimated Pay ",
+          " 1-Click Apply  <https://www.ziprecruiter.com/km/REDACTED?tsid=2> ",
+        ].join("\n"),
+      });
+
+      assert.deepStrictEqual(yield* TestConsole.logLines, [
+        '[{"title":"Senior Software Engineer","url":"https://www.ziprecruiter.com/km/REDACTED?tsid=1","company":"Bluebeam","subject":"Are you still interested in these jobs?","receivedAt":"2026-11-20T17:35:33.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$190K - $220K/yr","location":"Pasadena, CA","blacklisted":false}]',
       ]);
     }),
   );
@@ -208,13 +233,31 @@ describe("handleParseJobPostingEmailCommand", () => {
   it.effect.each([
     { name: "an empty file", contents: "" },
     { name: "blank lines only", contents: "\n  \n\t\n" },
-    { name: "trimmed names among blank lines", contents: "  Acme \n\nFoo\r\n" },
+    {
+      name: "trimmed names among blank lines",
+      contents: "  Initech \n\nFoo\r\n",
+    },
   ])("should accept a Company names file with $name", ({ contents }) =>
     Effect.gen(function* () {
       yield* run({ [companyNamesPath]: contents });
 
       assert.deepStrictEqual(yield* TestConsole.logLines, [twoCardOutput]);
     }),
+  );
+
+  it.effect(
+    "should mark the Parsed postings whose company the untrimmed Company names file names as Blacklisted",
+    () =>
+      Effect.gen(function* () {
+        yield* run({ [companyNamesPath]: "\n  ACME \t\r\nInitech\n" });
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          twoCardOutput.replace(
+            '"location":"Remote","blacklisted":false',
+            '"location":"Remote","blacklisted":true',
+          ),
+        ]);
+      }),
   );
 
   it.effect(
@@ -404,6 +447,33 @@ describe("handleParseJobPostingEmailCommand", () => {
             `❌ Preferences file [${preferencesPath}] breaks the Preferences rules. Fix each value listed below and try again.`,
             `${preferencesPath}: resume Missing key`,
           ].join("\n"),
+        ]);
+      }),
+  );
+  it.effect(
+    "should print the Parsed postings of a YC Work at a Startup Job posting email",
+    () =>
+      Effect.gen(function* () {
+        yield* run({
+          [emailPath]: [
+            "From: Y Combinator <workatastartup@ycombinator.com>",
+            "To:  <seeker@example.com>",
+            "Subject: YC startup jobs for you: Hooli (W22)",
+            "Received: 2026-11-27T23:46:57.000Z",
+            "",
+            "Here are some job opportunities that match your profile on YC's Work at a Startup:",
+            "",
+            "Founding Engineer (remote)",
+            "Hooli (W22)",
+            "Software for offices",
+            "TypeScript / Node.js",
+            "$200K - $250K / 0.50% - 1.50%",
+            "https://www.workatastartup.com/jobs/1",
+          ].join("\n"),
+        });
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          '[{"title":"Founding Engineer (remote)","url":"https://www.workatastartup.com/jobs/1","company":"Hooli","subject":"YC startup jobs for you: Hooli (W22)","receivedAt":"2026-11-27T23:46:57.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$200K - $250K","location":"Remote","blacklisted":false}]',
         ]);
       }),
   );

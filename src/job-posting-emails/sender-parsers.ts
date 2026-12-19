@@ -3,6 +3,8 @@ import type ParsedPosting from "./parsed-posting.js";
 import parseDiceEmail from "./parsers/parse-dice-email.js";
 import parseLinkedInEmail from "./parsers/parse-linkedin-email.js";
 import parseWellfoundEmail from "./parsers/parse-wellfound-email.js";
+import parseWorkAtAStartupEmail from "./parsers/parse-work-at-a-startup-email.js";
+import parseZipRecruiterEmail from "./parsers/parse-ziprecruiter-email.js";
 
 /**
  * Reads the Parsed postings of one sender's Job posting email
@@ -17,9 +19,11 @@ type SenderParser = (
  * the parser handles it. The first match wins.
  */
 const senderParsers: Readonly<Record<string, SenderParser>> = {
+  "ziprecruiter.com": parseZipRecruiterEmail,
   "linkedin.com": parseLinkedInEmail,
   "dice.com": parseDiceEmail,
   "wellfound.com": parseWellfoundEmail,
+  "ycombinator.com": parseWorkAtAStartupEmail,
 };
 
 export type { SenderParser };

@@ -59,7 +59,7 @@ const withoutCountLinePostings = [
     hybrid: false,
     remote: false,
     inOffice: false,
-    outOfState: false,
+    outOfState: true,
     inStateTooFar: false,
     ignoredTitle: false,
     location: "Austin, TX",
@@ -238,7 +238,7 @@ Unsubscribe: <https://www.dice.com/unsubscribe/REDACTED>
 
 /**
  * Builds the Parsed posting of a Dice job card that sets no flag besides
- * the workplace ones
+ * the workplace ones and `outOfState`
  *
  * @param card - The posting's own fields and flags
  * @returns The Parsed posting
@@ -249,12 +249,14 @@ const dicePosting = ({
   company,
   location,
   remote = false,
+  outOfState = false,
 }: {
   readonly title: string;
   readonly url: string;
   readonly company: string;
   readonly location: string;
   readonly remote?: boolean;
+  readonly outOfState?: boolean;
 }) => ({
   title,
   url,
@@ -265,7 +267,7 @@ const dicePosting = ({
   hybrid: false,
   remote,
   inOffice: false,
-  outOfState: false,
+  outOfState,
   inStateTooFar: false,
   ignoredTitle: false,
   location,
@@ -475,6 +477,119 @@ describe("parseJobPostingEmail", () => {
     );
   });
 
+  describe("Blacklisted", () => {
+    /**
+     * Parses an email with one card per company and pairs each company with
+     * its `blacklisted` flag
+     *
+     * @param companies - The company of each job card
+     * @param blacklisting - The blacklist, alias groups and Company names
+     * @returns An effect that resolves to each company and its flag
+     */
+    const blacklistedOf = (
+      companies: readonly string[],
+      {
+        blacklist = [],
+        aliases = [],
+        companyNames = [],
+      }: Partial<Pick<ParsingRules, "blacklist" | "aliases">> & {
+        readonly companyNames?: readonly string[];
+      },
+    ) =>
+      parseJobPostingEmail(
+        linkedInPath,
+        linkedInEmail(...companies.map((company) => ["Engineer", company])),
+        { ...rules, blacklist, aliases },
+        companyNames,
+      ).pipe(
+        Effect.map((postings) =>
+          postings.map(({ company, blacklisted }) => ({
+            company,
+            blacklisted,
+          })),
+        ),
+      );
+
+    it.effect(
+      "should blacklist a company named in the Company names file, ignoring case and spacing",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* blacklistedOf(["CVS Health", "Calendly"], {
+              companyNames: ["cvs \u00a0 HEALTH"],
+            }),
+            [
+              { company: "CVS Health", blacklisted: true },
+              { company: "Calendly", blacklisted: false },
+            ],
+          );
+        }),
+    );
+
+    it.effect("should match only whole names, never a substring", () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* blacklistedOf(["Metabase", "Meta"], {
+            companyNames: ["Meta Platforms"],
+            blacklist: ["Meta"],
+          }),
+          [
+            { company: "Metabase", blacklisted: false },
+            { company: "Meta", blacklisted: true },
+          ],
+        );
+      }),
+    );
+
+    it.effect(
+      "should blacklist every name of an alias group that shares a name with the Company names file or blacklist, chaining overlapping groups",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* blacklistedOf(
+              ["Initrode", "Example Corp, Inc.", "Hooli", "Umbrella"],
+              {
+                companyNames: ["Acme"],
+                blacklist: ["Example Corp"],
+                aliases: [
+                  { name: "Initech", aliases: ["Initrode"] },
+                  { name: "Globex", aliases: ["INITECH"] },
+                  {
+                    name: "Example Corp, Inc.",
+                    aliases: ["Example  Corp", "Globex"],
+                  },
+                  { name: "Acme Inc.", aliases: ["acme", "Hooli"] },
+                  { name: "Umbrella", aliases: ["Massive Dynamic"] },
+                ],
+              },
+            ),
+            [
+              { company: "Initrode", blacklisted: true },
+              { company: "Example Corp, Inc.", blacklisted: true },
+              { company: "Hooli", blacklisted: true },
+              { company: "Umbrella", blacklisted: false },
+            ],
+          );
+        }),
+    );
+
+    it.effect(
+      "should blacklist no company when the Company names file and blacklist are both empty, even with alias groups",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* blacklistedOf(["Initech", "Initrode"], {
+              aliases: [{ name: "Initech", aliases: ["Initrode"] }],
+            }),
+            [
+              { company: "Initech", blacklisted: false },
+              { company: "Initrode", blacklisted: false },
+            ],
+          );
+        }),
+    );
+  });
+
   describe("Dice", () => {
     it.effect(
       "should return one Parsed posting per job URL with the title above it and the company and location below it",
@@ -486,6 +601,7 @@ describe("parseJobPostingEmail", () => {
               url: "https://www.dice.com/job-detail/REDACTED-1",
               company: "Acme Corp",
               location: "Austin, TX",
+              outOfState: true,
             }),
             dicePosting({
               title: "Staff Engineer, TypeScript and Node.js",
@@ -574,6 +690,449 @@ describe("parseJobPostingEmail", () => {
           assert.strictEqual(posting?.location, chosen);
           assert.strictEqual(posting?.remote, remote);
         }),
+    );
+  });
+
+  describe("ZipRecruiter", () => {
+    const zipPath = FilePath.make("abc - ZipRecruiter.txt");
+
+    /** A trimmed, redacted ZipRecruiter email listing several jobs */
+    const multiJob = `From: Phil @ ZipRecruiter <phil@ziprecruiter.com>
+To:  <seeker@example.com>
+Subject: Are you still interested in these jobs?
+Received: 2026-11-20T17:35:33.000Z
+
+ <https://www.ziprecruiter.com/km/REDACTED0?tsid=1>
+
+ Hi Job Seeker,
+ Here are some jobs you viewed but never applied to.
+
+ Technician - Test - Level 3 - Day Shift (Must have RF experience, testing, ...  <https://www.ziprecruiter.com/km/REDACTED1?tsid=1&auth_token=REDACTED>
+
+On Time Hire • Burbank, CA
+
+ 1-Click Apply  <https://www.ziprecruiter.com/km/REDACTED2?tsid=1>
+ Senior Software Engineer  <https://www.ziprecruiter.com/km/REDACTED3?tsid=1&auth_token=REDACTED>
+
+Bluebeam • Pasadena, CA • Remote
+
+$133K - $176K/yr
+Estimated Pay
+ 1-Click Apply  <https://www.ziprecruiter.com/km/REDACTED4?tsid=1>
+
+ Show Me More →  <https://www.ziprecruiter.com/km/REDACTED5?tsid=1>
+
+ Phil
+ Your Career Advisor
+`;
+
+    const multiJobSubject = "Are you still interested in these jobs?";
+    const multiJobReceivedAt = "2026-11-20T17:35:33.000Z";
+
+    const parseZip = (text: string) => parse(text, zipPath);
+
+    it.effect(
+      "should return one Parsed posting per title and details line pair in an email listing several jobs",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(yield* parseZip(multiJob), [
+            {
+              title:
+                "Technician - Test - Level 3 - Day Shift (Must have RF experience, testing, ...",
+              url: "https://www.ziprecruiter.com/km/REDACTED1?tsid=1&auth_token=REDACTED",
+              company: "On Time Hire",
+              subject: multiJobSubject,
+              receivedAt: multiJobReceivedAt,
+              lowSalary: false,
+              hybrid: false,
+              remote: false,
+              inOffice: false,
+              outOfState: false,
+              inStateTooFar: false,
+              ignoredTitle: false,
+              location: "Burbank, CA",
+              blacklisted: false,
+            },
+            {
+              title: "Senior Software Engineer",
+              url: "https://www.ziprecruiter.com/km/REDACTED3?tsid=1&auth_token=REDACTED",
+              company: "Bluebeam",
+              subject: multiJobSubject,
+              receivedAt: multiJobReceivedAt,
+              lowSalary: false,
+              hybrid: false,
+              remote: true,
+              inOffice: false,
+              outOfState: false,
+              inStateTooFar: false,
+              ignoredTitle: false,
+              salary: "$133K - $176K/yr",
+              location: "Pasadena, CA",
+              blacklisted: false,
+            },
+          ]);
+        }),
+    );
+
+    /** A trimmed, redacted ZipRecruiter email about a single job */
+    const singleJob = `From: Phil @ ZipRecruiter <phil@ziprecruiter.com>
+To:  <seeker@example.com>
+Subject: Horizontal Talent is looking for candidates like you!
+Received: 2026-12-02T09:59:43.000Z
+
+ <https://www.ziprecruiter.com/km/REDACTED0?tsid=2>
+
+ Hi Job Seeker,
+
+ I recently found a Senior Associate, Full Stack Engineer job at Horizontal Talent for you! I think you'd be a great fit for it.
+
+ Senior Associate, Full Stack Engineer
+ <https://www.ziprecruiter.com/ekm/REDACTED1?tsid=2&auth_token=REDACTED>
+ * Horizontal Talent
+ * Los Angeles, CA • Hybrid
+ *
+$41 - $78/hr
+
+ *
+Full-time
+
+ * New
+
+ View Details  <https://www.ziprecruiter.com/ekm/REDACTED1?tsid=2&auth_token=REDACTED>
+
+ View More Jobs  <https://www.ziprecruiter.com/km/REDACTED2?tsid=2>
+
+ Phil
+`;
+
+    it.effect(
+      "should return the Parsed posting of an email about a single job",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(yield* parseZip(singleJob), [
+            {
+              title: "Senior Associate, Full Stack Engineer",
+              url: "https://www.ziprecruiter.com/ekm/REDACTED1?tsid=2&auth_token=REDACTED",
+              company: "Horizontal Talent",
+              subject: "Horizontal Talent is looking for candidates like you!",
+              receivedAt: "2026-12-02T09:59:43.000Z",
+              lowSalary: false,
+              hybrid: true,
+              remote: false,
+              inOffice: false,
+              outOfState: false,
+              inStateTooFar: false,
+              ignoredTitle: false,
+              salary: "$41 - $78/hr",
+              location: "Los Angeles, CA",
+              blacklisted: false,
+            },
+          ]);
+        }),
+    );
+
+    /**
+     * Builds a redacted ZipRecruiter email from its body lines
+     *
+     * @param lines - The lines of the email's body
+     * @returns The email
+     */
+    const zipEmail = (...lines: readonly string[]) =>
+      [
+        "From: ZipRecruiter <alerts@ziprecruiter.com>",
+        "Subject: Jobs for you",
+        "Received: 2026-12-02T16:04:14.000Z",
+        "",
+        ...lines,
+      ].join("\n");
+
+    /** The fields the edge case tests check of each Parsed posting */
+    const summary = (postings: Effect.Success<ReturnType<typeof parse>>) =>
+      postings.map(({ title, company, location, hybrid, remote, salary }) => ({
+        title,
+        company,
+        location,
+        hybrid,
+        remote,
+        salary,
+      }));
+
+    it.effect(
+      "should skip a title line whose next line is a bullet or has no details, and read the details without counts or missing parts",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parseZip(
+            zipEmail(
+              "Bulleted  <https://www.ziprecruiter.com/k/0>",
+              "  * Acme • Austin, TX",
+              "No details  <https://www.ziprecruiter.com/k/1>",
+              "Acme",
+              "With counts  <https://www.ziprecruiter.com/k/2>",
+              "",
+              "  Acme • Los Angeles, CA +2 • Hybrid +1 • Extra",
+              "Company only  <https://www.ziprecruiter.com/k/3>",
+              "Acme • ",
+              "Empty location  <https://www.ziprecruiter.com/k/4>",
+              "Acme •  • Remote",
+              "Last line  <https://www.ziprecruiter.com/k/5>",
+            ),
+          );
+
+          assert.deepStrictEqual(summary(postings), [
+            {
+              title: "With counts",
+              company: "Acme",
+              location: "Los Angeles, CA",
+              hybrid: true,
+              remote: false,
+              salary: undefined,
+            },
+            {
+              title: "Company only",
+              company: "Acme •",
+              location: "Unspecified",
+              hybrid: false,
+              remote: false,
+              salary: undefined,
+            },
+            {
+              title: "Empty location",
+              company: "Acme",
+              location: "Unspecified",
+              hybrid: false,
+              remote: true,
+              salary: undefined,
+            },
+          ]);
+        }),
+    );
+
+    it.effect(
+      "should take the first salary line after the details and stop at the next title line",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parseZip(
+            zipEmail(
+              "First  <https://www.ziprecruiter.com/k/0>",
+              "Acme • Austin, TX",
+              "Estimated Pay",
+              "  $120K - $150K/yr  ",
+              "$1/hr",
+              "Second  <https://www.ziprecruiter.com/k/1>",
+              "Acme • Austin, TX",
+              "1-Click Apply  <https://www.ziprecruiter.com/k/2>",
+              "$90K/yr",
+            ),
+          );
+
+          assert.deepStrictEqual(
+            postings.map(({ salary }) => salary),
+            ["$120K - $150K/yr", undefined],
+          );
+        }),
+    );
+
+    it.effect(
+      "should read a single job's salary past later link lines, and keep counts and extra parts in its details",
+      () =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseZip(
+            zipEmail(
+              "  Engineer  ",
+              "<https://www.ziprecruiter.com/k/0>",
+              "",
+              "* Acme",
+              "Austin, TX  • On-site +1 • Full-time",
+              " <https://www.ziprecruiter.com/k/1>",
+              "$60/hr",
+            ),
+          );
+
+          assert.deepStrictEqual(
+            summary(posting === undefined ? [] : [posting]),
+            [
+              {
+                title: "Engineer",
+                company: "Acme",
+                location: "Austin, TX ",
+                hybrid: false,
+                remote: false,
+                salary: "$60/hr",
+              },
+            ],
+          );
+          assert.isFalse(posting?.inOffice);
+        }),
+    );
+
+    it.effect(
+      "should skip a link line without a title above it, a company line or a details line, and say Unspecified for a single job without a location",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parseZip(
+            zipEmail(
+              "<https://www.ziprecruiter.com/k/0>",
+              "* Acme",
+              "* Austin, TX",
+              "No company",
+              "<https://www.ziprecruiter.com/k/1>",
+              "  *Acme",
+              "No location",
+              "<https://www.ziprecruiter.com/k/2>",
+              "*  Acme  ",
+              "*",
+              "No details",
+              "<https://www.ziprecruiter.com/k/3>",
+              "* Acme",
+            ),
+          );
+
+          assert.deepStrictEqual(summary(postings), [
+            {
+              title: "No location",
+              company: "Acme",
+              location: "Unspecified",
+              hybrid: false,
+              remote: false,
+              salary: undefined,
+            },
+          ]);
+        }),
+    );
+  });
+
+  describe("preference flags", () => {
+    /**
+     * Parses a LinkedIn email with one job card under some parsing rules
+     *
+     * @param card - The lines of the card, above its `View job:` line
+     * @param overrides - The parsing rules that differ from {@link rules}
+     * @returns The card's Parsed posting
+     */
+    const parseCard = (
+      card: readonly string[],
+      overrides: Partial<ParsingRules> = {},
+    ) =>
+      parseJobPostingEmail(
+        linkedInPath,
+        linkedInEmail(card),
+        { ...rules, ...overrides },
+        [],
+      ).pipe(Effect.map(([posting]) => posting));
+
+    const minimumSalary = { hourly: 60, yearly: 180_000 };
+
+    it.effect.each([
+      { salary: "$150K - $170K/yr", lowSalary: true },
+      { salary: "$150K - $180K/yr", lowSalary: false },
+      { salary: "$150K - $200K/yr", lowSalary: false },
+      { salary: "$179,999", lowSalary: true },
+      { salary: "$232-292k", lowSalary: false },
+      { salary: "$150-170k", lowSalary: true },
+      { salary: "$0.1M", lowSalary: true },
+      { salary: "$1M", lowSalary: false },
+      { salary: "$59.50/hr", lowSalary: true },
+      { salary: "$55 - $60/hr", lowSalary: false },
+      { salary: "$100/yr", lowSalary: true },
+    ])(
+      "should set lowSalary to $lowSalary for $salary",
+      ({ salary, lowSalary }) =>
+        Effect.gen(function* () {
+          const posting = yield* parseCard(
+            ["Engineer", "Acme", "Austin, TX", salary],
+            { minimumSalary },
+          );
+
+          assert.strictEqual(posting?.lowSalary, lowSalary);
+        }),
+    );
+
+    it.effect("should not set lowSalary without a salary", () =>
+      Effect.gen(function* () {
+        const posting = yield* parseCard(["Engineer", "Acme", "Austin, TX"], {
+          minimumSalary,
+        });
+
+        assert.isFalse(posting?.lowSalary);
+      }),
+    );
+
+    it.effect.each([
+      { location: "Austin, TX", outOfState: true },
+      { location: "Portland, or", outOfState: true },
+      { location: "Hartford, Connecticut", outOfState: true },
+      { location: "Austin, TX (Hybrid)", outOfState: true },
+      { location: "Washington, DC", outOfState: true },
+      { location: "Los Angeles, CA", outOfState: false },
+      { location: "Los Angeles, CA (Remote)", outOfState: false },
+      { location: "Burbank, California, United States", outOfState: false },
+      { location: "Austin, TX, CA", outOfState: false },
+      { location: "United States", outOfState: false },
+      { location: "Remote", outOfState: false },
+    ])(
+      "should set outOfState to $outOfState for $location",
+      ({ location, outOfState }) =>
+        Effect.gen(function* () {
+          const posting = yield* parseCard(["Engineer", "Acme", location]);
+
+          assert.strictEqual(posting?.outOfState, outOfState);
+        }),
+    );
+
+    it.effect("should not set outOfState without a location", () =>
+      Effect.gen(function* () {
+        const posting = yield* parseCard(["Engineer", "Acme"]);
+
+        assert.isFalse(posting?.outOfState);
+      }),
+    );
+
+    const inStateTooFar = [" San Diego ", "SACRAMENTO", " ", ""];
+
+    it.effect.each([
+      { location: "San Diego, CA", tooFar: true },
+      { location: "sacramento, California (Hybrid)", tooFar: true },
+      { location: "San Diego", tooFar: true },
+      { location: "San Diego, Somewhere", tooFar: true },
+      { location: "San Diego, TX", tooFar: false },
+      { location: "Los Angeles, CA", tooFar: false },
+      { location: "North San Diego, CA", tooFar: false },
+    ])(
+      "should set inStateTooFar to $tooFar for $location",
+      ({ location, tooFar }) =>
+        Effect.gen(function* () {
+          const posting = yield* parseCard(["Engineer", "Acme", location], {
+            inStateTooFar,
+          });
+
+          assert.strictEqual(posting?.inStateTooFar, tooFar);
+        }),
+    );
+
+    it.effect(
+      "should not set inStateTooFar without a location, even when a blank city is too far",
+      () =>
+        Effect.gen(function* () {
+          const posting = yield* parseCard(["Engineer", "Acme"], {
+            inStateTooFar,
+          });
+
+          assert.isFalse(posting?.inStateTooFar);
+        }),
+    );
+
+    it.effect.each([
+      { title: "Engineering Manager", ignored: true },
+      { title: "Principal ENGINEER", ignored: true },
+      { title: "Staff Software Engineer", ignored: false },
+    ])("should set ignoredTitle to $ignored for $title", ({ title, ignored }) =>
+      Effect.gen(function* () {
+        const posting = yield* parseCard([title, "Acme", "Austin, TX"], {
+          ignoredTitles: [" manager ", "Principal", " ", ""],
+        });
+
+        assert.strictEqual(posting?.ignoredTitle, ignored);
+      }),
     );
   });
 
@@ -1004,6 +1563,211 @@ Learn more
               "From: someone@example.com\nNot a header\nFrom: jobs-noreply@linkedin.com",
             ),
             [],
+          );
+        }),
+    );
+  });
+
+  describe("YC Work at a Startup", () => {
+    const workAtAStartupPath = FilePath.make("abc - YC startup jobs.txt");
+
+    /** A trimmed, redacted YC Work at a Startup Job posting email */
+    const workAtAStartupEmail = `From: Y Combinator <workatastartup@ycombinator.com>
+To:  <seeker@example.com>
+Subject: YC startup jobs for you: RevenueCat (S18), FluxCap (P26), and 8 more
+Received: 2026-11-27T23:46:57.000Z
+
+Hi, Job Seeker,
+
+Read the story: https://www.workatastartup.com/blog/REDACTED
+
+Here are some job opportunities that match your profile on YC's Work at a Startup:
+
+Senior Data Scientist, Product
+RevenueCat (S18)
+Build and grow your app business
+$220K / 
+https://www.workatastartup.com/jobs/119213
+
+Forward Deployed Engineer
+FirstWork (S24)
+Applied AI for workforce operations
+ / 
+https://www.workatastartup.com/jobs/122385
+
+Founding Engineer
+e2e (W26)
+the software verification layer for the agentic coding era
+LLMs / Android / iOS
+$80K - $150K / 0.50% - 1.50%
+https://www.workatastartup.com/jobs/121124
+
+
+478 new jobs have been posted on Work at a Startup since your last visit.
+View all jobs: https://www.workatastartup.com/jobs
+`;
+
+    const parseWorkAtAStartup = (text: string) =>
+      parseJobPostingEmail(workAtAStartupPath, text, rules, []);
+
+    /**
+     * Builds a redacted YC Work at a Startup email with one job card
+     *
+     * @param card - The lines of the card, above its job URL line
+     * @returns The email
+     */
+    const workAtAStartupCard = (...card: readonly string[]) =>
+      [
+        "From: Y Combinator <workatastartup@ycombinator.com>",
+        "Subject: YC startup jobs for you",
+        "Received: 2026-11-27T23:46:57.000Z",
+        "",
+        ...card,
+        "https://www.workatastartup.com/jobs/1",
+      ].join("\n");
+
+    it.effect(
+      "should read the title, the company without its batch and the salary above each job URL",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parseWorkAtAStartup(workAtAStartupEmail);
+
+          const shared = {
+            subject:
+              "YC startup jobs for you: RevenueCat (S18), FluxCap (P26), and 8 more",
+            receivedAt: "2026-11-27T23:46:57.000Z",
+            lowSalary: false,
+            hybrid: false,
+            remote: false,
+            inOffice: false,
+            outOfState: false,
+            inStateTooFar: false,
+            ignoredTitle: false,
+          };
+
+          assert.deepStrictEqual(postings, [
+            {
+              title: "Senior Data Scientist, Product",
+              url: "https://www.workatastartup.com/jobs/119213",
+              company: "RevenueCat",
+              ...shared,
+              salary: "$220K",
+              location: "Unspecified",
+              blacklisted: false,
+            },
+            {
+              title: "Forward Deployed Engineer",
+              url: "https://www.workatastartup.com/jobs/122385",
+              company: "FirstWork",
+              ...shared,
+              location: "Unspecified",
+              blacklisted: false,
+            },
+            {
+              title: "Founding Engineer",
+              url: "https://www.workatastartup.com/jobs/121124",
+              company: "e2e",
+              ...shared,
+              salary: "$80K - $150K",
+              location: "Unspecified",
+              blacklisted: false,
+            },
+          ]);
+        }),
+    );
+
+    it.effect.each([
+      { title: "Founding Engineer (remote)" },
+      { title: "Founding Engineer (Remote) " },
+    ])(
+      "should make the posting remote, located Remote, for the title $title",
+      ({ title }) =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseWorkAtAStartup(
+            workAtAStartupCard(title, "Acme (W22)", "$150K - $200K /"),
+          );
+
+          assert.deepStrictEqual(
+            posting && {
+              title: posting.title,
+              remote: posting.remote,
+              location: posting.location,
+            },
+            { title: title.trim(), remote: true, location: "Remote" },
+          );
+        }),
+    );
+
+    it.effect.each([
+      { line: "$220 - $285 / 0.10%", salary: "$220 - $285/hr" },
+      { line: "$85 /", salary: "$85/hr" },
+      { line: "$999.50 /", salary: "$999.50/hr" },
+      { line: "$1,000 /", salary: "$1,000" },
+      { line: "$ /", salary: "$" },
+      { line: "$500k /", salary: "$500k" },
+      { line: "$900 - $1.5M /", salary: "$900 - $1.5M" },
+      { line: "$150K - $200K / monthlyish", salary: "$150K - $200K" },
+      { line: "$150K - $200K / 1.00% - 5.00%", salary: "$150K - $200K" },
+    ])(
+      "should read the salary $salary from the pay line $line",
+      ({ line, salary }) =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseWorkAtAStartup(
+            workAtAStartupCard("Engineer", "Acme", "Tagline", line),
+          );
+
+          assert.strictEqual(posting?.salary, salary);
+        }),
+    );
+
+    it.effect.each([
+      { line: "$12K / monthly", reason: "monthly pay" },
+      {
+        line: "$12K / monthly-ish",
+        reason: "pay followed by the word monthly",
+      },
+      { line: "€50K - €80K /", reason: "pay in another currency" },
+      { line: "/", reason: "no pay" },
+      { line: "$150K", reason: "a last line without a slash" },
+      { line: "Rust/Go / TypeScript", reason: "a skills line" },
+    ])("should give no salary for $reason", ({ line }) =>
+      Effect.gen(function* () {
+        const [posting] = yield* parseWorkAtAStartup(
+          workAtAStartupCard("Engineer", "Acme", "Tagline", line),
+        );
+
+        assert.isDefined(posting);
+        assert.notProperty(posting, "salary");
+      }),
+    );
+
+    it.effect(
+      "should skip a job URL with fewer than two lines above it and keep a batch other than S, W, F or X",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parseWorkAtAStartup(
+            workAtAStartupCard(
+              "Lonely title",
+              "https://www.workatastartup.com/jobs/2",
+              "",
+              "Engineer",
+              "FluxCap (P26)",
+            ),
+          );
+
+          assert.deepStrictEqual(
+            postings.map(({ title, company, url }) => ({
+              title,
+              company,
+              url,
+            })),
+            [
+              {
+                title: "Engineer",
+                company: "FluxCap (P26)",
+                url: "https://www.workatastartup.com/jobs/1",
+              },
+            ],
           );
         }),
     );
