@@ -1,6 +1,7 @@
 import type { PostingContext } from "./build-parsed-posting.js";
 import type ParsedPosting from "./parsed-posting.js";
 import parseLinkedInEmail from "./parsers/parse-linkedin-email.js";
+import parseZipRecruiterEmail from "./parsers/parse-ziprecruiter-email.js";
 
 /**
  * Reads the Parsed postings of one sender's Job posting email
@@ -15,6 +16,7 @@ type SenderParser = (
  * the parser handles it. The first match wins.
  */
 const senderParsers: Readonly<Record<string, SenderParser>> = {
+  "ziprecruiter.com": parseZipRecruiterEmail,
   "linkedin.com": parseLinkedInEmail,
 };
 
