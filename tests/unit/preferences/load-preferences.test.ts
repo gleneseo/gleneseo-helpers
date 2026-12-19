@@ -39,7 +39,7 @@ describe("loadPreferences", () => {
           provideFileSystem(JSON.stringify(example)),
         );
 
-        assert.deepStrictEqual(preferences, example);
+        assert.deepStrictEqual<unknown>(preferences, example);
       }),
   );
 
