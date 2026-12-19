@@ -1,11 +1,6 @@
 import { Array, Option, Order, Record } from "effect";
 import type ParsingRules from "./parsing-rules.js";
-
-/**
- * One amount of a salary, with its optional multiplier suffix. Digits are
- * ASCII only, because JavaScript can't turn other digits into a number.
- */
-const salaryAmount = /\$?([0-9,]+(?:\.[0-9]+)?)([KkMm]?)/gu;
+import salaryAmount from "./salary-amount.js";
 
 /** What each multiplier suffix, lowercased, multiplies an amount by */
 const multipliers: Record<string, number> = { k: 1_000, m: 1_000_000 };

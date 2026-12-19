@@ -5,6 +5,7 @@ import buildParsedPosting, {
 import type ParsedPosting from "../parsed-posting.js";
 import { splitLines, strip } from "../python-strings.js";
 import matchGroup from "../match-group.js";
+import salaryAmount from "../salary-amount.js";
 
 // Every pattern carries the `u` flag, with `\p{Nd}` for Python's Unicode `\d`
 
@@ -26,9 +27,6 @@ const remoteLabel = /\s*\(remote\)\s*$/iu;
  */
 const payLine = /^(?<pay>[^/]*?)\s*\/\s*(?<period>monthly(?![\p{L}\p{N}_]))?/u;
 
-/** Each amount of a pay, such as `1,000` or `1.5` */
-const amount = /\$?([\p{Nd},]+(?:\.\p{Nd}+)?)[KkMm]?/gu;
-
 /**
  * Whether a pay is hourly: its largest amount is under 1,000 and it has no
  * K or M anywhere
@@ -39,7 +37,7 @@ const amount = /\$?([\p{Nd},]+(?:\.\p{Nd}+)?)[KkMm]?/gu;
 const isHourly = (pay: string) =>
   !/[KkMm]/u.test(pay) &&
   pipe(
-    Array.fromIterable(pay.matchAll(amount)),
+    Array.fromIterable(pay.matchAll(salaryAmount)),
     Array.map((match) => Number(match[1]?.replaceAll(",", ""))),
     Array.match({
       onEmpty: () => false,
