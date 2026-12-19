@@ -265,11 +265,11 @@ Each Parsed posting has these keys, always in this order. Non-ASCII text such as
 
 - `title`, `url` and `company`: as the email shows them
 - `subject` and `receivedAt`: the email's subject and received time
-- `lowSalary`: always `false` for now
+- `lowSalary`: whether the whole salary range is below `minimumSalary.hourly` for `/hr` pay, or `minimumSalary.yearly` otherwise. A range that reaches the minimum isn't low, and neither is a missing salary
 - `hybrid`, `remote` and `inOffice`: from a `(Hybrid)`, `(Remote)` or `(On-site)` label, or `remote` from the word "remote" in the location
-- `outOfState`: always `false` for now
-- `inStateTooFar`: always `false` for now
-- `ignoredTitle`: always `false` for now
+- `outOfState`: whether the location names a US state other than California: the last comma-separated part that is a two-letter code or a full state name, ignoring parentheses
+- `inStateTooFar`: whether a California or state-less location's city, the text before its first comma, is in `inStateTooFar`, ignoring case
+- `ignoredTitle`: whether the title contains any entry of `ignoredTitles`, ignoring case
 - `salary`: only when the email shows one
 - `location`: `Unspecified` when the email gives none. When it lists several, such as `Remote or Washington, USA`, one is chosen: a remote one, then a hybrid one in Los Angeles, then an in-office one in Los Angeles, otherwise the first one listed
 - `blacklisted`: always `false` for now
