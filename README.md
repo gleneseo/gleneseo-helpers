@@ -259,7 +259,18 @@ The email is routed by its sender, the `From` header of a `.txt` file, to the pa
 
 The Company names file is UTF-8 text with one company name per line and no header. Surrounding whitespace is trimmed and blank lines are skipped, and an empty file is accepted.
 
-Each Parsed posting has these keys, always in this order: `title`, `url`, `company`, `subject`, `receivedAt`, `lowSalary`, `hybrid`, `remote`, `inOffice`, `outOfState`, `inStateTooFar`, `ignoredTitle`, `salary` (only when the email shows one), `location` (`Unspecified` when the email gives none) and `blacklisted`. Non-ASCII text such as accented company names is printed as is. `hybrid`, `remote` and `inOffice` come from a `(Hybrid)`, `(Remote)` or `(On-site)` label, or `remote` comes from the word "remote" in the location. `lowSalary`, `outOfState`, `inStateTooFar`, `ignoredTitle` and `blacklisted` are not worked out yet and are always `false`.
+Each Parsed posting has these keys, always in this order. Non-ASCII text such as accented company names is printed as is.
+
+- `title`, `url` and `company`: as the email shows them
+- `subject` and `receivedAt`: the email's subject and received time
+- `lowSalary`: always `false` for now
+- `hybrid`, `remote` and `inOffice`: from a `(Hybrid)`, `(Remote)` or `(On-site)` label, or `remote` from the word "remote" in the location
+- `outOfState`: always `false` for now
+- `inStateTooFar`: always `false` for now
+- `ignoredTitle`: always `false` for now
+- `salary`: only when the email shows one
+- `location`: `Unspecified` when the email gives none
+- `blacklisted`: always `false` for now
 
 ```json
 [

@@ -65,7 +65,9 @@ const parseJobPostingEmail: (
       ),
     );
 
-    const { headers, body } = readEmail(text);
+    // Python reads text files with universal newlines, so every line ending
+    // becomes `\n` before the email is split
+    const { headers, body } = readEmail(text.replace(/\r\n?/gu, "\n"));
     const header = (name: string) => Option.fromNullishOr(headers.get(name));
     const sender = header("from");
 

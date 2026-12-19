@@ -17,7 +17,7 @@ const rules: ParsingRules = {
 
 const linkedInPath = FilePath.make("abc - LinkedIn.txt");
 
-/** A trimmed, redacted LinkedIn digest, before 2026-11 */
+/** A trimmed, redacted LinkedIn Job posting email, before 2026-11 */
 const withoutCountLine = `From: LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>
 To: Job Seeker <seeker@example.com>
 Subject: You may be a fit for CVS Health’s Senior Software Development Engineer role - Actively recruiting
@@ -84,11 +84,11 @@ const withoutCountLinePostings = [
 ];
 
 /**
- * The same digest since 2026-11, with a count line under the
+ * The same email since 2026-11, with a count line under the
  * `Your job alert for` header
  *
  * @param count - The count line
- * @returns The digest
+ * @returns The email
  */
 const withCountLine = (count: string) =>
   withoutCountLine.replace(
@@ -209,6 +209,19 @@ describe("parseJobPostingEmail", () => {
           withoutCountLinePostings,
         );
       }),
+    );
+
+    it.effect(
+      "should read an email with Windows or old Mac line endings like one with Unix line endings",
+      () =>
+        Effect.gen(function* () {
+          for (const lineEnding of ["\r\n", "\r"]) {
+            assert.deepStrictEqual(
+              yield* parse(withoutCountLine.replaceAll("\n", lineEnding)),
+              withoutCountLinePostings,
+            );
+          }
+        }),
     );
 
     it.effect.each([
