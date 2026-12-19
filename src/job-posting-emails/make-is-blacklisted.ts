@@ -1,3 +1,4 @@
+import { Array } from "effect";
 import type ParsingRules from "./parsing-rules.js";
 import { collapseWhitespace } from "./python-strings.js";
 
@@ -25,7 +26,11 @@ const expandNames = (
 ): ReadonlySet<string> => {
   const expanded = new Set([
     ...names,
-    ...groups.filter((group) => group.some((name) => names.has(name))).flat(),
+    ...Array.flatten(
+      Array.filter(groups, (group) =>
+        Array.some(group, (name) => names.has(name)),
+      ),
+    ),
   ]);
   return expanded.size === names.size ? names : expandNames(expanded, groups);
 };
@@ -44,9 +49,9 @@ const makeIsBlacklisted: (
   companyNames: readonly string[],
 ) => (company: string) => boolean = ({ blacklist, aliases }, companyNames) => {
   const names = expandNames(
-    new Set([...blacklist, ...companyNames].map(normalizeCompany)),
-    aliases.map((group) =>
-      [group.name, ...group.aliases].map(normalizeCompany),
+    new Set(Array.map([...blacklist, ...companyNames], normalizeCompany)),
+    Array.map(aliases, (group) =>
+      Array.map([group.name, ...group.aliases], normalizeCompany),
     ),
   );
   return (company) => names.has(normalizeCompany(company));

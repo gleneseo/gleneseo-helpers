@@ -1,6 +1,6 @@
-import { Array, Option, Order } from "effect";
+import { Array, Option, Order, pipe } from "effect";
 import { wholeWord } from "./python-strings.js";
-import workplaceFlag from "./workplace-flag.js";
+import workplaceFlag, { type WorkplaceFlag } from "./workplace-flag.js";
 
 /** One of several locations a job card lists, with its workplace label */
 interface LocationOption {
@@ -9,6 +9,19 @@ interface LocationOption {
   /** The option's workplace label (e.g. `Hybrid`), if it gives one */
   readonly workplace: Option.Option<string>;
 }
+
+/**
+ * The rank of an option with each workplace flag, when it is remote or in Los
+ * Angeles
+ */
+const flagRanks: Readonly<Record<WorkplaceFlag, number>> = {
+  remote: 0,
+  hybrid: 1,
+  inOffice: 2,
+};
+
+/** The rank of every other option */
+const OTHER_RANK = 3;
 
 /** The preferred city, as a whole word in any case */
 const losAngeles = wholeWord("Los Angeles");
@@ -20,21 +33,19 @@ const losAngeles = wholeWord("Los Angeles");
  * @param option - The option
  * @returns The option's rank, from 0 to 3
  */
-const rank = ({ location, workplace }: LocationOption): number => {
-  const flag = Option.getOrUndefined(workplaceFlag(workplace, location));
-  const inLosAngeles = Option.exists(location, (text) => losAngeles.test(text));
-
-  if (flag === "remote") {
-    return 0;
-  }
-  if (flag === "hybrid" && inLosAngeles) {
-    return 1;
-  }
-  if (flag === "inOffice" && inLosAngeles) {
-    return 2;
-  }
-  return 3;
-};
+const rank = ({ location, workplace }: LocationOption): number =>
+  pipe(
+    workplaceFlag(workplace, location),
+    Option.filter(
+      (flag) =>
+        flag === "remote" ||
+        Option.exists(location, (text) => losAngeles.test(text)),
+    ),
+    Option.match({
+      onNone: () => OTHER_RANK,
+      onSome: (flag) => flagRanks[flag],
+    }),
+  );
 
 /**
  * Chooses among the several locations a job card lists: a remote one, then a

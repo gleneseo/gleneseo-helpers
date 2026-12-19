@@ -77,39 +77,43 @@ const parseBuiltInEmail = (
   context: PostingContext,
 ): readonly ParsedPosting[] =>
   Array.getSomes(
-    Array.map(collectJobLinks(body), ({ url, texts }) => {
-      const [company, title, ...pieces] = texts;
-      if (company === undefined || title === undefined) {
-        return Option.none();
-      }
-
-      const salary = Array.findFirst(pieces, (piece) => piece.startsWith("$"));
-      const rest = Array.filter(
-        pieces,
-        (piece) => !Option.contains(salary, piece),
-      );
-      const location = Array.get(rest, 1);
-      const chosen = chooseOption(
-        Option.match(Array.head(rest), {
-          onNone: () => [{ location, workplace: Option.none<string>() }],
-          onSome: (workplace) =>
-            Array.map(splitAlternatives(workplace), (option) => ({
-              location,
-              workplace: Option.some(option),
-            })),
+    Array.map(collectJobLinks(body), ({ url, texts }) =>
+      Option.map(
+        Option.all({
+          company: Array.get(texts, 0),
+          title: Array.get(texts, 1),
         }),
-      );
+        ({ company, title }) => {
+          const pieces = Array.drop(texts, 2);
+          const salary = Array.findFirst(pieces, (piece) =>
+            piece.startsWith("$"),
+          );
+          const rest = Array.filter(
+            pieces,
+            (piece) => !Option.contains(salary, piece),
+          );
+          const location = Array.get(rest, 1);
+          const chosen = chooseOption(
+            Option.match(Array.head(rest), {
+              onNone: () => [{ location, workplace: Option.none<string>() }],
+              onSome: (workplace) =>
+                Array.map(splitAlternatives(workplace), (option) => ({
+                  location,
+                  workplace: Option.some(option),
+                })),
+            }),
+          );
 
-      return Option.some(
-        buildParsedPosting(context, {
-          title,
-          url,
-          company,
-          ...chosen,
-          salary,
-        }),
-      );
-    }),
+          return buildParsedPosting(context, {
+            title,
+            url,
+            company,
+            ...chosen,
+            salary,
+          });
+        },
+      ),
+    ),
   );
 
 export default parseBuiltInEmail;

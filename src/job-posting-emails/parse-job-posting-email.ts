@@ -1,6 +1,7 @@
-import { Array, DateTime, Effect, Option, pipe, Record } from "effect";
+import { Array, DateTime, Effect, Option, pipe, Record, String } from "effect";
 import type FilePath from "../helpers/file-path.js";
 import type { EmailParts } from "./email-parts.js";
+import matchGroup from "./match-group.js";
 import makeIsBlacklisted from "./make-is-blacklisted.js";
 import type ParsedPosting from "./parsed-posting.js";
 import type ParsingRules from "./parsing-rules.js";
@@ -31,16 +32,12 @@ const emailReaders: Readonly<Record<string, (file: EmailFile) => EmailParts>> =
   };
 
 /**
- * The extension of a file name, as Python's `Path.suffix` gives it
- *
- * @param name - The file name, without its folder
- * @returns The extension with its dot (e.g. `.txt`), or an empty string when
- * the name has none
+ * The extension of a file name with its dot (e.g. `.txt`), as Python's
+ * `Path.suffix` gives it: none for a name starting with its only dot or
+ * ending with a dot. Node's `path.extname`, behind Effect's `Path`, gives `.`
+ * for a name ending with a dot, so it doesn't fit.
  */
-const extensionOf = (name: string) => {
-  const dot = name.lastIndexOf(".");
-  return dot <= 0 || dot === name.length - 1 ? "" : name.slice(dot);
-};
+const extensionOf = matchGroup(/^[^]+(?<extension>\.[^.]+)$/u, "extension");
 
 /**
  * Parses one Job posting email into its Parsed postings, routing it to its
@@ -69,8 +66,8 @@ const parseJobPostingEmail: (
   UnsupportedEmailFileTypeError | UnknownSenderError
 > = Effect.fn("parse-job-posting-email")(
   function* (path, text, rules, companyNames) {
-    const name = path.slice(path.lastIndexOf("/") + 1);
-    const extension = extensionOf(name);
+    const name = Array.lastNonEmpty(String.split(path, "/"));
+    const extension = Option.getOrElse(extensionOf(name), () => "");
 
     const readEmail = yield* Record.get(emailReaders, extension).pipe(
       Effect.fromOption,
@@ -83,7 +80,7 @@ const parseJobPostingEmail: (
       // Python reads text files with universal newlines, so every line ending
       // becomes `\n` before the email is split
       text: text.replace(/\r\n?/gu, "\n"),
-      fileName: name.slice(0, name.length - extension.length),
+      fileName: String.takeLeft(name, name.length - extension.length),
       now: DateTime.formatIso(yield* DateTime.now),
     });
     const header = (key: string) => Option.fromNullishOr(headers.get(key));

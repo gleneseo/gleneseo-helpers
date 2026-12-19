@@ -130,21 +130,21 @@ const readTitleAndCompany = (
   lines: readonly string[],
   index: number,
   head: string,
-): Option.Option<{ readonly title: string; readonly company: string }> => {
-  const gap = titleGap.exec(head);
-  if (gap !== null) {
-    return Option.some({
-      title: head.slice(0, gap.index),
-      company: head.slice(gap.index + gap[0].length),
-    });
-  }
-  return pipe(
-    Array.take(lines, index),
-    Array.map(strip),
-    Array.findLast((above) => above !== "" && !above.startsWith("<")),
-    Option.map((title) => ({ title, company: head })),
-  );
-};
+): Option.Option<{ readonly title: string; readonly company: string }> =>
+  Option.match(Option.fromNullishOr(titleGap.exec(head)), {
+    onSome: (gap) =>
+      Option.some({
+        title: head.slice(0, gap.index),
+        company: head.slice(gap.index + gap[0].length),
+      }),
+    onNone: () =>
+      pipe(
+        Array.take(lines, index),
+        Array.map(strip),
+        Array.findLast((above) => above !== "" && !above.startsWith("<")),
+        Option.map((title) => ({ title, company: head })),
+      ),
+  });
 
 /**
  * Reads the Parsed postings of a Wellfound Job posting email: each company
