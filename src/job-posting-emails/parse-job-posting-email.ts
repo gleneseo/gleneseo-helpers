@@ -40,6 +40,44 @@ const emailReaders: Readonly<Record<string, (file: EmailFile) => EmailParts>> =
  */
 const extensionOf = matchGroup(/^[^]+(?<extension>\.[^.]+)$/u, "extension");
 
+/** An email file's supported type, as {@link checkEmailFileType} finds it */
+interface EmailFileType {
+  /** The email file's name without its folder and extension */
+  readonly fileName: string;
+  /** The email file's extension, `.txt` or `.html` */
+  readonly extension: string;
+  /** How the email file is split into headers and body */
+  readonly readEmail: (file: EmailFile) => EmailParts;
+}
+
+/**
+ * Checks that an email file's extension is a supported one, `.txt` or
+ * `.html`, before anything reads the file, as job-tracking does
+ *
+ * @param path - The path of the email file
+ * @returns An effect that resolves to the file's type, or fails with
+ * {@link UnsupportedEmailFileTypeError} when the file is neither `.txt` nor
+ * `.html`
+ */
+const checkEmailFileType = (
+  path: typeof FilePath.Type,
+): Effect.Effect<EmailFileType, UnsupportedEmailFileTypeError> => {
+  const name = Array.lastNonEmpty(String.split(path, "/"));
+  const extension = Option.getOrElse(extensionOf(name), () => "");
+
+  return Record.get(emailReaders, extension).pipe(
+    Effect.fromOption,
+    Effect.mapBoth({
+      onFailure: () => new UnsupportedEmailFileTypeError({ path, extension }),
+      onSuccess: (readEmail) => ({
+        fileName: String.takeLeft(name, name.length - extension.length),
+        extension,
+        readEmail,
+      }),
+    }),
+  );
+};
+
 /**
  * Parses one Job posting email into its Parsed postings, routing it to its
  * sender's parser by the email's `From` header, or for an `.html` email
@@ -67,21 +105,13 @@ const parseJobPostingEmail: (
   UnsupportedEmailFileTypeError | UnknownSenderError
 > = Effect.fn("parse-job-posting-email")(
   function* (path, text, rules, companyNames) {
-    const name = Array.lastNonEmpty(String.split(path, "/"));
-    const extension = Option.getOrElse(extensionOf(name), () => "");
-
-    const readEmail = yield* Record.get(emailReaders, extension).pipe(
-      Effect.fromOption,
-      Effect.mapError(
-        () => new UnsupportedEmailFileTypeError({ path, extension }),
-      ),
-    );
+    const { fileName, extension, readEmail } = yield* checkEmailFileType(path);
 
     const { headers, body } = readEmail({
       // Python reads text files with universal newlines, so every line ending
       // becomes `\n` before the email is split
       text: text.replace(/\r\n?/gu, "\n"),
-      fileName: String.takeLeft(name, name.length - extension.length),
+      fileName,
       now: DateTime.formatIso(yield* DateTime.now),
     });
     const header = (key: string) => Option.fromNullishOr(headers.get(key));
@@ -116,4 +146,5 @@ const parseJobPostingEmail: (
   },
 );
 
+export { checkEmailFileType };
 export default parseJobPostingEmail;

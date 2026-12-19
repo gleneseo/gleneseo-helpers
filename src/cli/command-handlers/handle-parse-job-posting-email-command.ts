@@ -7,7 +7,9 @@ import FilePath from "../../helpers/file-path.js";
 import CompanyNamesFileReadError from "../../job-posting-emails/company-names-file-read-error.js";
 import EmailFileReadError from "../../job-posting-emails/email-file-read-error.js";
 import loadCompanyNames from "../../job-posting-emails/load-company-names.js";
-import parseJobPostingEmail from "../../job-posting-emails/parse-job-posting-email.js";
+import parseJobPostingEmail, {
+  checkEmailFileType,
+} from "../../job-posting-emails/parse-job-posting-email.js";
 import ParsedPostingSchemaError from "../../job-posting-emails/parsed-posting-schema-error.js";
 import UnknownSenderError from "../../job-posting-emails/unknown-sender-error.js";
 import UnsupportedEmailFileTypeError from "../../job-posting-emails/unsupported-email-file-type-error.js";
@@ -71,6 +73,9 @@ const handleParseJobPostingEmailCommand: (
     const preferences = yield* loadPreferences(preferencesPath);
     const companyNames = yield* loadCompanyNames(companyNamesPath);
 
+    // An unsupported file type fails before the file is read, as job-tracking
+    // does
+    yield* checkEmailFileType(emailPath);
     const text = yield* fileSystem
       .readFileString(emailPath)
       .pipe(

@@ -344,6 +344,19 @@ describe("handleParseJobPostingEmailCommand", () => {
       }),
   );
 
+  it.effect(
+    "should fail with UnsupportedEmailFileTypeError when the email file has an unsupported type and cannot be read",
+    () =>
+      Effect.gen(function* () {
+        const email = FilePath.make("/emails/abc - Software Engineer.eml");
+
+        const failure = yield* run({}, false, email).pipe(Effect.flip);
+
+        expect(failure).toBeInstanceOf(UnsupportedEmailFileTypeError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(81);
+      }),
+  );
+
   it.effect.each([
     {
       name: "a sender no parser handles",
