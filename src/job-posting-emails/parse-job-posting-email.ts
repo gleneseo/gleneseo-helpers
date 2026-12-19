@@ -1,43 +1,56 @@
-import { Array, Effect, Option, pipe, Record } from "effect";
+import { Array, DateTime, Effect, Option, pipe, Record } from "effect";
 import type FilePath from "../helpers/file-path.js";
 import type { EmailParts } from "./email-parts.js";
 import makeIsBlacklisted from "./make-is-blacklisted.js";
 import type ParsedPosting from "./parsed-posting.js";
 import type ParsingRules from "./parsing-rules.js";
+import readHtmlEmail from "./read-html-email.js";
 import readTextEmail from "./read-text-email.js";
 import senderParsers from "./sender-parsers.js";
 import UnknownSenderError from "./unknown-sender-error.js";
 import UnsupportedEmailFileTypeError from "./unsupported-email-file-type-error.js";
 
-/**
- * How each supported file type is split into headers and body, keyed by its
- * extension. An `.html` email's headers are not read yet, so its sender is
- * always unknown.
- */
-const emailReaders: Readonly<Record<string, (text: string) => EmailParts>> = {
-  ".txt": readTextEmail,
-  ".html": (text) => ({ headers: new Map(), body: text }),
-};
+/** The email file a reader splits, and the time it is read at */
+interface EmailFile {
+  /** The email file's contents */
+  readonly text: string;
+  /** The email file's name without its extension */
+  readonly fileName: string;
+  /** The current time as an ISO string */
+  readonly now: string;
+}
 
 /**
- * The extension of a path's last segment, as Python's `Path.suffix` gives it
- *
- * @param path - The path
- * @returns The extension with its dot (e.g. `.txt`), or an empty string when
- * the last segment has none
+ * How each supported file type is split into headers and body, keyed by its
+ * extension
  */
-const extensionOf = (path: string) => {
-  const name = path.slice(path.lastIndexOf("/") + 1);
+const emailReaders: Readonly<Record<string, (file: EmailFile) => EmailParts>> =
+  {
+    ".txt": ({ text }) => readTextEmail(text),
+    ".html": ({ text, fileName, now }) => readHtmlEmail(text, fileName, now),
+  };
+
+/**
+ * The extension of a file name, as Python's `Path.suffix` gives it
+ *
+ * @param name - The file name, without its folder
+ * @returns The extension with its dot (e.g. `.txt`), or an empty string when
+ * the name has none
+ */
+const extensionOf = (name: string) => {
   const dot = name.lastIndexOf(".");
   return dot <= 0 || dot === name.length - 1 ? "" : name.slice(dot);
 };
 
 /**
  * Parses one Job posting email into its Parsed postings, routing it to its
- * sender's parser by the email's `From` header. Does no I/O.
+ * sender's parser by the email's `From` header, or for an `.html` email
+ * without one, to the Built In parser when it has Built In links. Does no
+ * I/O; an `.html` email without a `Received` comment takes the current time
+ * from the `Clock`.
  *
  * @param path - The path of the email file, whose extension says how its
- * headers are read
+ * headers are read, and whose name stands in for a missing subject
  * @param text - The email file's contents
  * @param rules - The parts of the Preferences file that set the flags
  * @param companyNames - The names in the Company names file
@@ -56,7 +69,8 @@ const parseJobPostingEmail: (
   UnsupportedEmailFileTypeError | UnknownSenderError
 > = Effect.fn("parse-job-posting-email")(
   function* (path, text, rules, companyNames) {
-    const extension = extensionOf(path);
+    const name = path.slice(path.lastIndexOf("/") + 1);
+    const extension = extensionOf(name);
 
     const readEmail = yield* Record.get(emailReaders, extension).pipe(
       Effect.fromOption,
@@ -65,16 +79,30 @@ const parseJobPostingEmail: (
       ),
     );
 
-    // Python reads text files with universal newlines, so every line ending
-    // becomes `\n` before the email is split
-    const { headers, body } = readEmail(text.replace(/\r\n?/gu, "\n"));
-    const header = (name: string) => Option.fromNullishOr(headers.get(name));
+    const { headers, body } = readEmail({
+      // Python reads text files with universal newlines, so every line ending
+      // becomes `\n` before the email is split
+      text: text.replace(/\r\n?/gu, "\n"),
+      fileName: name.slice(0, name.length - extension.length),
+      now: DateTime.formatIso(yield* DateTime.now),
+    });
+    const header = (key: string) => Option.fromNullishOr(headers.get(key));
     const sender = header("from");
+    // An HTML email without a `From` comment is still recognized by its
+    // Built In links
+    const routedSender = Option.orElse(sender, () =>
+      Option.liftPredicate(
+        "builtin.com",
+        () => extension === ".html" && body.includes("builtin.com"),
+      ),
+    );
 
     const parse = yield* pipe(
       Record.toEntries(senderParsers),
       Array.findFirst(([domain]) =>
-        Option.exists(sender, (from) => from.toLowerCase().includes(domain)),
+        Option.exists(routedSender, (from) =>
+          from.toLowerCase().includes(domain),
+        ),
       ),
       Option.map(([, parser]) => parser),
       Effect.fromOption,

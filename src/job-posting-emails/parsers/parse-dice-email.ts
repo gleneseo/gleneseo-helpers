@@ -1,10 +1,11 @@
-import { Array, Option, pipe, String } from "effect";
+import { Array, Option, pipe } from "effect";
 import chooseOption from "../choose-option.js";
 import buildParsedPosting, {
   type PostingContext,
 } from "../build-parsed-posting.js";
 import matchGroup from "../match-group.js";
 import type ParsedPosting from "../parsed-posting.js";
+import splitAlternatives from "../split-alternatives.js";
 import { PYTHON_WHITESPACE, splitLines, strip } from "../python-strings.js";
 
 /** A line that holds only a Dice job URL in angle brackets */
@@ -15,22 +16,6 @@ const jobUrl = matchGroup(
   ),
   "url",
 );
-
-/** The `or` or `and` between the alternatives of a location */
-const alternativeSeparator = new RegExp(
-  `[${PYTHON_WHITESPACE}]+(?:or|and)[${PYTHON_WHITESPACE}]+`,
-  "iu",
-);
-
-/**
- * Splits a location listing alternatives (e.g. `Remote or Washington, USA`)
- * into its options
- *
- * @param location - The location
- * @returns The options, in the order the location lists them
- */
-const splitAlternatives = (location: string) =>
-  String.split(location, alternativeSeparator);
 
 /**
  * The index of the first line from a start index that isn't blank

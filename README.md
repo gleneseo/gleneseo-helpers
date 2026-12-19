@@ -253,10 +253,13 @@ The three paths are required positional arguments, in this order. Each must name
 | `company-names-file` | The path to the Company names file: one company name per line                        | —       |
 | `--quiet`, `-q`      | Suppress the banner and status messages                                              | `false` |
 
-The email is routed by its sender, the `From` header of a `.txt` file, to the parser of the first job site whose domain the sender contains:
+The email is routed by its sender, the `From` header of a `.txt` file or the `From` comment of an `.html` file, to the parser of the first job site whose domain the sender contains:
 
 - LinkedIn (`linkedin.com`)
 - Dice (`dice.com`)
+- Built In (`builtin.com`)
+
+An `.html` file's headers are only the comments at its top, as `gmail` writes them; comments inside the email's own HTML are ignored. An `.html` file without a `From` comment goes to the Built In parser when it contains `builtin.com`. Without a `Subject` comment, the subject is the file name without its extension and its `<Gmail message ID> - ` prefix; without a `Received` comment, the received time is the current time.
 
 The Company names file is UTF-8 text with one company name per line and no header. Surrounding whitespace is trimmed and blank lines are skipped, and an empty file is accepted.
 

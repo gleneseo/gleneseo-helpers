@@ -123,6 +123,32 @@ describe("handleParseJobPostingEmailCommand", () => {
       }),
   );
 
+  it.effect(
+    "should print the Parsed postings of a Built In HTML email saved by the gmail Helper",
+    () =>
+      Effect.gen(function* () {
+        const htmlPath = FilePath.make(
+          "/emails/19a1b2c3 - Jobs - - - today.html",
+        );
+
+        yield* run(
+          {
+            [htmlPath]:
+              "\ufeff<!-- From: Built In <support@builtin.com> -->\n" +
+              "<!-- Subject: Jobs - - - today -->\n" +
+              "<!-- Received: 2026-11-17T10:00:00.000Z -->\n" +
+              '<html><body><a href="https://builtin.com/job/engineer/1"><p>Globex</p><p>Engineer</p><p>$150K</p><p>Remote</p><p>Los Angeles, CA</p></a></body></html>',
+          },
+          false,
+          htmlPath,
+        );
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          '[{"title":"Engineer","url":"https://builtin.com/job/engineer/1","company":"Globex","subject":"Jobs --- today","receivedAt":"2026-11-17T10:00:00.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$150K","location":"Los Angeles, CA","blacklisted":false}]',
+        ]);
+      }),
+  );
+
   it.effect("should name a single Parsed posting in the status message", () =>
     Effect.gen(function* () {
       yield* run({

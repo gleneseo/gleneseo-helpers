@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
+import { TestClock } from "effect/testing";
 import parseJobPostingEmail from "../../../src/job-posting-emails/parse-job-posting-email.js";
 import type ParsingRules from "../../../src/job-posting-emails/parsing-rules.js";
 import FilePath from "../../../src/helpers/file-path.js";
@@ -273,6 +274,92 @@ const dicePosting = ({
 });
 
 const parseDice = (text: string) => parse(text, dicePath);
+
+const builtInPath = FilePath.make("/emails/abc123 - subject.html");
+
+/** A redacted Built In email body with one job card */
+const builtInBody =
+  '<html><body><a href="https://builtin.com/job/engineer/1">' +
+  "<p>Acme</p><p>Engineer</p><p>Remote</p><p>Los Angeles, CA</p></a></body></html>";
+
+/** The headers of a Built In email, as the gmail Helper writes them */
+const builtInHeaders = {
+  From: "Built In <jobs@builtin.com>",
+  Received: "2026-11-17T10:00:00.000Z",
+};
+
+/**
+ * Builds an HTML Job posting email the way the gmail Helper writes it: a
+ * byte order mark, then each header as a comment
+ *
+ * @param headers - Each header's value, with any hyphen separation already
+ * applied
+ * @param body - The email's own HTML
+ * @returns The email
+ */
+const htmlEmail = (
+  headers: Readonly<Record<string, string>>,
+  body = builtInBody,
+) =>
+  "\ufeff" +
+  Object.entries(headers)
+    .map(([name, value]) => `<!-- ${name}: ${value} -->\n`)
+    .join("") +
+  body;
+
+const parseHtml = (text: string, path = builtInPath) => parse(text, path);
+
+/**
+ * Builds the Built In email of one job card from its HTML
+ *
+ * @param card - The job card's HTML, links included
+ * @returns The email
+ */
+const builtInCards = (card: string) =>
+  htmlEmail(builtInHeaders, `<html><body>${card}</body></html>`);
+
+/**
+ * Builds the Parsed posting of a Built In job card that sets no flag
+ * besides the workplace ones
+ *
+ * @param card - The posting's own fields and flags
+ * @returns The Parsed posting
+ */
+const builtInPosting = ({
+  title = "Engineer",
+  url = "https://builtin.com/job/engineer/1",
+  company = "Acme",
+  location = "Los Angeles, CA",
+  salary,
+  hybrid = false,
+  remote = false,
+  inOffice = false,
+}: {
+  readonly title?: string;
+  readonly url?: string;
+  readonly company?: string;
+  readonly location?: string;
+  readonly salary?: string;
+  readonly hybrid?: boolean;
+  readonly remote?: boolean;
+  readonly inOffice?: boolean;
+}) => ({
+  title,
+  url,
+  company,
+  subject: "subject",
+  receivedAt: "2026-11-17T10:00:00.000Z",
+  lowSalary: false,
+  hybrid,
+  remote,
+  inOffice,
+  outOfState: false,
+  inStateTooFar: false,
+  ignoredTitle: false,
+  ...(salary === undefined ? {} : { salary }),
+  location,
+  blacklisted: false,
+});
 
 describe("parseJobPostingEmail", () => {
   describe("LinkedIn", () => {
@@ -577,6 +664,245 @@ describe("parseJobPostingEmail", () => {
     );
   });
 
+  describe("HTML headers", () => {
+    it.effect(
+      "should read the subject and received time from the leading comments rather than the file name",
+      () =>
+        Effect.gen(function* () {
+          const subject = "Jobs for you: " + "x".repeat(200);
+
+          const [posting] = yield* parseHtml(
+            htmlEmail({ ...builtInHeaders, Subject: subject }),
+            FilePath.make("/emails/abc123 - Jobs for you_ xxx.html"),
+          );
+
+          assert.strictEqual(posting?.subject, subject);
+          assert.strictEqual(posting?.receivedAt, "2026-11-17T10:00:00.000Z");
+        }),
+    );
+
+    it.effect.each([
+      { written: "Senior - - Staff roles", subject: "Senior -- Staff roles" },
+      { written: "Jobs - - - today", subject: "Jobs --- today" },
+      { written: "Re: - ->bad<!- -", subject: "Re: -->bad<!--" },
+    ])(
+      "should undo the hyphen separation in $written",
+      ({ written, subject }) =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseHtml(
+            htmlEmail({ ...builtInHeaders, Subject: written }),
+          );
+
+          assert.strictEqual(posting?.subject, subject);
+        }),
+    );
+
+    it.effect(
+      "should take the subject from the file name without its gmail message ID when there is no Subject comment",
+      () =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseHtml(
+            htmlEmail(builtInHeaders),
+            FilePath.make("/emails/18f3a9c0de12b4a7 - New jobs at Acme.html"),
+          );
+
+          assert.strictEqual(posting?.subject, "New jobs at Acme");
+        }),
+    );
+
+    it.effect(
+      "should take the received time from the clock when there is no Received comment",
+      () =>
+        Effect.gen(function* () {
+          yield* TestClock.setTime(Date.parse("2026-12-18T09:30:15.123Z"));
+
+          const [posting] = yield* parseHtml(
+            htmlEmail({ From: builtInHeaders.From }),
+          );
+
+          assert.strictEqual(posting?.receivedAt, "2026-12-18T09:30:15.123Z");
+        }),
+    );
+
+    it.effect("should ignore header comments inside the email's own HTML", () =>
+      Effect.gen(function* () {
+        const [posting] = yield* parseHtml(
+          htmlEmail(
+            {},
+            `<html><!-- Subject: injected --><!-- Received: 2020-01-01T00:00:00.000Z -->${builtInBody}`,
+          ),
+          FilePath.make("/emails/abc123 - Real subject.html"),
+        );
+
+        assert.strictEqual(posting?.subject, "Real subject");
+        assert.strictEqual(posting?.receivedAt, "1970-01-01T00:00:00.000Z");
+      }),
+    );
+
+    it.effect("should read the first of repeated header comments", () =>
+      Effect.gen(function* () {
+        const [posting] = yield* parseHtml(
+          "\ufeff<!-- Subject: First -->\n<!-- Subject: Second -->\n" +
+            builtInBody,
+        );
+
+        assert.strictEqual(posting?.subject, "First");
+      }),
+    );
+  });
+
+  describe("Built In", () => {
+    it.effect("should recognize a Built In email by its sender", () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* parseHtml(htmlEmail({ From: builtInHeaders.From })),
+          [
+            {
+              ...builtInPosting({ remote: true }),
+              receivedAt: "1970-01-01T00:00:00.000Z",
+            },
+          ],
+        );
+      }),
+    );
+
+    it.effect(
+      "should read the company, title, salary, workplace and location of each job link",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parseHtml(
+              builtInCards(
+                '<a href="https://builtin.com/job/engineer/1"><p>Acme</p><p>Senior Engineer</p><p>$150K-$200K</p><p>Hybrid</p><p>Los Angeles, CA</p></a>' +
+                  '<a href="https://builtin.com/company/globex">Globex</a>' +
+                  '<a href="https://click.example.com/?u=https%3A%2F%2Fbuiltin.com%2Fjob%2Fstaff%2F2&amp;t=REDACTED"><p>Globex</p><p>Staff Engineer</p><p>In-Office</p><p>San Diego, CA</p></a>',
+              ),
+            ),
+            [
+              builtInPosting({
+                title: "Senior Engineer",
+                salary: "$150K-$200K",
+                hybrid: true,
+              }),
+              builtInPosting({
+                title: "Staff Engineer",
+                url: "https://click.example.com/?u=https%3A%2F%2Fbuiltin.com%2Fjob%2Fstaff%2F2&t=REDACTED",
+                company: "Globex",
+                location: "San Diego, CA",
+                inOffice: true,
+              }),
+            ],
+          );
+        }),
+    );
+
+    it.effect(
+      "should choose among the workplaces listed in Hybrid and Remote",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parseHtml(
+              builtInCards(
+                '<a href="https://builtin.com/job/engineer/1"><p>Acme</p><p>Engineer</p><p>Hybrid and Remote</p><p>Los Angeles, CA</p></a>',
+              ),
+            ),
+            [builtInPosting({ remote: true })],
+          );
+        }),
+    );
+
+    it.effect(
+      "should drop every text piece equal to the salary before reading the workplace and location",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parseHtml(
+              builtInCards(
+                '<a href="https://builtin.com/job/engineer/1"><p>Acme</p><p>Engineer</p><p>$150K</p><p>Remote</p><p>$150K</p><p>Los Angeles, CA</p></a>',
+              ),
+            ),
+            [builtInPosting({ salary: "$150K", remote: true })],
+          );
+        }),
+    );
+
+    it.effect(
+      "should give an unspecified location to a job link with only a company and a title",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parseHtml(
+              builtInCards(
+                '<a href="https://builtin.com/job/engineer/1"><p>Acme</p><p>Engineer</p></a>',
+              ),
+            ),
+            [builtInPosting({ location: "Unspecified" })],
+          );
+        }),
+    );
+
+    it.effect(
+      "should decode entities and collapse whitespace in each text piece",
+      () =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseHtml(
+            builtInCards(
+              '<a href="https://builtin.com/job/engineer/1"><p>Smith &amp; Sons</p><p>&nbsp; Senior\n   Engineer&#8217;s&nbsp;</p><p> \n </p></a>',
+            ),
+          );
+
+          assert.strictEqual(posting?.company, "Smith & Sons");
+          assert.strictEqual(posting?.title, "Senior Engineer\u2019s");
+          assert.strictEqual(posting?.location, "Unspecified");
+        }),
+    );
+
+    it.effect("should split a text piece at a comment inside it", () =>
+      Effect.gen(function* () {
+        const [posting] = yield* parseHtml(
+          builtInCards(
+            '<a href="https://builtin.com/job/engineer/1">Acme<!-- break -->Engineer</a>',
+          ),
+        );
+
+        assert.strictEqual(posting?.company, "Acme");
+        assert.strictEqual(posting?.title, "Engineer");
+      }),
+    );
+
+    it.effect(
+      "should skip a job link with fewer than two text pieces or that never ends",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parseHtml(
+              builtInCards(
+                '<a href="https://builtin.com/job/engineer/1"><p>Acme</p></a>' +
+                  '<a href="https://builtin.com/job/engineer/2"><p>Acme</p><p>Engineer</p>',
+              ),
+            ),
+            [],
+          );
+        }),
+    );
+
+    it.effect(
+      "should start over at a job link inside another and end the job link at any closing link tag",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parseHtml(
+              builtInCards(
+                '<a href="https://builtin.com/job/old/1"><p>Old</p>' +
+                  '<a href="https://builtin.com/job/engineer/1"><p>Acme</p><a href="https://example.com/">Engineer</a><p>Remote</p></a>',
+              ),
+            ),
+            [builtInPosting({ location: "Unspecified" })],
+          );
+        }),
+    );
+  });
+
   describe("routing", () => {
     it.effect.each([
       { path: "/emails/abc - LinkedIn.eml", extension: ".eml" },
@@ -642,19 +968,50 @@ describe("parseJobPostingEmail", () => {
     );
 
     it.effect(
-      "should fail with UnknownSenderError for an HTML email, whose headers are not read yet",
+      "should fail with UnknownSenderError naming the From comment of an HTML email even when it has Built In links",
       () =>
         Effect.gen(function* () {
-          const path = FilePath.make("/emails/abc - Built In.html");
-
-          const failure = yield* parse(
-            "<!-- From: Built In <support@builtin.com> -->",
-            path,
+          const failure = yield* parseHtml(
+            htmlEmail({ From: "Spam <deals@example.com>" }),
           ).pipe(Effect.flip);
 
           assert.deepStrictEqual(
             failure,
-            new UnknownSenderError({ path, sender: Option.none() }),
+            new UnknownSenderError({
+              path: builtInPath,
+              sender: Option.some("Spam <deals@example.com>"),
+            }),
+          );
+        }),
+    );
+
+    it.effect.each([
+      { case: "no From comment", headers: {} },
+      { case: "an empty From comment", headers: { From: "" } },
+    ])(
+      "should parse an HTML email with $case as Built In when it has Built In links",
+      ({ headers }) =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseHtml(htmlEmail(headers));
+
+          assert.strictEqual(posting?.company, "Acme");
+        }),
+    );
+
+    it.effect(
+      "should fail with UnknownSenderError without a sender for an HTML email with no From comment and no Built In links",
+      () =>
+        Effect.gen(function* () {
+          const failure = yield* parseHtml(htmlEmail({}, "<p>hello</p>")).pipe(
+            Effect.flip,
+          );
+
+          assert.deepStrictEqual(
+            failure,
+            new UnknownSenderError({
+              path: builtInPath,
+              sender: Option.none(),
+            }),
           );
         }),
     );
