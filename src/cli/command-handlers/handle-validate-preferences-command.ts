@@ -1,4 +1,4 @@
-import { Array, Effect, FileSystem, Schema } from "effect";
+import { Effect, FileSystem } from "effect";
 import printBanner from "../print-banner.js";
 import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
@@ -6,7 +6,7 @@ import FilePath from "../../helpers/file-path.js";
 import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
 import PreferencesFileParseError from "../../preferences/preferences-file-parse-error.js";
 import PreferencesViolationsError from "../../preferences/preferences-violations-error.js";
-import findPreferencesViolations from "../../preferences/find-preferences-violations.js";
+import loadPreferences from "../../preferences/load-preferences.js";
 import formatPreferencesViolation from "../../preferences/format-preferences-violation.js";
 
 /**
@@ -42,33 +42,11 @@ const handleValidatePreferencesCommand: (
   quiet,
 ) =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-
     const logStatus = makeLogStatus(quiet);
 
     yield* printBanner(quiet);
 
-    const text = yield* fileSystem
-      .readFileString(path)
-      .pipe(
-        Effect.mapError(
-          (cause) => new PreferencesFileReadError({ path, cause }),
-        ),
-      );
-
-    const json = yield* Schema.decodeUnknownEffect(
-      Schema.fromJsonString(Schema.Unknown),
-    )(text).pipe(
-      Effect.mapError(
-        (cause) => new PreferencesFileParseError({ path, cause }),
-      ),
-    );
-
-    const violations = findPreferencesViolations(json);
-
-    if (Array.isReadonlyArrayNonEmpty(violations)) {
-      return yield* new PreferencesViolationsError({ path, violations });
-    }
+    yield* loadPreferences(path);
 
     yield* logStatus(`✅ Preferences file [${path}] is valid.`);
   }).pipe(
