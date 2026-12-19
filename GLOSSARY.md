@@ -1,6 +1,6 @@
 # gleneseo-helpers
 
-The `gleneseo-helpers` CLI, which downloads the user's job postings and Gmail emails and checks their job-search preferences. It exists so those tasks can be run from the command line and scripted.
+The `gleneseo-helpers` CLI, which downloads the user's job postings and Gmail emails, parses job posting emails and checks their job-search preferences. It exists so those tasks can be run from the command line and scripted.
 
 ## Language
 
@@ -76,10 +76,28 @@ _Avoid_: Domain (a Sender may be a full address)
 A user-created Gmail label, such as `processed` or `Professional/Jobs`, that the `gmail-label` Helper adds to a message. It is named by its full name, matched exactly and case-sensitively, and must already exist: Helpers never create Labels. Gmail's built-in labels, such as `INBOX` or `STARRED`, are not Labels.
 _Avoid_: Tag, folder, category, system label
 
+### Job posting emails
+
+**Job posting email**:
+An email from a job site, saved by the `gmail` Helper as a `.txt` or `.html` file, that lists one or more postings.
+_Avoid_: Job alert, digest
+
+**Parsed posting**:
+One posting that the `parse-job-posting-email` Helper takes from a Job posting email. It is not a row of the Job Postings sheet.
+_Avoid_: Job posting, job, listing
+
+**Company names file**:
+A text file with one company name per line, listing companies to treat as Blacklisted alongside the Preferences file's blacklist.
+_Avoid_: Tracker file, company list
+
+**Blacklisted**:
+Said of a Parsed posting whose company is named in the Company names file or the Preferences file's blacklist, matched by its whole name ignoring case and spacing, directly or through an alias group.
+_Avoid_: Blocked, excluded
+
 ### Preferences
 
 **Preferences file**:
-The JSON file that holds the user's job-search preferences, which the `validate-preferences` Helper checks. Its path is always given explicitly, so it has no Well-known location.
+The JSON file that holds the user's job-search preferences, which the `validate-preferences` Helper checks and the `parse-job-posting-email` Helper reads. Its path is always given explicitly, so it has no Well-known location.
 _Avoid_: Config file, settings file, prefs
 
 **Preferences violation**:
