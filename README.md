@@ -4,14 +4,15 @@
 
 A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-helpers --help` to list them.
 
-| Subcommand             | Description                                                                             |
-| ---------------------- | --------------------------------------------------------------------------------------- |
-| `job-postings`         | Downloads a Google Sheet of job postings and prints it to standard out as CSV           |
-| `gmail`                | Downloads inbox emails into SQLite and prints them to standard out as a table           |
-| `gmail-authorize`      | Opens the browser consent page and saves the OAuth token that `gmail` uses              |
-| `gmail-label`          | Adds an existing Label to a message                                                     |
-| `validate-preferences` | Checks that the Preferences file at the given path is valid JSON that follows its rules |
-| `help`                 | Shows the application help                                                              |
+| Subcommand                | Description                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `job-postings`            | Downloads a Google Sheet of job postings and prints it to standard out as CSV           |
+| `gmail`                   | Downloads inbox emails into SQLite and prints them to standard out as a table           |
+| `gmail-authorize`         | Opens the browser consent page and saves the OAuth token that `gmail` uses              |
+| `gmail-label`             | Adds an existing Label to a message                                                     |
+| `parse-job-posting-email` | Parses one Job posting email and prints its Parsed postings to standard out as JSON     |
+| `validate-preferences`    | Checks that the Preferences file at the given path is valid JSON that follows its rules |
+| `help`                    | Shows the application help                                                              |
 
 ## Requirements
 
@@ -235,6 +236,55 @@ Pass `--quiet`/`-q` to suppress the banner and status messages, leaving only err
 | --------------- | --------------------------------------- | ------- |
 | `--quiet`, `-q` | Suppress the banner and status messages | `false` |
 
+### `parse-job-posting-email`
+
+Reads one Job posting email (a `.txt` or `.html` file saved by `gmail`), works out which job site sent it, and prints its Parsed postings to standard out as one line of compact JSON: an array, even for one posting or none, followed by a newline. It needs the Preferences file, which is checked against every Preferences rule first, and a Company names file. The banner and status messages go to standard error, so the output can be piped straight into `jq`:
+
+```sh
+npm start -- parse-job-posting-email "./emails/18c3f2a9b7d4e1f0 - Job alert.txt" ./preferences.json ./company-names.txt | jq '.[].title'
+```
+
+The three paths are required positional arguments, in this order. Each must name an existing file: a missing path or a directory is refused before anything is read.
+
+| Argument/Flag        | Description                                                                          | Default |
+| -------------------- | ------------------------------------------------------------------------------------ | ------- |
+| `email-file`         | The path to the Job posting email file (`.txt` or `.html`) saved by the gmail Helper | —       |
+| `preferences-file`   | The path to the Preferences file                                                     | —       |
+| `company-names-file` | The path to the Company names file: one company name per line                        | —       |
+| `--quiet`, `-q`      | Suppress the banner and status messages                                              | `false` |
+
+The email is routed by its sender, the `From` header of a `.txt` file, to the parser of the first job site whose domain the sender contains:
+
+- LinkedIn (`linkedin.com`)
+
+The Company names file is UTF-8 text with one company name per line and no header. Surrounding whitespace is trimmed and blank lines are skipped, and an empty file is accepted.
+
+Each Parsed posting has these keys, always in this order: `title`, `url`, `company`, `subject`, `receivedAt`, `lowSalary`, `hybrid`, `remote`, `inOffice`, `outOfState`, `inStateTooFar`, `ignoredTitle`, `salary` (only when the email shows one), `location` (`Unspecified` when the email gives none) and `blacklisted`. Non-ASCII text such as accented company names is printed as is. `hybrid`, `remote` and `inOffice` come from a `(Hybrid)`, `(Remote)` or `(On-site)` label, or `remote` comes from the word "remote" in the location. `lowSalary`, `outOfState`, `inStateTooFar`, `ignoredTitle` and `blacklisted` are not worked out yet and are always `false`.
+
+```json
+[
+  {
+    "title": "Senior Engineer",
+    "url": "https://www.linkedin.com/comm/jobs/view/1/",
+    "company": "Acme",
+    "subject": "Job alert",
+    "receivedAt": "2026-12-02T16:04:14.000Z",
+    "lowSalary": false,
+    "hybrid": false,
+    "remote": true,
+    "inOffice": false,
+    "outOfState": false,
+    "inStateTooFar": false,
+    "ignoredTitle": false,
+    "salary": "$150K - $200K/yr",
+    "location": "Los Angeles, CA (Remote)",
+    "blacklisted": false
+  }
+]
+```
+
+An email from a known sender with no postings prints `[]` and exits `0`, with a status message saying so. When the Helper can't produce a valid result it writes an error message, prints nothing to standard out and exits with its own code (see [Exit codes](#exit-codes)): `PreferencesFileReadError`, `PreferencesFileParseError` or `PreferencesViolationsError` for the Preferences file, with the same messages as `validate-preferences`; `CompanyNamesFileReadError` or `EmailFileReadError` for a file that can't be read; `UnsupportedEmailFileTypeError` for an email file that isn't `.txt` or `.html`; `UnknownSenderError` for a sender no parser handles; and `ParsedPostingSchemaError` when a Parsed posting fails the Parsed posting schema, which mirrors job-tracking's job postings schema, followed by its first ten violations.
+
 ### Running the compiled CLI
 
 `npm start` runs the CLI from source via `tsx`, with no build step. To run the compiled output instead:
@@ -298,42 +348,47 @@ The OAuth2 credentials file is found as for `gmail`. Like `gmail`, it only uses 
 
 Each domain error a subcommand can fail with exits with its own code, so scripts can distinguish failure causes without parsing the printed message. These error messages still print with `--quiet`:
 
-| Exit code | Error                          | Meaning                                                                                     |
-| --------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
-| `0`       | —                              | Success.                                                                                    |
-| `1`       | —                              | Unexpected failure not covered by the codes below.                                          |
-| `10`      | `FolderSearchError`            | The Drive folder search request failed.                                                     |
-| `11`      | `FolderNotFoundError`          | No folder matched `--folder`.                                                               |
-| `12`      | `DuplicateFoldersFoundError`   | More than one folder matched `--folder`.                                                    |
-| `13`      | `MissingFolderIdError`         | The matched folder is missing an ID.                                                        |
-| `20`      | `FileSearchError`              | The Drive file search request failed.                                                       |
-| `21`      | `FileNotFoundError`            | No file matched `--file` in the resolved folder.                                            |
-| `22`      | `DuplicateFilesFoundError`     | More than one file matched `--file`.                                                        |
-| `23`      | `MissingFileIdError`           | The matched file is missing an ID.                                                          |
-| `30`      | `TabsFetchError`               | Fetching the file's tabs failed.                                                            |
-| `31`      | `InvalidTabIndexError`         | `--tab` is outside the range of available tabs.                                             |
-| `32`      | `TabValuesFetchError`          | Fetching the target tab's values failed.                                                    |
-| `33`      | `NoTabDataError`               | The target tab does not contain any rows.                                                   |
-| `40`      | `KeyFileNotFoundError`         | No key file exists at the given or well-known path.                                         |
-| `41`      | `CredentialsFileNotFoundError` | No OAuth2 credentials file exists at the given or well-known path.                          |
-| `42`      | `CredentialsReadError`         | The OAuth2 credentials file is not a valid OAuth client file.                               |
-| `43`      | `KeyFileReadError`             | The key file is not a valid service account key file.                                       |
-| `50`      | `GmailAuthError`               | Authorizing with Gmail, or reading or saving the OAuth token, failed.                       |
-| `51`      | `GmailListError`               | Searching Gmail for matching messages failed.                                               |
-| `52`      | `GmailFetchError`              | Fetching or parsing a message failed.                                                       |
-| `53`      | `GmailTokenMissingError`       | The OAuth token file doesn't exist; run `gmail-authorize`.                                  |
-| `54`      | `GmailLabelNotFoundError`      | No Gmail label has the given name; `gmail-label` never creates Labels.                      |
-| `55`      | `GmailBuiltInLabelError`       | The name is a built-in Gmail label such as `INBOX`; only user-created Labels are supported. |
-| `56`      | `GmailMessageNotFoundError`    | Gmail has no message with the given ID, or the ID is malformed.                             |
-| `57`      | `GmailInsufficientScopeError`  | The OAuth token lacks the `gmail.modify` scope; delete it and run `gmail-authorize`.        |
-| `58`      | `GmailLabelRequestError`       | Adding a Label to the message failed for another reason.                                    |
-| `59`      | `GmailLabelListError`          | Listing the Gmail labels to find the Label failed.                                          |
-| `60`      | `EmailStoreError`              | Reading or writing the SQLite email database failed.                                        |
-| `61`      | `EmailFilesWriteError`         | Writing the email files failed.                                                             |
-| `70`      | `PreferencesFileReadError`     | The Preferences file does not exist or could not be read.                                   |
-| `71`      | `PreferencesFileParseError`    | The Preferences file does not contain valid JSON.                                           |
-| `72`      | `PreferencesViolationsError`   | The Preferences file breaks one or more Preferences rules.                                  |
-| `130`     | —                              | Interrupted (e.g. `Ctrl+C`).                                                                |
+| Exit code | Error                           | Meaning                                                                                     |
+| --------- | ------------------------------- | ------------------------------------------------------------------------------------------- |
+| `0`       | —                               | Success.                                                                                    |
+| `1`       | —                               | Unexpected failure not covered by the codes below.                                          |
+| `10`      | `FolderSearchError`             | The Drive folder search request failed.                                                     |
+| `11`      | `FolderNotFoundError`           | No folder matched `--folder`.                                                               |
+| `12`      | `DuplicateFoldersFoundError`    | More than one folder matched `--folder`.                                                    |
+| `13`      | `MissingFolderIdError`          | The matched folder is missing an ID.                                                        |
+| `20`      | `FileSearchError`               | The Drive file search request failed.                                                       |
+| `21`      | `FileNotFoundError`             | No file matched `--file` in the resolved folder.                                            |
+| `22`      | `DuplicateFilesFoundError`      | More than one file matched `--file`.                                                        |
+| `23`      | `MissingFileIdError`            | The matched file is missing an ID.                                                          |
+| `30`      | `TabsFetchError`                | Fetching the file's tabs failed.                                                            |
+| `31`      | `InvalidTabIndexError`          | `--tab` is outside the range of available tabs.                                             |
+| `32`      | `TabValuesFetchError`           | Fetching the target tab's values failed.                                                    |
+| `33`      | `NoTabDataError`                | The target tab does not contain any rows.                                                   |
+| `40`      | `KeyFileNotFoundError`          | No key file exists at the given or well-known path.                                         |
+| `41`      | `CredentialsFileNotFoundError`  | No OAuth2 credentials file exists at the given or well-known path.                          |
+| `42`      | `CredentialsReadError`          | The OAuth2 credentials file is not a valid OAuth client file.                               |
+| `43`      | `KeyFileReadError`              | The key file is not a valid service account key file.                                       |
+| `50`      | `GmailAuthError`                | Authorizing with Gmail, or reading or saving the OAuth token, failed.                       |
+| `51`      | `GmailListError`                | Searching Gmail for matching messages failed.                                               |
+| `52`      | `GmailFetchError`               | Fetching or parsing a message failed.                                                       |
+| `53`      | `GmailTokenMissingError`        | The OAuth token file doesn't exist; run `gmail-authorize`.                                  |
+| `54`      | `GmailLabelNotFoundError`       | No Gmail label has the given name; `gmail-label` never creates Labels.                      |
+| `55`      | `GmailBuiltInLabelError`        | The name is a built-in Gmail label such as `INBOX`; only user-created Labels are supported. |
+| `56`      | `GmailMessageNotFoundError`     | Gmail has no message with the given ID, or the ID is malformed.                             |
+| `57`      | `GmailInsufficientScopeError`   | The OAuth token lacks the `gmail.modify` scope; delete it and run `gmail-authorize`.        |
+| `58`      | `GmailLabelRequestError`        | Adding a Label to the message failed for another reason.                                    |
+| `59`      | `GmailLabelListError`           | Listing the Gmail labels to find the Label failed.                                          |
+| `60`      | `EmailStoreError`               | Reading or writing the SQLite email database failed.                                        |
+| `61`      | `EmailFilesWriteError`          | Writing the email files failed.                                                             |
+| `70`      | `PreferencesFileReadError`      | The Preferences file does not exist or could not be read.                                   |
+| `71`      | `PreferencesFileParseError`     | The Preferences file does not contain valid JSON.                                           |
+| `72`      | `PreferencesViolationsError`    | The Preferences file breaks one or more Preferences rules.                                  |
+| `80`      | `EmailFileReadError`            | The Job posting email file could not be read.                                               |
+| `81`      | `UnsupportedEmailFileTypeError` | The Job posting email file is neither a `.txt` nor an `.html` file.                         |
+| `82`      | `UnknownSenderError`            | No parser handles the Job posting email's sender.                                           |
+| `83`      | `CompanyNamesFileReadError`     | The Company names file could not be read.                                                   |
+| `84`      | `ParsedPostingSchemaError`      | A Parsed posting failed the Parsed posting schema.                                          |
+| `130`     | —                               | Interrupted (e.g. `Ctrl+C`).                                                                |
 
 A request that exceeds `--timeout` fails with the same error and exit code its underlying call would otherwise use (e.g. a folder search that times out is a `FolderSearchError`, exit `10`, and a Gmail message fetch that times out is a `GmailFetchError`, exit `52`) — timing out doesn't introduce a separate code. The same holds for the `gmail-authorize` consent wait bounded by its `--timeout`, which fails with `GmailAuthError`, exit `50`.
 
