@@ -61,7 +61,7 @@ type Files = Partial<Record<string, string>>;
 const defaultFiles: Files = {
   [emailPath]: twoCardEmail,
   [preferencesPath]: validPreferences,
-  [companyNamesPath]: "Acme\n",
+  [companyNamesPath]: "Initech\n",
 };
 
 /**
@@ -137,14 +137,14 @@ describe("handleParseJobPostingEmailCommand", () => {
               "\ufeff<!-- From: Built In <support@builtin.com> -->\n" +
               "<!-- Subject: Jobs - - - today -->\n" +
               "<!-- Received: 2026-11-17T10:00:00.000Z -->\n" +
-              '<html><body><a href="https://builtin.com/job/engineer/1"><p>Globex</p><p>Engineer</p><p>$150K</p><p>Remote</p><p>Los Angeles, CA</p></a></body></html>',
+              '<html><body><a href="https://builtin.com/job/engineer/1"><p>Globex</p><p>Engineer</p><p>$200K</p><p>Remote</p><p>Los Angeles, CA</p></a></body></html>',
           },
           false,
           htmlPath,
         );
 
         assert.deepStrictEqual(yield* TestConsole.logLines, [
-          '[{"title":"Engineer","url":"https://builtin.com/job/engineer/1","company":"Globex","subject":"Jobs --- today","receivedAt":"2026-11-17T10:00:00.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$150K","location":"Los Angeles, CA","blacklisted":false}]',
+          '[{"title":"Engineer","url":"https://builtin.com/job/engineer/1","company":"Globex","subject":"Jobs --- today","receivedAt":"2026-11-17T10:00:00.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$200K","location":"Los Angeles, CA","blacklisted":false}]',
         ]);
       }),
   );
@@ -157,6 +157,31 @@ describe("handleParseJobPostingEmailCommand", () => {
 
       assert.deepStrictEqual(yield* TestConsole.errorLines, [
         `✅ Found 1 Parsed posting in email file [${emailPath}].`,
+      ]);
+    }),
+  );
+
+  it.effect("should print the Parsed postings of a ZipRecruiter email", () =>
+    Effect.gen(function* () {
+      yield* run({
+        [emailPath]: [
+          "From: Phil @ ZipRecruiter <phil@ziprecruiter.com>",
+          "To:  <seeker@example.com>",
+          "Subject: Are you still interested in these jobs?",
+          "Received: 2026-11-20T17:35:33.000Z",
+          "",
+          " Senior Software Engineer  <https://www.ziprecruiter.com/km/REDACTED?tsid=1> ",
+          "",
+          "Bluebeam • Pasadena, CA • Remote",
+          "",
+          "$190K - $220K/yr",
+          "Estimated Pay ",
+          " 1-Click Apply  <https://www.ziprecruiter.com/km/REDACTED?tsid=2> ",
+        ].join("\n"),
+      });
+
+      assert.deepStrictEqual(yield* TestConsole.logLines, [
+        '[{"title":"Senior Software Engineer","url":"https://www.ziprecruiter.com/km/REDACTED?tsid=1","company":"Bluebeam","subject":"Are you still interested in these jobs?","receivedAt":"2026-11-20T17:35:33.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$190K - $220K/yr","location":"Pasadena, CA","blacklisted":false}]',
       ]);
     }),
   );
@@ -206,16 +231,59 @@ describe("handleParseJobPostingEmailCommand", () => {
       }),
   );
 
+  it.effect(
+    "should print the Parsed postings of a Wellfound email, splitting the workplace label off the location",
+    () =>
+      Effect.gen(function* () {
+        yield* run({
+          [emailPath]: [
+            "From: Wellfound <team@hi.wellfound.com>",
+            "Subject: New jobs - Wellfound",
+            "Received: 2026-12-01T16:32:43.000Z",
+            "",
+            " Your job alerts for: Remote Only",
+            "Software Engineer",
+            "Globex / 51-200 Employees",
+            " $245–285k | Hybrid, Los Angeles | years of exp",
+            "Learn more",
+            "<https://wellfound.com/jobs/REDACTED>",
+          ].join("\n"),
+        });
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          '[{"title":"Software Engineer","url":"https://wellfound.com/jobs/REDACTED","company":"Globex","subject":"New jobs - Wellfound","receivedAt":"2026-12-01T16:32:43.000Z","lowSalary":false,"hybrid":true,"remote":false,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$245–285k","location":"Los Angeles","blacklisted":false}]',
+        ]);
+      }),
+  );
+
   it.effect.each([
     { name: "an empty file", contents: "" },
     { name: "blank lines only", contents: "\n  \n\t\n" },
-    { name: "trimmed names among blank lines", contents: "  Acme \n\nFoo\r\n" },
+    {
+      name: "trimmed names among blank lines",
+      contents: "  Initech \n\nFoo\r\n",
+    },
   ])("should accept a Company names file with $name", ({ contents }) =>
     Effect.gen(function* () {
       yield* run({ [companyNamesPath]: contents });
 
       assert.deepStrictEqual(yield* TestConsole.logLines, [twoCardOutput]);
     }),
+  );
+
+  it.effect(
+    "should mark the Parsed postings whose company the untrimmed Company names file names as Blacklisted",
+    () =>
+      Effect.gen(function* () {
+        yield* run({ [companyNamesPath]: "\n  ACME \t\r\nInitech\n" });
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          twoCardOutput.replace(
+            '"location":"Remote","blacklisted":false',
+            '"location":"Remote","blacklisted":true',
+          ),
+        ]);
+      }),
   );
 
   it.effect(
@@ -405,6 +473,33 @@ describe("handleParseJobPostingEmailCommand", () => {
             `❌ Preferences file [${preferencesPath}] breaks the Preferences rules. Fix each value listed below and try again.`,
             `${preferencesPath}: resume Missing key`,
           ].join("\n"),
+        ]);
+      }),
+  );
+  it.effect(
+    "should print the Parsed postings of a YC Work at a Startup Job posting email",
+    () =>
+      Effect.gen(function* () {
+        yield* run({
+          [emailPath]: [
+            "From: Y Combinator <workatastartup@ycombinator.com>",
+            "To:  <seeker@example.com>",
+            "Subject: YC startup jobs for you: Hooli (W22)",
+            "Received: 2026-11-27T23:46:57.000Z",
+            "",
+            "Here are some job opportunities that match your profile on YC's Work at a Startup:",
+            "",
+            "Founding Engineer (remote)",
+            "Hooli (W22)",
+            "Software for offices",
+            "TypeScript / Node.js",
+            "$200K - $250K / 0.50% - 1.50%",
+            "https://www.workatastartup.com/jobs/1",
+          ].join("\n"),
+        });
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          '[{"title":"Founding Engineer (remote)","url":"https://www.workatastartup.com/jobs/1","company":"Hooli","subject":"YC startup jobs for you: Hooli (W22)","receivedAt":"2026-11-27T23:46:57.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$200K - $250K","location":"Remote","blacklisted":false}]',
         ]);
       }),
   );

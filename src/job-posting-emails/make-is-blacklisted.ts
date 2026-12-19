@@ -1,9 +1,39 @@
 import type ParsingRules from "./parsing-rules.js";
+import { collapseWhitespace } from "./python-strings.js";
+
+/**
+ * A company name as names are compared: lowercased, with each run of
+ * whitespace collapsed to one space and none around it
+ *
+ * @param name - The company name
+ * @returns The name to compare
+ */
+const normalizeCompany = (name: string) =>
+  collapseWhitespace(name.toLowerCase());
+
+/**
+ * Adds every name of each alias group that shares a name with the set, until
+ * no group adds a new name, so overlapping groups chain together
+ *
+ * @param names - The normalized names
+ * @param groups - The normalized names of each alias group
+ * @returns The names with every joining group's names
+ */
+const expandNames = (
+  names: ReadonlySet<string>,
+  groups: readonly (readonly string[])[],
+): ReadonlySet<string> => {
+  const expanded = new Set([
+    ...names,
+    ...groups.filter((group) => group.some((name) => names.has(name))).flat(),
+  ]);
+  return expanded.size === names.size ? names : expandNames(expanded, groups);
+};
 
 /**
  * Builds the check for whether a company is Blacklisted: named in the Company
  * names file or the Preferences file's blacklist, directly or through an
- * alias group. Not checked yet: no company is Blacklisted.
+ * alias group. Names match whole, ignoring case and spacing.
  *
  * @param rules - The blacklist and its alias groups
  * @param companyNames - The names in the Company names file
@@ -12,6 +42,14 @@ import type ParsingRules from "./parsing-rules.js";
 const makeIsBlacklisted: (
   rules: Pick<ParsingRules, "blacklist" | "aliases">,
   companyNames: readonly string[],
-) => (company: string) => boolean = () => () => false;
+) => (company: string) => boolean = ({ blacklist, aliases }, companyNames) => {
+  const names = expandNames(
+    new Set([...blacklist, ...companyNames].map(normalizeCompany)),
+    aliases.map((group) =>
+      [group.name, ...group.aliases].map(normalizeCompany),
+    ),
+  );
+  return (company) => names.has(normalizeCompany(company));
+};
 
 export default makeIsBlacklisted;

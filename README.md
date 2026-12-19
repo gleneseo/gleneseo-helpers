@@ -255,8 +255,11 @@ The three paths are required positional arguments, in this order. Each must name
 
 The email is routed by its sender, the `From` header of a `.txt` file or the `From` comment of an `.html` file, to the parser of the first job site whose domain the sender contains:
 
+- ZipRecruiter (`ziprecruiter.com`)
 - LinkedIn (`linkedin.com`)
 - Dice (`dice.com`)
+- Wellfound (`wellfound.com`): a workplace label at the start of the location, such as `Hybrid, Los Angeles`, sets the workplace flag and is removed from the location. Without one, a posting found by a `Remote Only` alert is remote, unless it is promoted
+- YC Work at a Startup (`ycombinator.com`)
 - Built In (`builtin.com`)
 
 An `.html` file's headers are only the comments at its top, as `gmail` writes them; comments inside the email's own HTML are ignored. An `.html` file without a `From` comment goes to the Built In parser when it contains `builtin.com`. Without a `Subject` comment, the subject is the file name without its extension and its `<Gmail message ID> - ` prefix; without a `Received` comment, the received time is the current time.
@@ -267,14 +270,14 @@ Each Parsed posting has these keys, always in this order. Non-ASCII text such as
 
 - `title`, `url` and `company`: as the email shows them
 - `subject` and `receivedAt`: the email's subject and received time
-- `lowSalary`: always `false` for now
+- `lowSalary`: whether the whole salary range is below `minimumSalary.hourly` for `/hr` pay, or `minimumSalary.yearly` otherwise. A range that reaches the minimum isn't low, and neither is a missing salary
 - `hybrid`, `remote` and `inOffice`: from a `(Hybrid)`, `(Remote)` or `(On-site)` label, or `remote` from the word "remote" in the location
-- `outOfState`: always `false` for now
-- `inStateTooFar`: always `false` for now
-- `ignoredTitle`: always `false` for now
+- `outOfState`: whether the location names a US state other than California: the last comma-separated part that is a two-letter code or a full state name, ignoring parentheses
+- `inStateTooFar`: whether a California or state-less location's city, the text before its first comma, is in `inStateTooFar`, ignoring case
+- `ignoredTitle`: whether the title contains any entry of `ignoredTitles`, ignoring case
 - `salary`: only when the email shows one
 - `location`: `Unspecified` when the email gives none. When it lists several, such as `Remote or Washington, USA`, one is chosen: a remote one, then a hybrid one in Los Angeles, then an in-office one in Los Angeles, otherwise the first one listed
-- `blacklisted`: always `false` for now
+- `blacklisted`: whether the company is named in the Company names file or the Preferences file's `blacklist`, or shares an alias group with such a name (groups that overlap chain together). Names are compared whole, ignoring case and spacing, so `Meta` doesn't match `Metabase`.
 
 ```json
 [
