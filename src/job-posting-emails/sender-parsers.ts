@@ -1,5 +1,6 @@
 import type { PostingContext } from "./build-parsed-posting.js";
 import type ParsedPosting from "./parsed-posting.js";
+import parseDiceEmail from "./parsers/parse-dice-email.js";
 import parseLinkedInEmail from "./parsers/parse-linkedin-email.js";
 import parseZipRecruiterEmail from "./parsers/parse-ziprecruiter-email.js";
 
@@ -18,6 +19,7 @@ type SenderParser = (
 const senderParsers: Readonly<Record<string, SenderParser>> = {
   "ziprecruiter.com": parseZipRecruiterEmail,
   "linkedin.com": parseLinkedInEmail,
+  "dice.com": parseDiceEmail,
 };
 
 export type { SenderParser };

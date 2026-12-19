@@ -200,6 +200,80 @@ const linkedInEmail = (...cards: readonly (readonly string[])[]) =>
 const parse = (text: string, path = linkedInPath) =>
   parseJobPostingEmail(path, text, rules, []);
 
+const dicePath = FilePath.make("abc - Dice.txt");
+
+const diceSubject = "New jobs for Software Engineer";
+
+/**
+ * Builds a synthetic, redacted Dice Job posting email
+ *
+ * @param body - The email's body
+ * @returns The email
+ */
+const diceEmailWith = (body: string) => `From: Dice <alerts@dice.com>
+To: Job Seeker <seeker@example.com>
+Subject: ${diceSubject}
+Received: 2026-12-10T15:00:00.000Z
+
+${body}`;
+
+/** A synthetic Dice Job posting email, with a title that wraps */
+const diceEmail = diceEmailWith(`Your Dice job alert
+
+Senior Software Engineer
+<https://www.dice.com/job-detail/REDACTED-1>
+Acme Corp
+Austin, TX
+
+Staff Engineer,
+TypeScript and Node.js
+  <https://www.dice.com/job-detail/REDACTED-2>
+
+Globex
+
+Los Angeles, CA
+
+Unsubscribe: <https://www.dice.com/unsubscribe/REDACTED>
+`);
+
+/**
+ * Builds the Parsed posting of a Dice job card that sets no flag besides
+ * the workplace ones
+ *
+ * @param card - The posting's own fields and flags
+ * @returns The Parsed posting
+ */
+const dicePosting = ({
+  title,
+  url,
+  company,
+  location,
+  remote = false,
+}: {
+  readonly title: string;
+  readonly url: string;
+  readonly company: string;
+  readonly location: string;
+  readonly remote?: boolean;
+}) => ({
+  title,
+  url,
+  company,
+  subject: diceSubject,
+  receivedAt: "2026-12-10T15:00:00.000Z",
+  lowSalary: false,
+  hybrid: false,
+  remote,
+  inOffice: false,
+  outOfState: false,
+  inStateTooFar: false,
+  ignoredTitle: false,
+  location,
+  blacklisted: false,
+});
+
+const parseDice = (text: string) => parse(text, dicePath);
+
 describe("parseJobPostingEmail", () => {
   describe("LinkedIn", () => {
     it.effect("should return one Parsed posting per job card", () =>
@@ -397,6 +471,108 @@ describe("parseJobPostingEmail", () => {
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(yield* parse(linkedInEmail()), []);
+        }),
+    );
+  });
+
+  describe("Dice", () => {
+    it.effect(
+      "should return one Parsed posting per job URL with the title above it and the company and location below it",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(yield* parseDice(diceEmail), [
+            dicePosting({
+              title: "Senior Software Engineer",
+              url: "https://www.dice.com/job-detail/REDACTED-1",
+              company: "Acme Corp",
+              location: "Austin, TX",
+            }),
+            dicePosting({
+              title: "Staff Engineer, TypeScript and Node.js",
+              url: "https://www.dice.com/job-detail/REDACTED-2",
+              company: "Globex",
+              location: "Los Angeles, CA",
+            }),
+          ]);
+        }),
+    );
+
+    it.effect(
+      "should give a location starting with Posted as an unspecified location",
+      () =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseDice(
+            diceEmailWith(
+              "Engineer\n<https://www.dice.com/job-detail/REDACTED>\nAcme\nPosted 2 days ago\n",
+            ),
+          );
+
+          assert.strictEqual(posting?.location, "Unspecified");
+        }),
+    );
+
+    it.effect(
+      "should give an unspecified location when no line follows the company",
+      () =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseDice(
+            diceEmailWith(
+              "Engineer\n<https://www.dice.com/job-detail/REDACTED>\nAcme\n\n",
+            ),
+          );
+
+          assert.strictEqual(posting?.location, "Unspecified");
+        }),
+    );
+
+    it.effect(
+      "should skip a job URL with no title above it or no company below it",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parseDice(
+              diceEmailWith(
+                "<https://www.dice.com/job-detail/REDACTED-1>\nAcme\nAustin, TX\n\nEngineer\n<https://www.dice.com/job-detail/REDACTED-2>\n  \n",
+              ),
+            ),
+            [],
+          );
+        }),
+    );
+
+    it.effect.each([
+      {
+        location: "Remote or Washington, USA",
+        chosen: "Remote",
+        remote: true,
+      },
+      {
+        location: "Austin, TX and Remote",
+        chosen: "Remote",
+        remote: true,
+      },
+      {
+        location: "Seattle, WA OR Austin, TX",
+        chosen: "Seattle, WA",
+        remote: false,
+      },
+      {
+        location: "Austin, TX or Los Angeles, CA",
+        chosen: "Austin, TX",
+        remote: false,
+      },
+    ])(
+      "should choose $chosen among the options listed in $location",
+      ({ location, chosen, remote }) =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseDice(
+            diceEmailWith(
+              `Engineer\n<https://www.dice.com/job-detail/REDACTED>\nAcme\n${location}\n`,
+            ),
+          );
+
+          assert.strictEqual(posting?.location, chosen);
+          assert.strictEqual(posting?.remote, remote);
         }),
     );
   });
