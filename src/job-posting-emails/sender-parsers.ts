@@ -2,6 +2,7 @@ import type { PostingContext } from "./build-parsed-posting.js";
 import type ParsedPosting from "./parsed-posting.js";
 import parseDiceEmail from "./parsers/parse-dice-email.js";
 import parseLinkedInEmail from "./parsers/parse-linkedin-email.js";
+import parseWorkAtAStartupEmail from "./parsers/parse-work-at-a-startup-email.js";
 
 /**
  * Reads the Parsed postings of one sender's Job posting email
@@ -18,6 +19,7 @@ type SenderParser = (
 const senderParsers: Readonly<Record<string, SenderParser>> = {
   "linkedin.com": parseLinkedInEmail,
   "dice.com": parseDiceEmail,
+  "ycombinator.com": parseWorkAtAStartupEmail,
 };
 
 export type { SenderParser };

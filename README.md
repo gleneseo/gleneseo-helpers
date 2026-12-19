@@ -257,6 +257,7 @@ The email is routed by its sender, the `From` header of a `.txt` file, to the pa
 
 - LinkedIn (`linkedin.com`)
 - Dice (`dice.com`)
+- YC Work at a Startup (`ycombinator.com`)
 
 The Company names file is UTF-8 text with one company name per line and no header. Surrounding whitespace is trimmed and blank lines are skipped, and an empty file is accepted.
 

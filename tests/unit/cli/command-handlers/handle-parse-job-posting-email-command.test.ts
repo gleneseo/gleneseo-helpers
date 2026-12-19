@@ -382,4 +382,31 @@ describe("handleParseJobPostingEmailCommand", () => {
         ]);
       }),
   );
+  it.effect(
+    "should print the Parsed postings of a YC Work at a Startup Job posting email",
+    () =>
+      Effect.gen(function* () {
+        yield* run({
+          [emailPath]: [
+            "From: Y Combinator <workatastartup@ycombinator.com>",
+            "To:  <seeker@example.com>",
+            "Subject: YC startup jobs for you: Initech (W22)",
+            "Received: 2026-11-27T23:46:57.000Z",
+            "",
+            "Here are some job opportunities that match your profile on YC's Work at a Startup:",
+            "",
+            "Founding Engineer (remote)",
+            "Initech (W22)",
+            "Software for offices",
+            "TypeScript / Node.js",
+            "$200K - $250K / 0.50% - 1.50%",
+            "https://www.workatastartup.com/jobs/1",
+          ].join("\n"),
+        });
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          '[{"title":"Founding Engineer (remote)","url":"https://www.workatastartup.com/jobs/1","company":"Initech","subject":"YC startup jobs for you: Initech (W22)","receivedAt":"2026-11-27T23:46:57.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$200K - $250K","location":"Remote","blacklisted":false}]',
+        ]);
+      }),
+  );
 });
