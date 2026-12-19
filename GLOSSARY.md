@@ -86,6 +86,10 @@ _Avoid_: Job alert, digest
 One posting that the `parse-job-posting-email` Helper takes from a Job posting email. It is not a row of the Job Postings sheet.
 _Avoid_: Job posting, job, listing
 
+**Job link**:
+A link in a Built In Job posting email to a posting on Built In, written as `builtin.com/job/` or URL-encoded inside a click tracker. The `parse-job-posting-email` Helper counts them separately from the Parsed postings, so it can warn when it drops a posting.
+_Avoid_: Job URL
+
 **Company names file**:
 A text file with one company name per line, listing companies to treat as Blacklisted alongside the Preferences file's blacklist.
 _Avoid_: Tracker file, company list

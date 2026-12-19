@@ -66,6 +66,34 @@ const collectPostingLinks = (body: string): readonly BuiltInPostingLink[] => {
 };
 
 /**
+ * Counts the Job links of a Built In email: every `<a>` start tag whose `href`
+ * is a posting link, however the markup around it is nested. It reads the
+ * email apart from {@link collectPostingLinks}, so a card that the parsing
+ * drops is still counted.
+ *
+ * @param body - The email's HTML
+ * @returns The number of Job links
+ */
+const countJobLinks = (body: string): number => {
+  let count = 0;
+
+  streamHtml(body, {
+    onStartTag: (name, attributes) => {
+      if (
+        name === "a" &&
+        Option.exists(Record.get(attributes, "href"), isPostingLink)
+      ) {
+        count += 1;
+      }
+    },
+    onText: () => undefined,
+    onEndTag: () => undefined,
+  });
+
+  return count;
+};
+
+/**
  * Reads the Parsed postings of a Built In Job posting email: each posting link
  * with at least two text pieces gives one. Its pieces are the company, the
  * title, then the workplace and the location, with the first piece starting
@@ -120,5 +148,5 @@ const parseBuiltInEmail = (
     ),
   );
 
-export { BUILT_IN_DOMAIN };
+export { BUILT_IN_DOMAIN, countJobLinks };
 export default parseBuiltInEmail;

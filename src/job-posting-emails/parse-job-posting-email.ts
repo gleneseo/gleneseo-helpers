@@ -7,7 +7,10 @@ import makeIsBlacklisted from "./make-is-blacklisted.js";
 import type ParsedPosting from "./parsed-posting.js";
 import type ParsingRules from "./parsing-rules.js";
 import readHtmlEmail from "./read-html-email.js";
-import { BUILT_IN_DOMAIN } from "./parsers/parse-built-in-email.js";
+import {
+  BUILT_IN_DOMAIN,
+  countJobLinks,
+} from "./parsers/parse-built-in-email.js";
 import readTextEmail from "./read-text-email.js";
 import senderParsers from "./sender-parsers.js";
 import UnknownSenderError from "./unknown-sender-error.js";
@@ -79,6 +82,17 @@ const checkEmailFileType = (
   );
 };
 
+/** What {@link parseJobPostingEmail} reads from one Job posting email */
+interface ParsedEmail {
+  /** The Parsed postings, in the order they occur in the email */
+  readonly postings: readonly ParsedPosting[];
+  /**
+   * The number of Job links in the email, only when it went to the Built In
+   * parser
+   */
+  readonly jobLinks: Option.Option<number>;
+}
+
 /**
  * Parses one Job posting email into its Parsed postings, routing it to its
  * sender's parser by the email's `From` header, or for an `.html` email
@@ -91,8 +105,8 @@ const checkEmailFileType = (
  * @param text - The email file's contents
  * @param rules - The parts of the Preferences file that set the flags
  * @param companyNames - The names in the Company names file
- * @returns An effect that resolves to the Parsed postings, in the order they
- * occur in the email, or fails with {@link UnsupportedEmailFileTypeError}
+ * @returns An effect that resolves to the Parsed postings, with the number of
+ * Job links of an email that went to the Built In parser, or fails with {@link UnsupportedEmailFileTypeError}
  * when the file is neither `.txt` nor `.html`, {@link UnknownSenderError}
  * when no parser handles its sender, or {@link MissingEmailHeaderError} when
  * a `.txt` email with Parsed postings has no `Subject` or `Received` header
@@ -103,7 +117,7 @@ const parseJobPostingEmail: (
   rules: ParsingRules,
   companyNames: readonly string[],
 ) => Effect.Effect<
-  readonly ParsedPosting[],
+  ParsedEmail,
   UnsupportedEmailFileTypeError | UnknownSenderError | MissingEmailHeaderError
 > = Effect.fn("parse-job-posting-email")(
   function* (path, text, rules, companyNames) {
@@ -127,18 +141,14 @@ const parseJobPostingEmail: (
       ),
     );
 
-    const parse = yield* pipe(
+    const [domain, parse] = yield* pipe(
       Record.toEntries(senderParsers),
-      Array.findFirst(([domain]) =>
-        Option.exists(routedSender, (from) =>
-          from.toLowerCase().includes(domain),
-        ),
+      Array.findFirst(([key]) =>
+        Option.exists(routedSender, (from) => from.toLowerCase().includes(key)),
       ),
-      Option.map(([, parser]) => parser),
       Effect.fromOption,
       Effect.mapError(() => new UnknownSenderError({ path, sender })),
     );
-
     const postings = parse(body, {
       subject: Option.getOrElse(header("subject"), () => ""),
       receivedAt: Option.getOrElse(header("received"), () => ""),
@@ -155,16 +165,26 @@ const parseJobPostingEmail: (
     // Like job-tracking, only an email with Parsed postings needs a subject
     // and a received time (an `.html` email always has both), so the empty
     // fallbacks above never reach the result
+    const result: ParsedEmail = {
+      postings,
+      // Only Built In postings are checked against their links, counted apart
+      // from the parsing so that whatever drops a posting can't drop its link
+      jobLinks: Option.liftPredicate(
+        domain,
+        (key) => key === BUILT_IN_DOMAIN,
+      ).pipe(Option.map(() => countJobLinks(body))),
+    };
     return yield* Array.match(postings, {
-      onEmpty: () => Effect.succeed(postings),
+      onEmpty: () => Effect.succeed(result),
       onNonEmpty: () =>
         Effect.as(
           Effect.all([requireHeader("Subject"), requireHeader("Received")]),
-          postings,
+          result,
         ),
     });
   },
 );
 
+export type { ParsedEmail };
 export { checkEmailFileType };
 export default parseJobPostingEmail;

@@ -20,6 +20,16 @@ import PreferencesFileParseError from "../../preferences/preferences-file-parse-
 import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
 import PreferencesViolationsError from "../../preferences/preferences-violations-error.js";
 
+/**
+ * Gives a noun in the singular or plural form a count calls for
+ *
+ * @param count - How many there are
+ * @param noun - The noun in the singular
+ * @returns The noun, with an `s` unless the count is 1
+ */
+const plural = (count: number, noun: string) =>
+  count === 1 ? noun : `${noun}s`;
+
 /** The most schema violations listed after the error message */
 const MAX_LISTED_VIOLATIONS = 10;
 
@@ -43,7 +53,8 @@ type ParseJobPostingEmailError =
  * Parses one Job posting email and prints its Parsed postings to standard out
  * as one line of compact JSON, after loading the Preferences file (checked
  * against every Preferences rule) and the Company names file. Status messages
- * go to standard error. For a domain error it logs a human-readable message
+ * go to standard error, including a warning with both counts when a Built In
+ * email has more Job links than Parsed postings. For a domain error it logs a human-readable message
  * and fails with it, printing nothing to standard out.
  *
  * @param emailPath - Path to the Job posting email file (`.txt` or `.html`)
@@ -86,24 +97,29 @@ const handleParseJobPostingEmailCommand: (
         ),
       );
 
-    const postings = yield* parseJobPostingEmail(
+    const { postings: parsed, jobLinks } = yield* parseJobPostingEmail(
       emailPath,
       text,
       preferences,
       companyNames,
-    ).pipe(
-      Effect.flatMap((parsed) => validateParsedPostings(emailPath, parsed)),
     );
+    const postings = yield* validateParsedPostings(emailPath, parsed);
 
     yield* Console.log(JSON.stringify(postings));
 
+    const { length } = postings;
     yield* logStatus(
-      Array.match(postings, {
-        onEmpty: () =>
-          `⚠️ Found no Parsed postings in email file [${emailPath}].`,
-        onNonEmpty: ({ length }) =>
-          `✅ Found ${String(length)} Parsed ${length === 1 ? "posting" : "postings"} in email file [${emailPath}].`,
-      }),
+      Option.match(
+        Option.filter(jobLinks, (links) => links > length),
+        {
+          onSome: (links) =>
+            `⚠️ Found ${String(length)} Parsed ${plural(length, "posting")} in email file [${emailPath}], but it has ${String(links)} Job ${plural(links, "link")}. Some postings may have been dropped; report it as a bug.`,
+          onNone: () =>
+            length === 0
+              ? `⚠️ Found no Parsed postings in email file [${emailPath}].`
+              : `✅ Found ${String(length)} Parsed ${plural(length, "posting")} in email file [${emailPath}].`,
+        },
+      ),
     );
   }).pipe(
     Effect.withSpan("parse-job-posting-email-command"),
