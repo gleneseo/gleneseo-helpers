@@ -1,0 +1,388 @@
+import { assert, describe, it } from "@effect/vitest";
+import { Effect } from "effect";
+import parseJobPostingEmail from "../../../src/job-posting-emails/parse-job-posting-email.js";
+import type ParsingRules from "../../../src/job-posting-emails/parsing-rules.js";
+import FilePath from "../../../src/helpers/file-path.js";
+
+/** Parsing rules that set no flag */
+const rules: ParsingRules = {
+  minimumSalary: { hourly: 0, yearly: 0 },
+  inStateTooFar: [],
+  ignoredTitles: [],
+  blacklist: [],
+  aliases: [],
+};
+
+const linkedInPath = FilePath.make("abc - LinkedIn.txt");
+
+/** A trimmed, redacted LinkedIn digest, before 2026-11 */
+const withoutCountLine = `From: LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>
+To: Job Seeker <seeker@example.com>
+Subject: You may be a fit for CVS Health’s Senior Software Development Engineer role - Actively recruiting
+Received: 2026-12-02T16:04:14.000Z
+
+Your job alert for Senior Software Engineer TypeScript Node.js in United States
+Senior Software Development Engineer
+CVS Health
+Austin, TX
+
+This company is actively hiring
+View job: https://www.linkedin.com/comm/jobs/view/4496559310/?trackingId=REDACTED
+
+---------------------------------------------------------
+
+
+Senior Full Stack Engineer
+Calendly
+Los Angeles, CA (Remote)
+View job: https://www.linkedin.com/comm/jobs/view/4472758210/?trackingId=REDACTED
+
+---------------------------------------------------------
+
+See all jobs on LinkedIn:  https://www.linkedin.com/comm/jobs/search-results/?REDACTED
+`;
+
+const subject =
+  "You may be a fit for CVS Health’s Senior Software Development Engineer role - Actively recruiting";
+
+/** The Parsed postings of {@link withoutCountLine} */
+const withoutCountLinePostings = [
+  {
+    title: "Senior Software Development Engineer",
+    url: "https://www.linkedin.com/comm/jobs/view/4496559310/?trackingId=REDACTED",
+    company: "CVS Health",
+    subject,
+    receivedAt: "2026-12-02T16:04:14.000Z",
+    lowSalary: false,
+    hybrid: false,
+    remote: false,
+    inOffice: false,
+    outOfState: false,
+    inStateTooFar: false,
+    ignoredTitle: false,
+    location: "Austin, TX",
+    blacklisted: false,
+  },
+  {
+    title: "Senior Full Stack Engineer",
+    url: "https://www.linkedin.com/comm/jobs/view/4472758210/?trackingId=REDACTED",
+    company: "Calendly",
+    subject,
+    receivedAt: "2026-12-02T16:04:14.000Z",
+    lowSalary: false,
+    hybrid: false,
+    remote: true,
+    inOffice: false,
+    outOfState: false,
+    inStateTooFar: false,
+    ignoredTitle: false,
+    location: "Los Angeles, CA (Remote)",
+    blacklisted: false,
+  },
+];
+
+/**
+ * The same digest since 2026-11, with a count line under the
+ * `Your job alert for` header
+ *
+ * @param count - The count line
+ * @returns The digest
+ */
+const withCountLine = (count: string) =>
+  withoutCountLine.replace(
+    "in United States\n",
+    `in United States\n${count}\n\n`,
+  );
+
+/** A trimmed, redacted newer LinkedIn email with greeting and "is hiring" intro lines */
+const isHiring = `From: LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>
+To: Job Seeker <job.seeker@example.com>
+Subject: Prudentia Sciences Staff Software Engineer (Full Stack): starting at $200K/year
+Received: 2026-12-15T16:04:13.000Z
+
+Hi Job Seeker,
+Prudentia Sciences is hiring for a Staff Software Engineer (Full Stack) role. This is based on your alert for “Staff Software Engineer Typescript Node.js”.            
+Staff Software Engineer (Full Stack)
+Prudentia Sciences
+United States
+View job: https://www.linkedin.com/comm/jobs/view/4499595136/
+
+---------------------------------------------------------
+  
+            
+Staff Software Development Engineer
+CVS Health
+Hartford, CT
+
+This company is actively hiring
+View job: https://www.linkedin.com/comm/jobs/view/4502219468/
+
+---------------------------------------------------------
+`;
+
+/** A trimmed, redacted "You may be a fit" LinkedIn email */
+const youMayBeAFit = `From: LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>
+To: Job Seeker <job.seeker@example.com>
+Subject: You may be a fit for Divergent’s Full Stack Software Engineer role - Actively recruiting
+Received: 2026-12-15T18:04:15.000Z
+
+Hi Job Seeker,
+Divergent is hiring for a Full Stack Software Engineer role. This is based on your alert for “Staff Software Engineer, Senior Software Engineer, Senior Full…”.            
+Full Stack Software Engineer
+Divergent
+Los Angeles, CA
+
+This company is actively hiring
+Apply with resume & profile
+View job: https://www.linkedin.com/comm/jobs/view/4499501534/
+
+---------------------------------------------------------
+  
+            
+Staff Full Stack Software Engineer
+Divergent
+Los Angeles, CA
+
+This company is actively hiring
+Apply with resume & profile
+View job: https://www.linkedin.com/comm/jobs/view/4499508213/
+
+---------------------------------------------------------
+`;
+
+/** A trimmed, redacted "Jobs similar to" LinkedIn email */
+const jobsSimilarTo = `From: LinkedIn <jobs-noreply@linkedin.com>
+To: Job Seeker <job.seeker@example.com>
+Subject: New jobs similar to Staff Full Stack Software Engineer at Divergent
+Received: 2026-12-16T00:04:14.000Z
+
+Jobs similar to Staff Full Stack Software Engineer at Divergent https://www.linkedin.com/comm/jobs/view/4499508213
+  
+            
+Staff Software Engineer, Fullstack
+Oscar Health
+Los Angeles
+View job: https://www.linkedin.com/comm/jobs/view/4486276887/
+
+---------------------------------------------------------
+  
+            
+Staff Software Engineer, Fullstack
+Thrive Market
+Los Angeles
+View job: https://www.linkedin.com/comm/jobs/view/4475864006/
+
+---------------------------------------------------------
+`;
+
+/**
+ * Builds a redacted LinkedIn email with one job card per block
+ *
+ * @param cards - The lines of each card, above its `View job:` line
+ * @returns The email
+ */
+const linkedInEmail = (...cards: readonly (readonly string[])[]) =>
+  [
+    "From: LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>",
+    "Subject: Job alert",
+    "Received: 2026-12-02T16:04:14.000Z",
+    "",
+    "Your job alert for Software Engineer",
+    ...cards.flatMap((card, index) => [
+      ...card,
+      `View job: https://www.linkedin.com/comm/jobs/view/${index}/`,
+      "---------------------------------------------------------",
+    ]),
+  ].join("\n");
+
+const parse = (text: string, path = linkedInPath) =>
+  parseJobPostingEmail(path, text, rules, []);
+
+describe("parseJobPostingEmail", () => {
+  describe("LinkedIn", () => {
+    it.effect("should return one Parsed posting per job card", () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* parse(withoutCountLine),
+          withoutCountLinePostings,
+        );
+      }),
+    );
+
+    it.effect.each([
+      "30+ new jobs match your preferences.",
+      "1 new job matches your preferences.",
+      "5 new jobs match your preferences",
+    ])("should not shift the first card when the count line is %s", (count) =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* parse(withCountLine(count)),
+          withoutCountLinePostings,
+        );
+      }),
+    );
+
+    it.effect(
+      "should keep a card line that mentions preferences when it is not the count line",
+      () =>
+        Effect.gen(function* () {
+          const title = "Engineer, User Preferences Platform";
+
+          const [first] = yield* parse(
+            withoutCountLine.replace(
+              "Senior Software Development Engineer\n",
+              `${title}\n`,
+            ),
+          );
+
+          assert.strictEqual(first?.title, title);
+          assert.strictEqual(first?.company, "CVS Health");
+        }),
+    );
+
+    it.effect.each([
+      {
+        name: "is hiring",
+        text: isHiring,
+        title: "Staff Software Engineer (Full Stack)",
+        company: "Prudentia Sciences",
+        location: "United States",
+      },
+      {
+        name: "you may be a fit",
+        text: youMayBeAFit,
+        title: "Full Stack Software Engineer",
+        company: "Divergent",
+        location: "Los Angeles, CA",
+      },
+      {
+        name: "jobs similar to",
+        text: jobsSimilarTo,
+        title: "Staff Software Engineer, Fullstack",
+        company: "Oscar Health",
+        location: "Los Angeles",
+      },
+    ])(
+      "should not shift the first card for the intro lines of a $name email",
+      ({ text, title, company, location }) =>
+        Effect.gen(function* () {
+          const postings = yield* parse(text);
+
+          assert.strictEqual(postings.length, 2);
+          assert.deepStrictEqual(
+            postings.map(({ title, company, location }) => ({
+              title,
+              company,
+              location,
+            }))[0],
+            { title, company, location },
+          );
+          for (const posting of postings) {
+            assert.isFalse(posting.title.startsWith("Hi "));
+            assert.isFalse(posting.title.startsWith("Jobs similar to"));
+            assert.notInclude(posting.company, " is hiring for a ");
+          }
+        }),
+    );
+
+    it.effect.each([
+      { label: "(Hybrid)", flags: [true, false, false] },
+      { label: "(Remote)", flags: [false, true, false] },
+      { label: "(On-site)", flags: [false, false, true] },
+      { label: "(onsite)", flags: [false, false, true] },
+      { label: "(On site)", flags: [false, false, true] },
+    ])(
+      "should set the workplace flags from a $label label",
+      ({ label, flags }) =>
+        Effect.gen(function* () {
+          const [posting] = yield* parse(
+            linkedInEmail(["Engineer", "Acme", `Austin, TX ${label}`]),
+          );
+
+          assert.deepStrictEqual(
+            [posting?.hybrid, posting?.remote, posting?.inOffice],
+            flags,
+          );
+        }),
+    );
+
+    it.effect(
+      "should set remote when the location says remote without a label",
+      () =>
+        Effect.gen(function* () {
+          const [remote, unflagged] = yield* parse(
+            linkedInEmail(
+              ["Engineer", "Acme", "Remote, United States"],
+              ["Engineer", "Acme", "Remoteville, TX"],
+            ),
+          );
+
+          assert.isTrue(remote?.remote);
+          assert.isFalse(unflagged?.remote);
+        }),
+    );
+
+    it.effect(
+      "should take the first salary line after the location and leave salary out without one",
+      () =>
+        Effect.gen(function* () {
+          const [withSalary, withoutSalary] = yield* parse(
+            linkedInEmail(
+              [
+                "Engineer",
+                "Acme",
+                "Austin, TX",
+                "This company is actively hiring",
+                "$150K - $200K/yr",
+                "$1/hr",
+              ],
+              ["Engineer", "Acme", "Austin, TX"],
+            ),
+          );
+
+          assert.strictEqual(withSalary?.salary, "$150K - $200K/yr");
+          assert.deepStrictEqual(Object.keys(withSalary ?? {}), [
+            "title",
+            "url",
+            "company",
+            "subject",
+            "receivedAt",
+            "lowSalary",
+            "hybrid",
+            "remote",
+            "inOffice",
+            "outOfState",
+            "inStateTooFar",
+            "ignoredTitle",
+            "salary",
+            "location",
+            "blacklisted",
+          ]);
+          assert.notProperty(withoutSalary, "salary");
+        }),
+    );
+
+    it.effect(
+      "should say Unspecified for a card without a location and skip a card without a company",
+      () =>
+        Effect.gen(function* () {
+          const postings = yield* parse(
+            linkedInEmail(["Engineer", "Acme"], ["Lonely title"]),
+          );
+
+          assert.deepStrictEqual(
+            postings.map(({ title, location }) => ({ title, location })),
+            [{ title: "Engineer", location: "Unspecified" }],
+          );
+        }),
+    );
+
+    it.effect(
+      "should return no Parsed postings when the email has no job card",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(yield* parse(linkedInEmail()), []);
+        }),
+    );
+  });
+});

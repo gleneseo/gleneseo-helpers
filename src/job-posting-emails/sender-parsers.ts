@@ -1,0 +1,22 @@
+import type { PostingContext } from "./build-parsed-posting.js";
+import type ParsedPosting from "./parsed-posting.js";
+import parseLinkedInEmail from "./parsers/parse-linkedin-email.js";
+
+/**
+ * Reads the Parsed postings of one sender's Job posting email
+ */
+type SenderParser = (
+  body: string,
+  context: PostingContext,
+) => readonly ParsedPosting[];
+
+/**
+ * Each sender's parser, keyed by the domain the email's sender contains when
+ * the parser handles it. The first match wins.
+ */
+const senderParsers: Readonly<Record<string, SenderParser>> = {
+  "linkedin.com": parseLinkedInEmail,
+};
+
+export type { SenderParser };
+export default senderParsers;
