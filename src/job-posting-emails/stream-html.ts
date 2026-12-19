@@ -50,6 +50,12 @@ interface HtmlHandlers {
  * are decoded in attribute values too. Like Python, it leaves the text of
  * `script`, `style` and `xmp` elements undecoded.
  *
+ * The wrapper is meant to hold no logic, yet it holds these few steps because
+ * `htmlparser2` alone doesn't stream what Python's `HTMLParser` does, and the
+ * Built In parser must read every email the way job-tracking's
+ * `parse_postings.py` does. Each step closes one such gap and nothing more;
+ * the parsing itself stays in the Built In parser.
+ *
  * @param html - The HTML document
  * @param handlers - What to do with each event
  */
@@ -97,5 +103,4 @@ const streamHtml = (html: string, handlers: HtmlHandlers): void => {
   flushText();
 };
 
-export type { HtmlHandlers };
 export default streamHtml;
