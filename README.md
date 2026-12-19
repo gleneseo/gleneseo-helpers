@@ -256,6 +256,7 @@ The three paths are required positional arguments, in this order. Each must name
 The email is routed by its sender, the `From` header of a `.txt` file, to the parser of the first job site whose domain the sender contains:
 
 - LinkedIn (`linkedin.com`)
+- Dice (`dice.com`)
 
 The Company names file is UTF-8 text with one company name per line and no header. Surrounding whitespace is trimmed and blank lines are skipped, and an empty file is accepted.
 
@@ -269,7 +270,7 @@ Each Parsed posting has these keys, always in this order. Non-ASCII text such as
 - `inStateTooFar`: always `false` for now
 - `ignoredTitle`: always `false` for now
 - `salary`: only when the email shows one
-- `location`: `Unspecified` when the email gives none
+- `location`: `Unspecified` when the email gives none. When it lists several, such as `Remote or Washington, USA`, one is chosen: a remote one, then a hybrid one in Los Angeles, then an in-office one in Los Angeles, otherwise the first one listed
 - `blacklisted`: always `false` for now
 
 ```json
