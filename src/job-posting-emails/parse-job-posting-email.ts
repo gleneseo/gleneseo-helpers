@@ -106,10 +106,11 @@ interface ParsedEmail {
  * @param rules - The parts of the Preferences file that set the flags
  * @param companyNames - The names in the Company names file
  * @returns An effect that resolves to the Parsed postings, with the number of
- * Job links of an email that went to the Built In parser, or fails with {@link UnsupportedEmailFileTypeError}
- * when the file is neither `.txt` nor `.html`, {@link UnknownSenderError}
- * when no parser handles its sender, or {@link MissingEmailHeaderError} when
- * a `.txt` email with Parsed postings has no `Subject` or `Received` header
+ * Job links of an email that went to the Built In parser, or fails with
+ * {@link UnsupportedEmailFileTypeError} when the file is neither `.txt` nor
+ * `.html`, {@link UnknownSenderError} when no parser handles its sender, or
+ * {@link MissingEmailHeaderError} when a `.txt` email with Parsed postings
+ * has no `Subject` or `Received` header
  */
 const parseJobPostingEmail: (
   path: typeof FilePath.Type,
@@ -162,9 +163,6 @@ const parseJobPostingEmail: (
         ),
       );
 
-    // Like job-tracking, only an email with Parsed postings needs a subject
-    // and a received time (an `.html` email always has both), so the empty
-    // fallbacks above never reach the result
     const result: ParsedEmail = {
       postings,
       // Only Built In postings are checked against their links, counted apart
@@ -174,6 +172,9 @@ const parseJobPostingEmail: (
         (key) => key === BUILT_IN_DOMAIN,
       ).pipe(Option.map(() => countJobLinks(body))),
     };
+    // Like job-tracking, only an email with Parsed postings needs a subject
+    // and a received time (an `.html` email always has both), so the empty
+    // fallbacks above never reach the result
     return yield* Array.match(postings, {
       onEmpty: () => Effect.succeed(result),
       onNonEmpty: () =>

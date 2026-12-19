@@ -66,10 +66,26 @@ const collectPostingLinks = (body: string): readonly BuiltInPostingLink[] => {
 };
 
 /**
- * Counts the Job links of a Built In email: every `<a>` start tag whose `href`
- * is a posting link, however the markup around it is nested. It reads the
- * email apart from {@link collectPostingLinks}, so a card that the parsing
- * drops is still counted.
+ * Whether a link is a Job link. It is looser than {@link isPostingLink} and
+ * matches every link that does, so that a link the parser misses is still
+ * counted: it ignores case and reads `/` written as `%2F`, however many times
+ * its `%` is itself encoded (e.g. `%252F`).
+ *
+ * @param href - The link's `href`
+ * @returns `true` when it is a Job link
+ */
+const isJobLink = (href: string) =>
+  href
+    .toLowerCase()
+    .replace(/%(?:25)+/gu, "%")
+    .replaceAll("%2f", "/")
+    .includes(`${BUILT_IN_DOMAIN}/job/`);
+
+/**
+ * Counts the Job links of a Built In email: every `<a>` start tag whose
+ * `href` is a Job link, however the markup around it is nested. It reads the
+ * email apart from {@link collectPostingLinks}, and with its own match, so a
+ * Job link that the parsing drops or misses is still counted.
  *
  * @param body - The email's HTML
  * @returns The number of Job links
@@ -81,7 +97,7 @@ const countJobLinks = (body: string): number => {
     onStartTag: (name, attributes) => {
       if (
         name === "a" &&
-        Option.exists(Record.get(attributes, "href"), isPostingLink)
+        Option.exists(Record.get(attributes, "href"), isJobLink)
       ) {
         count += 1;
       }

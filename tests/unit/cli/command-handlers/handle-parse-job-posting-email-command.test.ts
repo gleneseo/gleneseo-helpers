@@ -163,7 +163,7 @@ describe("handleParseJobPostingEmailCommand", () => {
   );
 
   it.effect(
-    "should print the Parsed postings and warn with both counts when a Built In email has more job links than Parsed postings",
+    "should print the Parsed postings and warn with both counts when a Built In email has more Job links than Parsed postings",
     () =>
       Effect.gen(function* () {
         yield* run(
@@ -202,6 +202,37 @@ describe("handleParseJobPostingEmailCommand", () => {
           `⚠️ Found 1 Parsed posting in email file [${builtInPath}], but it has 2 Job links. Some postings may have been dropped; report it as a bug.`,
         ]);
       }),
+  );
+
+  it.effect.each([
+    {
+      name: "a lowercase URL encoding",
+      href: "https://click.example.com/?u=https%3a%2f%2fbuiltin.com%2fjob%2fstaff%2f2",
+    },
+    {
+      name: "a double URL encoding",
+      href: "https://click.example.com/?u=https%253A%252F%252Fbuiltin.com%252Fjob%252Fstaff%252F2",
+    },
+    {
+      name: "a mixed-case host",
+      href: "https://BuiltIn.com/job/staff/2",
+    },
+  ])("should count a Job link written with $name", ({ href }) =>
+    Effect.gen(function* () {
+      yield* run(
+        {
+          [builtInPath]: builtInEmail(
+            `${builtInCard}<a href="${href}"><p>Acme</p><p>Staff Engineer</p></a>`,
+          ),
+        },
+        false,
+        builtInPath,
+      );
+
+      assert.deepStrictEqual(yield* TestConsole.errorLines, [
+        `⚠️ Found 1 Parsed posting in email file [${builtInPath}], but it has 2 Job links. Some postings may have been dropped; report it as a bug.`,
+      ]);
+    }),
   );
 
   it.effect(

@@ -54,8 +54,9 @@ type ParseJobPostingEmailError =
  * as one line of compact JSON, after loading the Preferences file (checked
  * against every Preferences rule) and the Company names file. Status messages
  * go to standard error, including a warning with both counts when a Built In
- * email has more Job links than Parsed postings. For a domain error it logs a human-readable message
- * and fails with it, printing nothing to standard out.
+ * email has more Job links than Parsed postings. For a domain error it logs
+ * a human-readable message and fails with it, printing nothing to standard
+ * out.
  *
  * @param emailPath - Path to the Job posting email file (`.txt` or `.html`)
  * @param preferencesPath - Path to the Preferences file
@@ -97,13 +98,13 @@ const handleParseJobPostingEmailCommand: (
         ),
       );
 
-    const { postings: parsed, jobLinks } = yield* parseJobPostingEmail(
+    const { postings: unvalidated, jobLinks } = yield* parseJobPostingEmail(
       emailPath,
       text,
       preferences,
       companyNames,
     );
-    const postings = yield* validateParsedPostings(emailPath, parsed);
+    const postings = yield* validateParsedPostings(emailPath, unvalidated);
 
     yield* Console.log(JSON.stringify(postings));
 

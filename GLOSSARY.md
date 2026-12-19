@@ -87,7 +87,7 @@ One posting that the `parse-job-posting-email` Helper takes from a Job posting e
 _Avoid_: Job posting, job, listing
 
 **Job link**:
-A link in a Built In Job posting email to a posting on Built In, written as `builtin.com/job/` or URL-encoded inside a click tracker. The `parse-job-posting-email` Helper counts them separately from the Parsed postings, so it can warn when it drops a posting.
+A link in a Built In Job posting email to a posting on Built In, written as `builtin.com/job/` in any case, plainly or URL-encoded (even more than once) inside a click tracker. The `parse-job-posting-email` Helper counts them separately from the Parsed postings, so it can warn when it drops a posting.
 _Avoid_: Job URL
 
 **Company names file**:
