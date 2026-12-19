@@ -257,6 +257,7 @@ The email is routed by its sender, the `From` header of a `.txt` file, to the pa
 
 - LinkedIn (`linkedin.com`)
 - Dice (`dice.com`)
+- Wellfound (`wellfound.com`): a workplace label at the start of the location, such as `Hybrid, Los Angeles`, sets the workplace flag and is removed from the location. Without one, a posting found by a `Remote Only` alert is remote, unless it is promoted
 
 The Company names file is UTF-8 text with one company name per line and no header. Surrounding whitespace is trimmed and blank lines are skipped, and an empty file is accepted.
 

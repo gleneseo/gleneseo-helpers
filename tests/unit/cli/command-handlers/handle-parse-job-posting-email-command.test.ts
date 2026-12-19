@@ -180,6 +180,31 @@ describe("handleParseJobPostingEmailCommand", () => {
       }),
   );
 
+  it.effect(
+    "should print the Parsed postings of a Wellfound email, splitting the workplace label off the location",
+    () =>
+      Effect.gen(function* () {
+        yield* run({
+          [emailPath]: [
+            "From: Wellfound <team@hi.wellfound.com>",
+            "Subject: New jobs - Wellfound",
+            "Received: 2026-12-01T16:32:43.000Z",
+            "",
+            " Your job alerts for: Remote Only",
+            "Software Engineer",
+            "Globex / 51-200 Employees",
+            " $245–285k | Hybrid, Los Angeles | years of exp",
+            "Learn more",
+            "<https://wellfound.com/jobs/REDACTED>",
+          ].join("\n"),
+        });
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          '[{"title":"Software Engineer","url":"https://wellfound.com/jobs/REDACTED","company":"Globex","subject":"New jobs - Wellfound","receivedAt":"2026-12-01T16:32:43.000Z","lowSalary":false,"hybrid":true,"remote":false,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$245–285k","location":"Los Angeles","blacklisted":false}]',
+        ]);
+      }),
+  );
+
   it.effect.each([
     { name: "an empty file", contents: "" },
     { name: "blank lines only", contents: "\n  \n\t\n" },

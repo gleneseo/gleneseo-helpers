@@ -577,6 +577,329 @@ describe("parseJobPostingEmail", () => {
     );
   });
 
+  describe("Wellfound", () => {
+    const wellfoundPath = FilePath.make("abc - Wellfound.txt");
+
+    const query = "?email_uid=1&utm_campaign=daily_subscription_digest";
+
+    /**
+     * A trimmed, redacted Wellfound Job posting email in the layout used
+     * since 2026-12: the title sits above its link, the company line holds
+     * the salary and location, and the job link follows `View job`
+     */
+    const viewJobEmail = `From: Wellfound <team@hi.wellfound.com>
+To:  <seeker@example.com>
+Subject: New job: Senior Software Engineer at Acme, and 1 more matches  - Wellfound
+Received: 2026-12-04T16:32:43.000Z
+
+Hi! I've found 2 new jobs matching your alert preferences.
+ Your job alerts for: Remote Only
+Unsubscribe from this alert
+<https://wellfound.com/subscriptions/unsubscribe/REDACTED${query}>
+
+
+<https://wellfound.com/company/acme/jobs${query}>
+Senior Software Engineer, CAD Interoperability
+<https://wellfound.com/jobs/REDACTED-1${query}&utm_content=job-title>
+ Acme  / 11-50 Employees  $145k – $210k • No equity  |  Los Angeles, United
+States, United Kingdom, Sydney  |  5 years of exp
+ Actively Hiring  B2B  Early Stage
+ Our take  Acme develops CAD software.
+View job
+<https://wellfound.com/jobs/REDACTED-1${query}&utm_content=view-job>
+
+
+<https://wellfound.com/company/globex/jobs${query}>
+Founding Forward Deployed Engineer
+<https://wellfound.com/job_ads/email_clicks/REDACTED-2${query}&utm_content=job-title>
+ Globex  / 1-10 Employees  $150k – $180k • 0.75% – 1.0%  |  Atlanta  |  5
+years of exp
+ B2B  Early Stage
+ Our take  Globex is hiring a founding engineer.
+
+ Promoted View job
+<https://wellfound.com/job_ads/email_clicks/REDACTED-2${query}&utm_content=view-job>
+ How often do you want to receive these alerts? Never
+<https://wellfound.com/subscriptions/unsubscribe/REDACTED${query}>
+`;
+
+    const parseWellfound = (text: string) => parse(text, wellfoundPath);
+
+    it.effect(
+      "should return one Parsed posting per company line, with the title above it and the next job link below it",
+      () =>
+        Effect.gen(function* () {
+          const subject =
+            "New job: Senior Software Engineer at Acme, and 1 more matches  - Wellfound";
+
+          assert.deepStrictEqual(yield* parseWellfound(viewJobEmail), [
+            {
+              title: "Senior Software Engineer, CAD Interoperability",
+              url: `https://wellfound.com/jobs/REDACTED-1${query}&utm_content=view-job`,
+              company: "Acme",
+              subject,
+              receivedAt: "2026-12-04T16:32:43.000Z",
+              lowSalary: false,
+              hybrid: false,
+              remote: true,
+              inOffice: false,
+              outOfState: false,
+              inStateTooFar: false,
+              ignoredTitle: false,
+              salary: "$145k – $210k • No equity",
+              location: "Los Angeles, United States, United Kingdom, Sydney",
+              blacklisted: false,
+            },
+            {
+              title: "Founding Forward Deployed Engineer",
+              url: `https://wellfound.com/job_ads/email_clicks/REDACTED-2${query}&utm_content=view-job`,
+              company: "Globex",
+              subject,
+              receivedAt: "2026-12-04T16:32:43.000Z",
+              lowSalary: false,
+              hybrid: false,
+              remote: false,
+              inOffice: false,
+              outOfState: false,
+              inStateTooFar: false,
+              ignoredTitle: false,
+              salary: "$150k – $180k • 0.75% – 1.0%",
+              location: "Atlanta",
+              blacklisted: false,
+            },
+          ]);
+        }),
+    );
+
+    it.effect("should take the job link below a Learn more line", () =>
+      Effect.gen(function* () {
+        const postings = yield* parseWellfound(
+          viewJobEmail.replaceAll("View job", "Learn more"),
+        );
+
+        assert.deepStrictEqual(
+          postings.map(({ company, url }) => ({ company, url })),
+          [
+            {
+              company: "Acme",
+              url: `https://wellfound.com/jobs/REDACTED-1${query}&utm_content=view-job`,
+            },
+            {
+              company: "Globex",
+              url: `https://wellfound.com/job_ads/email_clicks/REDACTED-2${query}&utm_content=view-job`,
+            },
+          ],
+        );
+      }),
+    );
+
+    it.effect(
+      "should read the title before the company when the company line holds both",
+      () =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseWellfound(
+            viewJobEmail.replace(
+              " Acme  / 11-50",
+              " Staff Engineer   Acme Labs  / 11-50",
+            ),
+          );
+
+          assert.deepStrictEqual(
+            posting && { title: posting.title, company: posting.company },
+            { title: "Staff Engineer", company: "Acme Labs" },
+          );
+        }),
+    );
+
+    it.effect(
+      "should skip a company line with no job link below it or no title above it",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parseWellfound(
+              learnMoreEmail("Austin")
+                .replace("Staff Software Engineer, AI Infrastructure\n", "")
+                .replace(" Your job alerts for: Software Engineer\n", "")
+                .concat("Globex / 1-10 Employees\nLearn more\nNo link\n"),
+            ),
+            [],
+          );
+        }),
+    );
+
+    it.effect(
+      "should give no salary and an unspecified location when the company line has neither",
+      () =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseWellfound(
+            learnMoreEmail("Austin").replace(
+              " $245–285k | Austin | years of exp | Full-time\n",
+              "",
+            ),
+          );
+
+          assert.deepStrictEqual(
+            posting && { salary: posting.salary, location: posting.location },
+            { salary: undefined, location: "Unspecified" },
+          );
+        }),
+    );
+
+    /**
+     * Builds a redacted Wellfound Job posting email in the older `Learn more`
+     * layout, with one posting whose company sits on its own line
+     *
+     * @param location - The posting's location
+     * @param alert - The alert that found the posting
+     * @returns The email
+     */
+    const learnMoreEmail = (location: string, alert = "Software Engineer") =>
+      `From: Wellfound <team@hi.wellfound.com>
+Subject: New jobs - Wellfound
+Received: 2026-12-01T16:32:43.000Z
+
+ Your job alerts for: ${alert}
+
+Staff Software Engineer, AI Infrastructure
+
+Acme / 51-200 Employees
+
+ $245–285k | ${location} | years of exp | Full-time
+Learn more
+<https://wellfound.com/jobs/REDACTED${query}>
+`;
+
+    /**
+     * The location and workplace flags of the only Parsed posting of a
+     * Wellfound Job posting email
+     *
+     * @param text - The email
+     * @returns The location and workplace flags
+     */
+    const parseWorkplace = (text: string) =>
+      parseWellfound(text).pipe(
+        Effect.map((postings) =>
+          postings.map(({ location, inOffice, hybrid, remote }) => ({
+            location,
+            inOffice,
+            hybrid,
+            remote,
+          })),
+        ),
+      );
+
+    const noFlags = { inOffice: false, hybrid: false, remote: false };
+
+    it.effect(
+      "should read the company on its own line, with the title above it and the salary below it",
+      () =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseWellfound(learnMoreEmail("Austin"));
+
+          assert.deepStrictEqual(
+            posting && {
+              title: posting.title,
+              company: posting.company,
+              salary: posting.salary,
+              location: posting.location,
+              remote: posting.remote,
+            },
+            {
+              title: "Staff Software Engineer, AI Infrastructure",
+              company: "Acme",
+              salary: "$245–285k",
+              location: "Austin",
+              remote: false,
+            },
+          );
+        }),
+    );
+
+    it.effect("should let a workplace label beat the Remote Only alert", () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* parseWorkplace(
+            learnMoreEmail("In office, Los Angeles", "Remote Only"),
+          ),
+          [{ location: "Los Angeles", ...noFlags, inOffice: true }],
+        );
+      }),
+    );
+
+    it.effect.each([
+      {
+        location: "In office, Los Angeles",
+        flag: "inOffice",
+        city: "Los Angeles",
+      },
+      {
+        location: "Onsite, Los Angeles",
+        flag: "inOffice",
+        city: "Los Angeles",
+      },
+      {
+        location: "On-site, Los Angeles",
+        flag: "inOffice",
+        city: "Los Angeles",
+      },
+      { location: "Hybrid, Los Angeles", flag: "hybrid", city: "Los Angeles" },
+      { location: "Remote, Los Angeles", flag: "remote", city: "Los Angeles" },
+      {
+        location: "Remote only, Los Angeles",
+        flag: "remote",
+        city: "Los Angeles",
+      },
+      {
+        location: "Onsite or remote, New York",
+        flag: "remote",
+        city: "New York",
+      },
+    ])(
+      "should set $flag and keep $city for the location $location",
+      ({ location, flag, city }) =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parseWorkplace(learnMoreEmail(location)),
+            [{ location: city, ...noFlags, [flag]: true }],
+          );
+        }),
+    );
+
+    it.effect.each([
+      { location: "Remote", flag: "remote" },
+      { location: "Remote only", flag: "remote" },
+      { location: "In office", flag: "inOffice" },
+    ])(
+      "should keep the text of the location $location, which is only a workplace label, and set $flag",
+      ({ location, flag }) =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parseWorkplace(learnMoreEmail(location, "Remote Only")),
+            [{ location, ...noFlags, [flag]: true }],
+          );
+        }),
+    );
+
+    it.effect(
+      "should split a workplace label off a location that continues on the next line",
+      () =>
+        Effect.gen(function* () {
+          const [acme] = yield* parseWorkplace(
+            viewJobEmail.replace(
+              "|  Los Angeles, United",
+              "|  In office, Los Angeles, United",
+            ),
+          );
+
+          assert.deepStrictEqual(acme, {
+            location: "Los Angeles, United States, United Kingdom, Sydney",
+            ...noFlags,
+            inOffice: true,
+          });
+        }),
+    );
+  });
+
   describe("routing", () => {
     it.effect.each([
       { path: "/emails/abc - LinkedIn.eml", extension: ".eml" },
