@@ -1,5 +1,5 @@
 import { Array, Option, Record } from "effect";
-import { PYTHON_WHITESPACE, strip } from "./python-strings.js";
+import { PYTHON_SPACE, strip } from "./python-strings.js";
 
 /** The name of each US state, keyed by its two-letter code */
 const usStates: Record<string, string> = {
@@ -64,7 +64,7 @@ const stateCodes: Record<string, string> = Record.fromEntries(
  * A parenthetical such as ` (Remote)`, with the whitespace before it. `.` in
  * Python stops only at `\n`, so the body is spelled out.
  */
-const parenthetical = new RegExp(`[${PYTHON_WHITESPACE}]*\\([^\\n]*?\\)`, "gu");
+const parenthetical = new RegExp(`${PYTHON_SPACE}*\\([^\\n]*?\\)`, "gu");
 
 /**
  * The state one comma-separated part of a location names, if any

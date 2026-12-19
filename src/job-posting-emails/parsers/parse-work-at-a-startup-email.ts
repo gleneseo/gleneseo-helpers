@@ -1,11 +1,12 @@
-import { Array, Option, pipe } from "effect";
+import { Array, Option, Order, pipe } from "effect";
 import buildParsedPosting, {
   type PostingContext,
 } from "../build-parsed-posting.js";
 import type ParsedPosting from "../parsed-posting.js";
-import { splitLines, strip } from "../python-strings.js";
+import { splitLines, strip, WORD_END } from "../python-strings.js";
+import cardAbove from "../card-above.js";
 import matchGroup from "../match-group.js";
-import salaryAmount from "../salary-amount.js";
+import salaryAmounts from "../salary-amount.js";
 
 // Every pattern carries the `u` flag, with `\p{Nd}` for Python's Unicode `\d`
 
@@ -25,7 +26,10 @@ const remoteLabel = /\s*\(remote\)\s*$/iu;
  * The pay before the ` / ` that separates it from the equity, and `monthly`
  * when the pay is monthly
  */
-const payLine = /^(?<pay>[^/]*?)\s*\/\s*(?<period>monthly(?![\p{L}\p{N}_]))?/u;
+const payLine = new RegExp(
+  String.raw`^(?<pay>[^/]*?)\s*\/\s*(?<period>monthly${WORD_END})?`,
+  "u",
+);
 
 /**
  * Whether a pay is hourly: its largest amount is under 1,000 and it has no
@@ -37,11 +41,11 @@ const payLine = /^(?<pay>[^/]*?)\s*\/\s*(?<period>monthly(?![\p{L}\p{N}_]))?/u;
 const isHourly = (pay: string) =>
   !/[KkMm]/u.test(pay) &&
   pipe(
-    Array.fromIterable(pay.matchAll(salaryAmount)),
-    Array.map((match) => Number(match[1]?.replaceAll(",", ""))),
+    salaryAmounts(pay),
+    Array.map(({ value }) => value),
     Array.match({
       onEmpty: () => false,
-      onNonEmpty: (amounts) => Math.max(...amounts) < 1000,
+      onNonEmpty: (amounts) => Array.max(amounts, Order.Number) < 1000,
     }),
   );
 
@@ -80,13 +84,7 @@ const parseWorkAtAStartupEmail = (
   return Array.getSomes(
     Array.map(lines, (line, index) =>
       Option.flatMap(jobUrl(line), (url) => {
-        const card = pipe(
-          Array.take(lines, index),
-          Array.reverse,
-          Array.map(strip),
-          Array.takeWhile((cardLine) => cardLine !== ""),
-          Array.reverse,
-        );
+        const card = cardAbove(lines, index);
 
         return Option.all({
           title: Array.get(card, 0),

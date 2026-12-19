@@ -3,32 +3,26 @@ import chooseOption from "../choose-option.js";
 import buildParsedPosting, {
   type PostingContext,
 } from "../build-parsed-posting.js";
+import cardAbove from "../card-above.js";
 import matchGroup from "../match-group.js";
+import nextNonBlank from "../next-non-blank.js";
 import type ParsedPosting from "../parsed-posting.js";
 import splitAlternatives from "../split-alternatives.js";
-import { PYTHON_WHITESPACE, splitLines, strip } from "../python-strings.js";
+import {
+  PYTHON_SPACE,
+  PYTHON_WHITESPACE,
+  splitLines,
+  strip,
+} from "../python-strings.js";
 
 /** A line that holds only a Dice job URL in angle brackets */
 const jobUrl = matchGroup(
   new RegExp(
-    `^[ \\t]*<(?<url>https://www\\.dice\\.com/job-detail/[^>${PYTHON_WHITESPACE}]+)>[${PYTHON_WHITESPACE}]*$`,
+    `^[ \\t]*<(?<url>https://www\\.dice\\.com/job-detail/[^>${PYTHON_WHITESPACE}]+)>${PYTHON_SPACE}*$`,
     "u",
   ),
   "url",
 );
-
-/**
- * The index of the first line from a start index that isn't blank
- *
- * @param lines - The email's lines
- * @param start - The index to search from
- * @returns The index, or none when every line from there is blank
- */
-const nextNonBlank = (lines: readonly string[], start: number) =>
-  Array.findFirstIndex(
-    Array.drop(lines, start),
-    (line) => strip(line) !== "",
-  ).pipe(Option.map((index) => start + index));
 
 /**
  * Reads the Parsed postings of a Dice Job posting email: each line holding
@@ -49,13 +43,7 @@ const parseDiceEmail = (
   return Array.getSomes(
     Array.map(lines, (line, index) =>
       Option.flatMap(jobUrl(line), (url) => {
-        const titleLines = pipe(
-          Array.take(lines, index),
-          Array.map(strip),
-          Array.reverse,
-          Array.takeWhile((above) => above !== ""),
-          Array.reverse,
-        );
+        const titleLines = cardAbove(lines, index);
         const companyIndex = nextNonBlank(lines, index + 1);
         const location = pipe(
           companyIndex,

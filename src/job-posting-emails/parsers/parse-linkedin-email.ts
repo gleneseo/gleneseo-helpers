@@ -3,14 +3,14 @@ import buildParsedPosting, {
   type PostingContext,
 } from "../build-parsed-posting.js";
 import type ParsedPosting from "../parsed-posting.js";
-import { PYTHON_WHITESPACE, splitLines, strip } from "../python-strings.js";
+import { PYTHON_SPACE, splitLines, strip } from "../python-strings.js";
 import matchGroup from "../match-group.js";
 import salaryLine from "../salary-line.js";
 
 // Every pattern carries the `u` flag, with `\p{Nd}` for Python's Unicode `\d`
 
 /** The separator line between job cards */
-const cardSeparator = new RegExp(`^-{20,}[${PYTHON_WHITESPACE}]*$`, "mu");
+const cardSeparator = new RegExp(`^-{20,}${PYTHON_SPACE}*$`, "mu");
 
 /** The line that ends a job card with its URL */
 const viewJobUrl = matchGroup(/^View job:\s*(?<url>https:\/\/\S+)\s*$/u, "url");

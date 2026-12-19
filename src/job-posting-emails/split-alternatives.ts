@@ -1,9 +1,9 @@
 import { String } from "effect";
-import { PYTHON_WHITESPACE } from "./python-strings.js";
+import { PYTHON_SPACE } from "./python-strings.js";
 
 /** The `or` or `and` between two alternatives */
 const alternativeSeparator = new RegExp(
-  `[${PYTHON_WHITESPACE}]+(?:or|and)[${PYTHON_WHITESPACE}]+`,
+  `${PYTHON_SPACE}+(?:or|and)${PYTHON_SPACE}+`,
   "iu",
 );
 

@@ -1,4 +1,5 @@
 import { Array, Option, Order } from "effect";
+import { wholeWord } from "./python-strings.js";
 import workplaceFlag from "./workplace-flag.js";
 
 /** One of several locations a job card lists, with its workplace label */
@@ -9,9 +10,8 @@ interface LocationOption {
   readonly workplace: Option.Option<string>;
 }
 
-// Python's `\b` is Unicode-aware, while JavaScript's only knows ASCII word
-// characters, so the word boundaries are spelled out
-const losAngeles = /(?<![\p{L}\p{N}_])Los Angeles(?![\p{L}\p{N}_])/iu;
+/** The preferred city, as a whole word in any case */
+const losAngeles = wholeWord("Los Angeles");
 
 /**
  * How strongly an option is preferred, lowest first: remote, then hybrid in

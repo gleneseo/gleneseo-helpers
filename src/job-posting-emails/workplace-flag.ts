@@ -1,5 +1,5 @@
 import { Option, Record } from "effect";
-import { PYTHON_WHITESPACE } from "./python-strings.js";
+import { PYTHON_WHITESPACE, wholeWord } from "./python-strings.js";
 
 /** The flag a workplace label sets */
 type WorkplaceFlag = "hybrid" | "remote" | "inOffice";
@@ -18,9 +18,8 @@ const workplaceLabels: Record<string, WorkplaceFlag> = {
 
 const labelSeparators = new RegExp(`[${PYTHON_WHITESPACE}-]`, "gu");
 
-// Python's `\b` is Unicode-aware, while JavaScript's only knows ASCII word
-// characters, so the word boundaries are spelled out
-const remoteWord = /(?<![\p{L}\p{N}_])remote(?![\p{L}\p{N}_])/iu;
+/** The word "remote" in any case */
+const remoteWord = wholeWord("remote");
 
 /**
  * The workplace flag of a posting: the one its workplace label sets, or

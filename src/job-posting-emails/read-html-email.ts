@@ -1,13 +1,13 @@
 import { Array, Option, pipe } from "effect";
 import type { EmailParts } from "./email-parts.js";
-import { PYTHON_WHITESPACE } from "./python-strings.js";
+import { PYTHON_SPACE } from "./python-strings.js";
 
 /**
  * An HTML email split after its leading run of comments, which follow an
  * optional byte order mark and hold the headers the gmail Helper writes
  */
 const leadingComments = new RegExp(
-  `^(\\ufeff?(?:[${PYTHON_WHITESPACE}]*<!--.*?-->)*).*$`,
+  `^(\\ufeff?(?:${PYTHON_SPACE}*<!--.*?-->)*).*$`,
   "su",
 );
 
@@ -27,7 +27,7 @@ const htmlHeader = (head: string, name: string) =>
   pipe(
     Option.fromNullishOr(
       new RegExp(
-        `<!--[${PYTHON_WHITESPACE}]*${name}:[${PYTHON_WHITESPACE}]*([^\\n]*?)[${PYTHON_WHITESPACE}]*-->`,
+        `<!--${PYTHON_SPACE}*${name}:${PYTHON_SPACE}*([^\\n]*?)${PYTHON_SPACE}*-->`,
         "u",
       ).exec(head),
     ),

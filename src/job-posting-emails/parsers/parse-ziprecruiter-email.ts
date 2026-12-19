@@ -3,18 +3,23 @@ import buildParsedPosting, {
   type PostingContext,
 } from "../build-parsed-posting.js";
 import type ParsedPosting from "../parsed-posting.js";
-import { PYTHON_WHITESPACE, splitLines, strip } from "../python-strings.js";
+import {
+  PYTHON_SPACE,
+  PYTHON_WHITESPACE,
+  PYTHON_WORD_CHARACTER,
+  splitLines,
+  strip,
+} from "../python-strings.js";
 import matchGroup from "../match-group.js";
+import nextNonBlank from "../next-non-blank.js";
 import salaryLine from "../salary-line.js";
 
 // Every pattern carries the `u` flag, with Python's whitespace for `\s`,
 // `\p{Nd}` for its Unicode `\d` and `[\p{L}\p{N}_]` for its Unicode `\w`
 
-const whitespace = `[${PYTHON_WHITESPACE}]`;
-
 /** A `Title  <url>` line, which starts a job in an email listing several */
 const titleUrl = new RegExp(
-  `^[ \\t]*(?<title>[^<${PYTHON_WHITESPACE}][^<]*?)${whitespace}+<(?<url>https://[^>${PYTHON_WHITESPACE}]+)>[\\p{L}\\p{N}_]*${whitespace}*$`,
+  `^[ \\t]*(?<title>[^<${PYTHON_WHITESPACE}][^<]*?)${PYTHON_SPACE}+<(?<url>https://[^>${PYTHON_WHITESPACE}]+)>${PYTHON_WORD_CHARACTER}*${PYTHON_SPACE}*$`,
   "u",
 );
 
@@ -27,17 +32,17 @@ const urlOf = matchGroup(titleUrl, "url");
 /** A `<url>` line under the title line of an email about a single job */
 const urlOnly = matchGroup(
   new RegExp(
-    `^[ \\t]*<(?<url>https://[^>${PYTHON_WHITESPACE}]+)>${whitespace}*$`,
+    `^[ \\t]*<(?<url>https://[^>${PYTHON_WHITESPACE}]+)>${PYTHON_SPACE}*$`,
     "u",
   ),
   "url",
 );
 
 /** The whitespace at the start of a line */
-const leadingWhitespace = new RegExp(`^${whitespace}+`, "u");
+const leadingWhitespace = new RegExp(`^${PYTHON_SPACE}+`, "u");
 
 /** A `+1` count at the end of a details part, such as `On-site +1` */
-const plusCount = new RegExp(`${whitespace}*\\+\\p{Nd}+$`, "u");
+const plusCount = new RegExp(`${PYTHON_SPACE}*\\+\\p{Nd}+$`, "u");
 
 /** The separator between the parts of a details line */
 const DETAILS_SEPARATOR = " • ";
@@ -49,19 +54,6 @@ const DETAILS_SEPARATOR = " • ";
  * @returns Whether the line is not blank
  */
 const isNotBlank = (line: string) => strip(line) !== "";
-
-/**
- * The index of the first line from `start` on that is not blank
- *
- * @param lines - The email's lines
- * @param start - The index to start looking from
- * @returns The line's index, or none
- */
-const nextNotBlank = (lines: readonly string[], start: number) =>
-  Option.map(
-    Array.findFirstIndex(Array.drop(lines, start), isNotBlank),
-    (index) => index + start,
-  );
 
 /**
  * The first salary line from `start` on, stopping at the next `Title  <url>`
@@ -122,7 +114,7 @@ const readMultiJobLayout = (
     const line = yield* Array.get(lines, index);
     const title = yield* titleOf(line);
     const url = yield* urlOf(line);
-    const detailsIndex = yield* nextNotBlank(lines, index + 1);
+    const detailsIndex = yield* nextNonBlank(lines, index + 1);
     const detailsLine = yield* Array.get(lines, detailsIndex);
     const details = strip(detailsLine);
     if (!detailsLine.includes(DETAILS_SEPARATOR) || details.startsWith("*")) {
@@ -159,12 +151,12 @@ const readSingleJobLayout = (
 ): Option.Option<ParsedPosting> =>
   Option.gen(function* () {
     const url = yield* urlOnly(yield* Array.get(lines, index));
-    const companyIndex = yield* nextNotBlank(lines, index + 1);
+    const companyIndex = yield* nextNonBlank(lines, index + 1);
     const companyLine = yield* Array.get(lines, companyIndex);
     if (!companyLine.replace(leadingWhitespace, "").startsWith("* ")) {
       return yield* Option.none();
     }
-    const detailsIndex = yield* nextNotBlank(lines, companyIndex + 1);
+    const detailsIndex = yield* nextNonBlank(lines, companyIndex + 1);
     const title = yield* Array.findLast(Array.take(lines, index), isNotBlank);
     const [location, ...workplace] = String.split(
       withoutBullet(yield* Array.get(lines, detailsIndex)),

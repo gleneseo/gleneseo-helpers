@@ -1,6 +1,6 @@
 import { Array, Option, Order, Record } from "effect";
 import type ParsingRules from "./parsing-rules.js";
-import salaryAmount from "./salary-amount.js";
+import salaryAmounts from "./salary-amount.js";
 
 /** What each multiplier suffix, lowercased, multiplies an amount by */
 const multipliers: Record<string, number> = { k: 1_000, m: 1_000_000 };
@@ -12,12 +12,11 @@ const multipliers: Record<string, number> = { k: 1_000, m: 1_000_000 };
  * @param salary - The salary (e.g. `$150K - $200K/yr`)
  * @returns The amounts, from last to first
  */
-const salaryAmounts = (salary: string): readonly number[] =>
+const dollarAmounts = (salary: string): readonly number[] =>
   Array.mapAccum(
-    Array.reverse(salary.matchAll(salaryAmount)),
+    Array.reverse(salaryAmounts(salary)),
     "",
-    (carried, [, digits = "", ownSuffix = ""]) => {
-      const value = Number(digits.replaceAll(",", ""));
+    (carried, { value, suffix: ownSuffix }) => {
       const suffix = ownSuffix || (value < 1000 ? carried : "");
       const multiplier = Record.get(multipliers, suffix.toLowerCase()).pipe(
         Option.getOrElse(() => 1),
@@ -40,7 +39,7 @@ const isLowSalary = (
   minimumSalary: ParsingRules["minimumSalary"],
 ): boolean =>
   Option.exists(salary, (text) => {
-    const amounts = salaryAmounts(text);
+    const amounts = dollarAmounts(text);
     const minimum = text.endsWith("/hr")
       ? minimumSalary.hourly
       : minimumSalary.yearly;

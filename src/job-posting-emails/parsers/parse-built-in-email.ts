@@ -4,7 +4,7 @@ import buildParsedPosting, {
 } from "../build-parsed-posting.js";
 import chooseOption from "../choose-option.js";
 import type ParsedPosting from "../parsed-posting.js";
-import { PYTHON_WHITESPACE, strip } from "../python-strings.js";
+import { collapseWhitespace } from "../python-strings.js";
 import splitAlternatives from "../split-alternatives.js";
 import streamHtml from "../stream-html.js";
 
@@ -15,8 +15,6 @@ interface JobLink {
   /** The link's text pieces, in order, with their whitespace collapsed */
   readonly texts: string[];
 }
-
-const whitespaceRun = new RegExp(`[${PYTHON_WHITESPACE}]+`, "u");
 
 /**
  * Whether a link goes to a Built In job, directly or URL-encoded inside a
@@ -47,7 +45,7 @@ const collectJobLinks = (body: string): readonly JobLink[] => {
       }
     },
     onText: (text) => {
-      const collapsed = strip(text).split(whitespaceRun).join(" ");
+      const collapsed = collapseWhitespace(text);
       if (Option.isSome(current) && collapsed !== "") {
         current.value.texts.push(collapsed);
       }

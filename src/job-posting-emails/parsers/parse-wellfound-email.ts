@@ -4,30 +4,34 @@ import buildParsedPosting, {
 } from "../build-parsed-posting.js";
 import chooseOption from "../choose-option.js";
 import matchGroup from "../match-group.js";
+import nextNonBlank from "../next-non-blank.js";
 import type ParsedPosting from "../parsed-posting.js";
 import splitAlternatives from "../split-alternatives.js";
-import { PYTHON_WHITESPACE, splitLines, strip } from "../python-strings.js";
+import {
+  PYTHON_SPACE,
+  PYTHON_WHITESPACE,
+  splitLines,
+  strip,
+  WORD_END,
+} from "../python-strings.js";
 import workplaceFlag from "../workplace-flag.js";
 
-const space = `[${PYTHON_WHITESPACE}]`;
-
-// Python's `\b` and `\d` are Unicode-aware, while JavaScript's only know ASCII,
-// so the word boundaries and digits are spelled out
-const wordEnd = "(?![\\p{L}\\p{N}_])";
+// Python's `\d` is Unicode-aware, while JavaScript's only knows ASCII, so the
+// digits are spelled out as `\p{Nd}`
 
 /**
  * A company line, `Company / 11-50 Employees`, possibly with the title before
  * the company and the salary and location after it
  */
 const companyLine = new RegExp(
-  `^[ \\t]*(?<head>[^${PYTHON_WHITESPACE}].*?)[ \\t]+/[ \\t]*(?:[\\p{Nd},+-]+[ \\t]+)?Employees${wordEnd}(?<rest>.*)$`,
+  `^[ \\t]*(?<head>[^${PYTHON_WHITESPACE}].*?)[ \\t]+/[ \\t]*(?:[\\p{Nd},+-]+[ \\t]+)?Employees${WORD_END}(?<rest>.*)$`,
   "u",
 );
 
 /** A line starting with a Wellfound job URL in angle brackets */
 const jobUrl = matchGroup(
   new RegExp(
-    `^${space}*<(?<url>https://wellfound\\.com/(?:jobs|job_ads)[^>${PYTHON_WHITESPACE}]*)>`,
+    `^${PYTHON_SPACE}*<(?<url>https://wellfound\\.com/(?:jobs|job_ads)[^>${PYTHON_WHITESPACE}]*)>`,
     "u",
   ),
   "url",
@@ -38,15 +42,18 @@ const jobUrl = matchGroup(
  * `Promoted View job` for an ad) since 2026-12
  */
 const jobLink = new RegExp(
-  `^${space}*(?<promoted>Promoted${space}+)?(?<link>Learn more|View job)${wordEnd}`,
+  `^${PYTHON_SPACE}*(?<promoted>Promoted${PYTHON_SPACE}+)?(?<link>Learn more|View job)${WORD_END}`,
   "iu",
 );
 
 /** The text of an email whose alert only finds remote postings */
-const remoteOnlyAlert = new RegExp(`job alerts for:${space}*Remote Only`, "iu");
+const remoteOnlyAlert = new RegExp(
+  `job alerts for:${PYTHON_SPACE}*Remote Only`,
+  "iu",
+);
 
 /** The run of whitespace between an inline title and its company */
-const titleGap = new RegExp(`${space}{2,}`, "u");
+const titleGap = new RegExp(`${PYTHON_SPACE}{2,}`, "u");
 
 /** A job link of the email */
 interface JobLink {
@@ -70,8 +77,8 @@ const readJobLinks = (lines: readonly string[]): readonly JobLink[] =>
     Array.map(lines, (line, index) =>
       Option.flatMap(matchGroup(jobLink, "link")(line), () =>
         pipe(
-          Array.drop(lines, index + 1),
-          Array.findFirst((below) => strip(below) !== ""),
+          nextNonBlank(lines, index + 1),
+          Option.flatMap((below) => Array.get(lines, below)),
           Option.flatMap(jobUrl),
           Option.map((url) => ({
             index,
