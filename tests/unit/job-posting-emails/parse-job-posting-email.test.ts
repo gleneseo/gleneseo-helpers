@@ -401,6 +401,119 @@ describe("parseJobPostingEmail", () => {
     );
   });
 
+  describe("Blacklisted", () => {
+    /**
+     * Parses an email with one card per company and pairs each company with
+     * its `blacklisted` flag
+     *
+     * @param companies - The company of each job card
+     * @param blacklisting - The blacklist, alias groups and Company names
+     * @returns An effect that resolves to each company and its flag
+     */
+    const blacklistedOf = (
+      companies: readonly string[],
+      {
+        blacklist = [],
+        aliases = [],
+        companyNames = [],
+      }: Partial<Pick<ParsingRules, "blacklist" | "aliases">> & {
+        readonly companyNames?: readonly string[];
+      },
+    ) =>
+      parseJobPostingEmail(
+        linkedInPath,
+        linkedInEmail(...companies.map((company) => ["Engineer", company])),
+        { ...rules, blacklist, aliases },
+        companyNames,
+      ).pipe(
+        Effect.map((postings) =>
+          postings.map(({ company, blacklisted }) => ({
+            company,
+            blacklisted,
+          })),
+        ),
+      );
+
+    it.effect(
+      "should blacklist a company named in the Company names file, ignoring case and spacing",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* blacklistedOf(["CVS Health", "Calendly"], {
+              companyNames: ["cvs \u00a0 HEALTH"],
+            }),
+            [
+              { company: "CVS Health", blacklisted: true },
+              { company: "Calendly", blacklisted: false },
+            ],
+          );
+        }),
+    );
+
+    it.effect("should match only whole names, never a substring", () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* blacklistedOf(["Metabase", "Meta"], {
+            companyNames: ["Meta Platforms"],
+            blacklist: ["Meta"],
+          }),
+          [
+            { company: "Metabase", blacklisted: false },
+            { company: "Meta", blacklisted: true },
+          ],
+        );
+      }),
+    );
+
+    it.effect(
+      "should blacklist every name of an alias group that shares a name with the Company names file or blacklist, chaining overlapping groups",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* blacklistedOf(
+              ["Initrode", "Example Corp, Inc.", "Hooli", "Umbrella"],
+              {
+                companyNames: ["Acme"],
+                blacklist: ["Example Corp"],
+                aliases: [
+                  { name: "Initech", aliases: ["Initrode"] },
+                  { name: "Globex", aliases: ["INITECH"] },
+                  {
+                    name: "Example Corp, Inc.",
+                    aliases: ["Example  Corp", "Globex"],
+                  },
+                  { name: "Acme Inc.", aliases: ["acme", "Hooli"] },
+                  { name: "Umbrella", aliases: ["Massive Dynamic"] },
+                ],
+              },
+            ),
+            [
+              { company: "Initrode", blacklisted: true },
+              { company: "Example Corp, Inc.", blacklisted: true },
+              { company: "Hooli", blacklisted: true },
+              { company: "Umbrella", blacklisted: false },
+            ],
+          );
+        }),
+    );
+
+    it.effect(
+      "should blacklist no company when the Company names file and blacklist are both empty, even with alias groups",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* blacklistedOf(["Initech", "Initrode"], {
+              aliases: [{ name: "Initech", aliases: ["Initrode"] }],
+            }),
+            [
+              { company: "Initech", blacklisted: false },
+              { company: "Initrode", blacklisted: false },
+            ],
+          );
+        }),
+    );
+  });
+
   describe("routing", () => {
     it.effect.each([
       { path: "/emails/abc - LinkedIn.eml", extension: ".eml" },

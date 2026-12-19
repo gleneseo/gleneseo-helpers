@@ -11,6 +11,8 @@ const surroundingWhitespace = new RegExp(
   "gu",
 );
 
+const whitespaceRun = new RegExp(`[${PYTHON_WHITESPACE}]+`, "gu");
+
 /** The line boundaries Python's `str.splitlines()` splits on */
 // eslint-disable-next-line no-control-regex
 const lineBoundary = /\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]/u;
@@ -35,4 +37,14 @@ const splitLines = (text: string): readonly string[] => {
   return lines.at(-1) === "" ? lines.slice(0, -1) : lines;
 };
 
-export { PYTHON_WHITESPACE, splitLines, strip };
+/**
+ * Collapses each run of whitespace to one space and removes it around the
+ * text, the way Python's `" ".join(text.split())` does
+ *
+ * @param text - The text to collapse
+ * @returns The text with single spaces between its words
+ */
+const collapseWhitespace = (text: string) =>
+  strip(text).replace(whitespaceRun, " ");
+
+export { collapseWhitespace, PYTHON_WHITESPACE, splitLines, strip };
