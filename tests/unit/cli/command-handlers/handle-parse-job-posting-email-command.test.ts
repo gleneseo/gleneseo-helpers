@@ -157,6 +157,29 @@ describe("handleParseJobPostingEmailCommand", () => {
     }),
   );
 
+  it.effect(
+    "should print the Parsed postings of a Dice email, choosing among the options its location lists",
+    () =>
+      Effect.gen(function* () {
+        yield* run({
+          [emailPath]: [
+            "From: Dice <alerts@dice.com>",
+            "Subject: New jobs for Software Engineer",
+            "Received: 2026-12-10T15:00:00.000Z",
+            "",
+            "Software Engineer",
+            "<https://www.dice.com/job-detail/REDACTED>",
+            "Globex",
+            "Washington, USA or Remote",
+          ].join("\n"),
+        });
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          '[{"title":"Software Engineer","url":"https://www.dice.com/job-detail/REDACTED","company":"Globex","subject":"New jobs for Software Engineer","receivedAt":"2026-12-10T15:00:00.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"location":"Remote","blacklisted":false}]',
+        ]);
+      }),
+  );
+
   it.effect.each([
     { name: "an empty file", contents: "" },
     { name: "blank lines only", contents: "\n  \n\t\n" },
