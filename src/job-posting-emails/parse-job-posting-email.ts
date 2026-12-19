@@ -2,6 +2,7 @@ import { Array, DateTime, Effect, Option, pipe, Record, String } from "effect";
 import type FilePath from "../helpers/file-path.js";
 import type { EmailParts } from "./email-parts.js";
 import matchGroup from "./match-group.js";
+import MissingEmailHeaderError from "./missing-email-header-error.js";
 import makeIsBlacklisted from "./make-is-blacklisted.js";
 import type ParsedPosting from "./parsed-posting.js";
 import type ParsingRules from "./parsing-rules.js";
@@ -92,8 +93,9 @@ const checkEmailFileType = (
  * @param companyNames - The names in the Company names file
  * @returns An effect that resolves to the Parsed postings, in the order they
  * occur in the email, or fails with {@link UnsupportedEmailFileTypeError}
- * when the file is neither `.txt` nor `.html`, or {@link UnknownSenderError}
- * when no parser handles its sender
+ * when the file is neither `.txt` nor `.html`, {@link UnknownSenderError}
+ * when no parser handles its sender, or {@link MissingEmailHeaderError} when
+ * a `.txt` email with Parsed postings has no `Subject` or `Received` header
  */
 const parseJobPostingEmail: (
   path: typeof FilePath.Type,
@@ -102,7 +104,7 @@ const parseJobPostingEmail: (
   companyNames: readonly string[],
 ) => Effect.Effect<
   readonly ParsedPosting[],
-  UnsupportedEmailFileTypeError | UnknownSenderError
+  UnsupportedEmailFileTypeError | UnknownSenderError | MissingEmailHeaderError
 > = Effect.fn("parse-job-posting-email")(
   function* (path, text, rules, companyNames) {
     const { fileName, extension, readEmail } = yield* checkEmailFileType(path);
@@ -137,11 +139,29 @@ const parseJobPostingEmail: (
       Effect.mapError(() => new UnknownSenderError({ path, sender })),
     );
 
-    return parse(body, {
+    const postings = parse(body, {
       subject: Option.getOrElse(header("subject"), () => ""),
       receivedAt: Option.getOrElse(header("received"), () => ""),
       rules,
       isBlacklisted: makeIsBlacklisted(rules, companyNames),
+    });
+    const requireHeader = (name: string) =>
+      Effect.fromOption(header(name.toLowerCase())).pipe(
+        Effect.mapError(
+          () => new MissingEmailHeaderError({ path, header: name }),
+        ),
+      );
+
+    // Like job-tracking, only an email with Parsed postings needs a subject
+    // and a received time (an `.html` email always has both), so the empty
+    // fallbacks above never reach the result
+    return yield* Array.match(postings, {
+      onEmpty: () => Effect.succeed(postings),
+      onNonEmpty: () =>
+        Effect.as(
+          Effect.all([requireHeader("Subject"), requireHeader("Received")]),
+          postings,
+        ),
     });
   },
 );

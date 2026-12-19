@@ -5,6 +5,7 @@ import handleParseJobPostingEmailCommand from "../../../../src/cli/command-handl
 import FilePath from "../../../../src/helpers/file-path.js";
 import CompanyNamesFileReadError from "../../../../src/job-posting-emails/company-names-file-read-error.js";
 import EmailFileReadError from "../../../../src/job-posting-emails/email-file-read-error.js";
+import MissingEmailHeaderError from "../../../../src/job-posting-emails/missing-email-header-error.js";
 import ParsedPostingSchemaError from "../../../../src/job-posting-emails/parsed-posting-schema-error.js";
 import UnknownSenderError from "../../../../src/job-posting-emails/unknown-sender-error.js";
 import UnsupportedEmailFileTypeError from "../../../../src/job-posting-emails/unsupported-email-file-type-error.js";
@@ -354,6 +355,26 @@ describe("handleParseJobPostingEmailCommand", () => {
 
         expect(failure).toBeInstanceOf(UnsupportedEmailFileTypeError);
         expect(Runtime.getErrorExitCode(failure)).toBe(81);
+      }),
+  );
+
+  it.effect.each(["Subject", "Received"])(
+    "should fail with a distinct exit code and name the header when the email has no %s header",
+    (header) =>
+      Effect.gen(function* () {
+        const failure = yield* run({
+          [emailPath]: twoCardEmail.replace(
+            new RegExp(`^${header}: .*\n`, "mu"),
+            "",
+          ),
+        }).pipe(Effect.flip);
+
+        expect(failure).toBeInstanceOf(MissingEmailHeaderError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(85);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `❌ Email file [${emailPath}] has no ${header} header. Pass a .txt file saved by the gmail Helper, which writes it.`,
+        ]);
       }),
   );
 

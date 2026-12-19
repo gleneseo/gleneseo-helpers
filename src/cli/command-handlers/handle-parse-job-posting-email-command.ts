@@ -10,6 +10,7 @@ import loadCompanyNames from "../../job-posting-emails/load-company-names.js";
 import parseJobPostingEmail, {
   checkEmailFileType,
 } from "../../job-posting-emails/parse-job-posting-email.js";
+import MissingEmailHeaderError from "../../job-posting-emails/missing-email-header-error.js";
 import ParsedPostingSchemaError from "../../job-posting-emails/parsed-posting-schema-error.js";
 import UnknownSenderError from "../../job-posting-emails/unknown-sender-error.js";
 import UnsupportedEmailFileTypeError from "../../job-posting-emails/unsupported-email-file-type-error.js";
@@ -35,6 +36,7 @@ type ParseJobPostingEmailError =
   | EmailFileReadError
   | UnsupportedEmailFileTypeError
   | UnknownSenderError
+  | MissingEmailHeaderError
   | ParsedPostingSchemaError;
 
 /**
@@ -122,6 +124,10 @@ const handleParseJobPostingEmailCommand: (
       UnknownSenderError: logAndFail(
         (e) =>
           `❌ No parser handles the sender ${Option.getOrElse(e.sender, () => "(missing)")} of email file [${e.path}]. Pass a Job posting email from a supported job site.`,
+      ),
+      MissingEmailHeaderError: logAndFail(
+        (e) =>
+          `❌ Email file [${e.path}] has no ${e.header} header. Pass a .txt file saved by the gmail Helper, which writes it.`,
       ),
       ParsedPostingSchemaError: logAndFail((e) =>
         [

@@ -262,7 +262,7 @@ The email is routed by its sender, the `From` header of a `.txt` file or the `Fr
 - YC Work at a Startup (`ycombinator.com`)
 - Built In (`builtin.com`)
 
-An `.html` file's headers are only the comments at its top, as `gmail` writes them; comments inside the email's own HTML are ignored. An `.html` file without a `From` comment goes to the Built In parser when it contains `builtin.com`. Without a `Subject` comment, the subject is the file name without its extension and its `<Gmail message ID> - ` prefix; without a `Received` comment, the received time is the current time.
+An `.html` file's headers are only the comments at its top, as `gmail` writes them; comments inside the email's own HTML are ignored. An `.html` file without a `From` comment goes to the Built In parser when it contains `builtin.com`. Without a `Subject` comment, the subject is the file name without its extension and its `<Gmail message ID> - ` prefix; without a `Received` comment, the received time is the current time. A `.txt` file has no such fallbacks: one with Parsed postings must have `Subject` and `Received` headers.
 
 The Company names file is UTF-8 text with one company name per line and no header. Surrounding whitespace is trimmed and blank lines are skipped, and an empty file is accepted.
 
@@ -301,7 +301,7 @@ Each Parsed posting has these keys, always in this order. Non-ASCII text such as
 ]
 ```
 
-An email from a known sender with no postings prints `[]` and exits `0`, with a status message saying so. When the Helper can't produce a valid result it writes an error message, prints nothing to standard out and exits with its own code (see [Exit codes](#exit-codes)): `PreferencesFileReadError`, `PreferencesFileParseError` or `PreferencesViolationsError` for the Preferences file, with the same messages as `validate-preferences`; `CompanyNamesFileReadError` or `EmailFileReadError` for a file that can't be read; `UnsupportedEmailFileTypeError` for an email file that isn't `.txt` or `.html`; `UnknownSenderError` for a sender no parser handles; and `ParsedPostingSchemaError` when a Parsed posting fails the Parsed posting schema, which mirrors job-tracking's job postings schema, followed by its first ten violations.
+An email from a known sender with no postings prints `[]` and exits `0`, with a status message saying so. When the Helper can't produce a valid result it writes an error message, prints nothing to standard out and exits with its own code (see [Exit codes](#exit-codes)): `PreferencesFileReadError`, `PreferencesFileParseError` or `PreferencesViolationsError` for the Preferences file, with the same messages as `validate-preferences`; `CompanyNamesFileReadError` or `EmailFileReadError` for a file that can't be read; `UnsupportedEmailFileTypeError` for an email file that isn't `.txt` or `.html`, checked before the file is read; `UnknownSenderError` for a sender no parser handles; `MissingEmailHeaderError` for a `.txt` email with Parsed postings but no `Subject` or `Received` header; and `ParsedPostingSchemaError` when a Parsed posting fails the Parsed posting schema, which mirrors job-tracking's job postings schema, followed by its first ten violations.
 
 ### Running the compiled CLI
 
@@ -406,6 +406,7 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `82`      | `UnknownSenderError`            | No parser handles the Job posting email's sender.                                           |
 | `83`      | `CompanyNamesFileReadError`     | The Company names file could not be read.                                                   |
 | `84`      | `ParsedPostingSchemaError`      | A Parsed posting failed the Parsed posting schema.                                          |
+| `85`      | `MissingEmailHeaderError`       | A `.txt` Job posting email with Parsed postings has no `Subject` or `Received` header.      |
 | `130`     | —                               | Interrupted (e.g. `Ctrl+C`).                                                                |
 
 A request that exceeds `--timeout` fails with the same error and exit code its underlying call would otherwise use (e.g. a folder search that times out is a `FolderSearchError`, exit `10`, and a Gmail message fetch that times out is a `GmailFetchError`, exit `52`) — timing out doesn't introduce a separate code. The same holds for the `gmail-authorize` consent wait bounded by its `--timeout`, which fails with `GmailAuthError`, exit `50`.

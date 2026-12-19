@@ -4,6 +4,7 @@ import { TestClock } from "effect/testing";
 import parseJobPostingEmail from "../../../src/job-posting-emails/parse-job-posting-email.js";
 import type ParsingRules from "../../../src/job-posting-emails/parsing-rules.js";
 import FilePath from "../../../src/helpers/file-path.js";
+import MissingEmailHeaderError from "../../../src/job-posting-emails/missing-email-header-error.js";
 import UnknownSenderError from "../../../src/job-posting-emails/unknown-sender-error.js";
 import UnsupportedEmailFileTypeError from "../../../src/job-posting-emails/unsupported-email-file-type-error.js";
 
@@ -1908,6 +1909,55 @@ Learn more
               path: FilePath.make(path),
               extension,
             }),
+          );
+        }),
+    );
+
+    it.effect.each([
+      { header: "Subject", line: `Subject: ${subject}\n` },
+      { header: "Received", line: "Received: 2026-12-02T16:04:14.000Z\n" },
+    ])(
+      "should fail with MissingEmailHeaderError naming $header when a .txt email with postings has no $header header",
+      ({ header, line }) =>
+        Effect.gen(function* () {
+          const failure = yield* parse(withoutCountLine.replace(line, "")).pipe(
+            Effect.flip,
+          );
+
+          assert.deepStrictEqual(
+            failure,
+            new MissingEmailHeaderError({ path: linkedInPath, header }),
+          );
+        }),
+    );
+
+    it.effect(
+      "should name the Subject header first when a .txt email with postings has neither Subject nor Received",
+      () =>
+        Effect.gen(function* () {
+          const failure = yield* parse(
+            withoutCountLine
+              .replace(`Subject: ${subject}\n`, "")
+              .replace("Received: 2026-12-02T16:04:14.000Z\n", ""),
+          ).pipe(Effect.flip);
+
+          assert.deepStrictEqual(
+            failure,
+            new MissingEmailHeaderError({
+              path: linkedInPath,
+              header: "Subject",
+            }),
+          );
+        }),
+    );
+
+    it.effect(
+      "should return no Parsed postings for a .txt email without postings or Subject and Received headers",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parse("From: jobs-noreply@linkedin.com\n\nNo postings"),
+            [],
           );
         }),
     );
