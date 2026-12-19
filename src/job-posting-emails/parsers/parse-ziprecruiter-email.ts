@@ -17,7 +17,7 @@ import salaryLine from "../salary-line.js";
 // Every pattern carries the `u` flag, with Python's whitespace for `\s`,
 // `\p{Nd}` for its Unicode `\d` and `[\p{L}\p{N}_]` for its Unicode `\w`
 
-/** A `Title  <url>` line, which starts a job in an email listing several */
+/** A `Title  <url>` line, which starts a posting in an email listing several */
 const titleUrl = new RegExp(
   `^[ \\t]*(?<title>[^<${PYTHON_WHITESPACE}][^<]*?)${PYTHON_SPACE}+<(?<url>https://[^>${PYTHON_WHITESPACE}]+)>${PYTHON_WORD_CHARACTER}*${PYTHON_SPACE}*$`,
   "u",
@@ -29,7 +29,7 @@ const titleOf = matchGroup(titleUrl, "title");
 /** The URL of a `Title  <url>` line */
 const urlOf = matchGroup(titleUrl, "url");
 
-/** A `<url>` line under the title line of an email about a single job */
+/** A `<url>` line under the title line of an email about a single posting */
 const urlOnly = matchGroup(
   new RegExp(
     `^[ \\t]*<(?<url>https://[^>${PYTHON_WHITESPACE}]+)>${PYTHON_SPACE}*$`,
@@ -96,16 +96,16 @@ const detailsPart = (parts: readonly string[], index: number) =>
   Option.filter(Array.get(parts, index), String.isNonEmpty);
 
 /**
- * Reads the job a line starts in an email listing several jobs: a
+ * Reads the posting a line starts in an email listing several postings: a
  * `Title  <url>` line followed by a `Company • Location • Workplace` line.
  * Missing parts are left out, and `+1` counts are removed.
  *
  * @param lines - The email's lines
  * @param index - The line's index
  * @param context - What the email's Parsed postings share
- * @returns The job's Parsed posting, or none
+ * @returns Its Parsed posting, or none
  */
-const readMultiJobLayout = (
+const readMultiPostingLayout = (
   lines: readonly string[],
   index: number,
   context: PostingContext,
@@ -135,16 +135,16 @@ const readMultiJobLayout = (
   });
 
 /**
- * Reads the job a line starts in an email about a single job: a `<url>` line
+ * Reads the posting a line starts in an email about a single posting: a `<url>` line
  * under the title line, followed by a `* Company` line and a
  * `* Location • Workplace` line
  *
  * @param lines - The email's lines
  * @param index - The line's index
  * @param context - What the email's Parsed postings share
- * @returns The job's Parsed posting, or none
+ * @returns Its Parsed posting, or none
  */
-const readSingleJobLayout = (
+const readSinglePostingLayout = (
   lines: readonly string[],
   index: number,
   context: PostingContext,
@@ -178,7 +178,7 @@ const readSingleJobLayout = (
 
 /**
  * Reads the Parsed postings of a ZipRecruiter Job posting email, in either of
- * its layouts: listing several jobs, or about a single job
+ * its layouts: listing several postings, or about a single posting
  *
  * @param body - The email's body
  * @param context - What the email's Parsed postings share
@@ -190,12 +190,12 @@ const parseZipRecruiterEmail = (
 ): readonly ParsedPosting[] => {
   const lines = splitLines(body);
 
-  // A `Title  <url>` line never matches the `<url>` line of the single job
+  // A `Title  <url>` line never matches the `<url>` line of the single posting
   // layout, so at most one layout reads each line
   return Array.getSomes(
     Array.map(lines, (_, index) =>
-      Option.orElse(readMultiJobLayout(lines, index, context), () =>
-        readSingleJobLayout(lines, index, context),
+      Option.orElse(readMultiPostingLayout(lines, index, context), () =>
+        readSinglePostingLayout(lines, index, context),
       ),
     ),
   );

@@ -15,8 +15,8 @@ import {
   strip,
 } from "../python-strings.js";
 
-/** A line that holds only a Dice job URL in angle brackets */
-const jobUrl = matchGroup(
+/** A line that holds only a Dice posting URL in angle brackets */
+const postingUrl = matchGroup(
   new RegExp(
     `^[ \\t]*<(?<url>https://www\\.dice\\.com/job-detail/[^>${PYTHON_WHITESPACE}]+)>${PYTHON_SPACE}*$`,
     "u",
@@ -26,7 +26,7 @@ const jobUrl = matchGroup(
 
 /**
  * Reads the Parsed postings of a Dice Job posting email: each line holding
- * only a job URL gives one, whose title is the run of lines above it up to a
+ * only a posting URL gives one, whose title is the run of lines above it up to a
  * blank line, and whose company and location are the next two lines that
  * aren't blank. A location starting with `Posted` counts as no location.
  *
@@ -42,7 +42,7 @@ const parseDiceEmail = (
 
   return Array.getSomes(
     Array.map(lines, (line, index) =>
-      Option.flatMap(jobUrl(line), (url) => {
+      Option.flatMap(postingUrl(line), (url) => {
         const titleLines = cardAbove(lines, index);
         const companyIndex = nextNonBlank(lines, index + 1);
         const location = pipe(

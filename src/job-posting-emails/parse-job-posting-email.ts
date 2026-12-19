@@ -6,6 +6,7 @@ import makeIsBlacklisted from "./make-is-blacklisted.js";
 import type ParsedPosting from "./parsed-posting.js";
 import type ParsingRules from "./parsing-rules.js";
 import readHtmlEmail from "./read-html-email.js";
+import { BUILT_IN_DOMAIN } from "./parsers/parse-built-in-email.js";
 import readTextEmail from "./read-text-email.js";
 import senderParsers from "./sender-parsers.js";
 import UnknownSenderError from "./unknown-sender-error.js";
@@ -89,8 +90,8 @@ const parseJobPostingEmail: (
     // Built In links
     const routedSender = Option.orElse(sender, () =>
       Option.liftPredicate(
-        "builtin.com",
-        () => extension === ".html" && body.includes("builtin.com"),
+        BUILT_IN_DOMAIN,
+        () => extension === ".html" && body.includes(BUILT_IN_DOMAIN),
       ),
     );
 

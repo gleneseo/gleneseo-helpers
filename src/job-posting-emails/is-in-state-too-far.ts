@@ -1,9 +1,8 @@
 import { Array, Option } from "effect";
-import { HOME_STATE } from "./is-out-of-state.js";
-import lowercased from "./lowercased.js";
+import strippedLowercasedNonBlank from "./stripped-lowercased-non-blank.js";
 import type ParsingRules from "./parsing-rules.js";
 import { strip } from "./python-strings.js";
-import usState from "./us-state.js";
+import usState, { HOME_STATE } from "./us-state.js";
 
 /** Everything from a location's first comma on, leaving its city */
 const afterCity = /,[^]*/u;
@@ -24,7 +23,7 @@ const isInStateTooFar = (
   Option.getOrElse(usState(location), () => HOME_STATE) === HOME_STATE &&
   Option.exists(location, (text) =>
     Array.contains(
-      lowercased(inStateTooFar),
+      strippedLowercasedNonBlank(inStateTooFar),
       strip(text.replace(afterCity, "")).toLowerCase(),
     ),
   );

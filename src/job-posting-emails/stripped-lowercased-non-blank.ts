@@ -8,10 +8,12 @@ import { strip } from "./python-strings.js";
  * @param values - The entries
  * @returns The stripped, lowercased entries, without blank ones
  */
-const lowercased = (values: readonly string[]): readonly string[] =>
+const strippedLowercasedNonBlank = (
+  values: readonly string[],
+): readonly string[] =>
   Array.filter(
     Array.map(values, (value) => strip(value).toLowerCase()),
     (value) => value !== "",
   );
 
-export default lowercased;
+export default strippedLowercasedNonBlank;

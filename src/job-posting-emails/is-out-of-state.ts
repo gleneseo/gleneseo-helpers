@@ -1,8 +1,5 @@
 import { Option } from "effect";
-import usState from "./us-state.js";
-
-/** The state the User lives in */
-const HOME_STATE = "CA";
+import usState, { HOME_STATE } from "./us-state.js";
 
 /**
  * Whether a posting's location names a US state other than California. A
@@ -14,5 +11,4 @@ const HOME_STATE = "CA";
 const isOutOfState = (location: Option.Option<string>): boolean =>
   Option.exists(usState(location), (state) => state !== HOME_STATE);
 
-export { HOME_STATE };
 export default isOutOfState;

@@ -25,13 +25,13 @@ interface PostingContext {
   readonly isBlacklisted: (company: string) => boolean;
 }
 
-/** What a sender's parser reads from one job card */
+/** What a sender's parser reads from one posting card */
 interface PostingCard {
   /** The posting's title */
   readonly title: string;
   /** The posting's URL */
   readonly url: string;
-  /** The name of the company posting the job */
+  /** The name of the company that posted it */
   readonly company: string;
   /** The posting's location, if the card gives one */
   readonly location: Option.Option<string>;
@@ -42,11 +42,11 @@ interface PostingCard {
 }
 
 /**
- * Builds the Parsed posting of a job card, setting every flag the same way
+ * Builds the Parsed posting of a posting card, setting every flag the same way
  * for every sender
  *
  * @param context - What the email's Parsed postings share
- * @param card - What the sender's parser read from the job card
+ * @param card - What the sender's parser read from the posting card
  * @returns The Parsed posting, with its keys in the printed order
  */
 const buildParsedPosting = (
@@ -79,5 +79,5 @@ const buildParsedPosting = (
   };
 };
 
-export type { PostingCard, PostingContext };
+export type { PostingContext };
 export default buildParsedPosting;

@@ -241,7 +241,7 @@ Pass `--quiet`/`-q` to suppress the banner and status messages, leaving only err
 Reads one Job posting email (a `.txt` or `.html` file saved by `gmail`), works out which job site sent it, and prints its Parsed postings to standard out as one line of compact JSON: an array, even for one posting or none, followed by a newline. It needs the Preferences file, which is checked against every Preferences rule first, and a Company names file. The banner and status messages go to standard error, so the output can be piped straight into `jq`:
 
 ```sh
-npm start -- parse-job-posting-email "./emails/18c3f2a9b7d4e1f0 - Job alert.txt" ./preferences.json ./company-names.txt | jq '.[].title'
+npm start -- parse-job-posting-email "./emails/18c3f2a9b7d4e1f0 - Software Engineer.txt" ./preferences.json ./company-names.txt | jq '.[].title'
 ```
 
 The three paths are required positional arguments, in this order. Each must name an existing file: a missing path or a directory is refused before anything is read.
@@ -258,7 +258,7 @@ The email is routed by its sender, the `From` header of a `.txt` file or the `Fr
 - ZipRecruiter (`ziprecruiter.com`)
 - LinkedIn (`linkedin.com`)
 - Dice (`dice.com`)
-- Wellfound (`wellfound.com`): a workplace label at the start of the location, such as `Hybrid, Los Angeles`, sets the workplace flag and is removed from the location. Without one, a posting found by a `Remote Only` alert is remote, unless it is promoted
+- Wellfound (`wellfound.com`): a workplace label at the start of the location, such as `Hybrid, Los Angeles`, sets the workplace flag and is removed from the location. Without one, a posting found by a `Remote Only` search is remote, unless it is promoted
 - YC Work at a Startup (`ycombinator.com`)
 - Built In (`builtin.com`)
 
@@ -285,7 +285,7 @@ Each Parsed posting has these keys, always in this order. Non-ASCII text such as
     "title": "Senior Engineer",
     "url": "https://www.linkedin.com/comm/jobs/view/1/",
     "company": "Acme",
-    "subject": "Job alert",
+    "subject": "Software Engineer",
     "receivedAt": "2026-12-02T16:04:14.000Z",
     "lowSalary": false,
     "hybrid": false,

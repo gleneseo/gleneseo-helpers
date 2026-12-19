@@ -8,8 +8,11 @@ import { collapseWhitespace } from "../python-strings.js";
 import splitAlternatives from "../split-alternatives.js";
 import streamHtml from "../stream-html.js";
 
-/** A job link of a Built In email: its URL and the text pieces inside it */
-interface JobLink {
+/** The domain of Built In, in its senders and its links */
+const BUILT_IN_DOMAIN = "builtin.com";
+
+/** A posting link of a Built In email: its URL and the text pieces inside it */
+interface BuiltInPostingLink {
   /** The link's `href` */
   readonly url: string;
   /** The link's text pieces, in order, with their whitespace collapsed */
@@ -17,30 +20,31 @@ interface JobLink {
 }
 
 /**
- * Whether a link goes to a Built In job, directly or URL-encoded inside a
+ * Whether a link goes to a Built In posting, directly or URL-encoded inside a
  * click tracker
  *
  * @param href - The link's `href`
  * @returns `true` when it does
  */
-const isJobLink = (href: string) =>
-  href.includes("builtin.com%2Fjob%2F") || href.includes("builtin.com/job/");
+const isPostingLink = (href: string) =>
+  href.includes(`${BUILT_IN_DOMAIN}%2Fjob%2F`) ||
+  href.includes(`${BUILT_IN_DOMAIN}/job/`);
 
 /**
- * Collects the job links of a Built In email. A job link starting inside
+ * Collects the posting links of a Built In email. A posting link starting inside
  * another one replaces it, and any `</a>` ends the current one.
  *
  * @param body - The email's HTML
- * @returns The job links, in the order they occur in the email
+ * @returns The posting links, in the order they occur in the email
  */
-const collectJobLinks = (body: string): readonly JobLink[] => {
-  const links: JobLink[] = [];
-  let current: Option.Option<JobLink> = Option.none();
+const collectPostingLinks = (body: string): readonly BuiltInPostingLink[] => {
+  const links: BuiltInPostingLink[] = [];
+  let current: Option.Option<BuiltInPostingLink> = Option.none();
 
   streamHtml(body, {
     onStartTag: (name, attributes) => {
       const href = Option.getOrElse(Record.get(attributes, "href"), () => "");
-      if (name === "a" && isJobLink(href)) {
+      if (name === "a" && isPostingLink(href)) {
         current = Option.some({ url: href, texts: [] });
       }
     },
@@ -62,7 +66,7 @@ const collectJobLinks = (body: string): readonly JobLink[] => {
 };
 
 /**
- * Reads the Parsed postings of a Built In Job posting email: each job link
+ * Reads the Parsed postings of a Built In Job posting email: each posting link
  * with at least two text pieces gives one. Its pieces are the company, the
  * title, then the workplace and the location, with the first piece starting
  * with `$` taken out as the salary. A workplace listing alternatives (e.g.
@@ -77,7 +81,7 @@ const parseBuiltInEmail = (
   context: PostingContext,
 ): readonly ParsedPosting[] =>
   Array.getSomes(
-    Array.map(collectJobLinks(body), ({ url, texts }) =>
+    Array.map(collectPostingLinks(body), ({ url, texts }) =>
       Option.map(
         Option.all({
           company: Array.get(texts, 0),
@@ -116,4 +120,5 @@ const parseBuiltInEmail = (
     ),
   );
 
+export { BUILT_IN_DOMAIN };
 export default parseBuiltInEmail;

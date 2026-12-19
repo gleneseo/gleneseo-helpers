@@ -28,8 +28,8 @@ const companyLine = new RegExp(
   "u",
 );
 
-/** A line starting with a Wellfound job URL in angle brackets */
-const jobUrl = matchGroup(
+/** A line starting with a Wellfound posting URL in angle brackets */
+const postingUrl = matchGroup(
   new RegExp(
     `^${PYTHON_SPACE}*<(?<url>https://wellfound\\.com/(?:jobs|job_ads)[^>${PYTHON_WHITESPACE}]*)>`,
     "u",
@@ -38,16 +38,16 @@ const jobUrl = matchGroup(
 );
 
 /**
- * The line above a job URL: `Learn more` in older emails, `View job` (or
+ * The line above a posting URL: `Learn more` in older emails, `View job` (or
  * `Promoted View job` for an ad) since 2026-12
  */
-const jobLink = new RegExp(
+const postingLinkLine = new RegExp(
   `^${PYTHON_SPACE}*(?<promoted>Promoted${PYTHON_SPACE}+)?(?<link>Learn more|View job)${WORD_END}`,
   "iu",
 );
 
-/** The text of an email whose alert only finds remote postings */
-const remoteOnlyAlert = new RegExp(
+/** The text of an email whose search only finds remote postings */
+const remoteOnlySearch = new RegExp(
   `job alerts for:${PYTHON_SPACE}*Remote Only`,
   "iu",
 );
@@ -55,35 +55,39 @@ const remoteOnlyAlert = new RegExp(
 /** The run of whitespace between an inline title and its company */
 const titleGap = new RegExp(`${PYTHON_SPACE}{2,}`, "u");
 
-/** A job link of the email */
-interface JobLink {
+/** A posting link of the email */
+interface WellfoundPostingLink {
   /** The index of the `Learn more` or `View job` line above the URL */
   readonly index: number;
-  /** The job's URL */
+  /** The posting's URL */
   readonly url: string;
-  /** Whether the job is an ad, which says nothing about the alert */
+  /** Whether the posting is an ad, which says nothing about the search */
   readonly promoted: boolean;
 }
 
 /**
- * Reads the job links of the email: each `Learn more` or `View job` line
- * whose next line that isn't blank starts with a job URL
+ * Reads the posting links of the email: each `Learn more` or `View job` line
+ * whose next line that isn't blank starts with a posting URL
  *
  * @param lines - The email's lines
- * @returns The job links, in the order they occur in the email
+ * @returns The posting links, in the order they occur in the email
  */
-const readJobLinks = (lines: readonly string[]): readonly JobLink[] =>
+const readPostingLinks = (
+  lines: readonly string[],
+): readonly WellfoundPostingLink[] =>
   Array.getSomes(
     Array.map(lines, (line, index) =>
-      Option.flatMap(matchGroup(jobLink, "link")(line), () =>
+      Option.flatMap(matchGroup(postingLinkLine, "link")(line), () =>
         pipe(
           nextNonBlank(lines, index + 1),
           Option.flatMap((below) => Array.get(lines, below)),
-          Option.flatMap(jobUrl),
+          Option.flatMap(postingUrl),
           Option.map((url) => ({
             index,
             url,
-            promoted: Option.isSome(matchGroup(jobLink, "promoted")(line)),
+            promoted: Option.isSome(
+              matchGroup(postingLinkLine, "promoted")(line),
+            ),
           })),
         ),
       ),
@@ -148,10 +152,10 @@ const readTitleAndCompany = (
 
 /**
  * Reads the Parsed postings of a Wellfound Job posting email: each company
- * line gives one, with the next job link below it. The salary and location
+ * line gives one, with the next posting link below it. The salary and location
  * follow the company, separated by `|`. Workplace labels at the start of the
  * location set the workplace flag; without them, a posting in a `Remote Only`
- * alert is remote unless it is promoted.
+ * search is remote unless it is promoted.
  *
  * @param body - The email's body
  * @param context - What the email's Parsed postings share
@@ -162,8 +166,8 @@ const parseWellfoundEmail = (
   context: PostingContext,
 ): readonly ParsedPosting[] => {
   const lines = splitLines(body);
-  const remoteOnly = remoteOnlyAlert.test(body);
-  const links = readJobLinks(lines);
+  const remoteOnly = remoteOnlySearch.test(body);
+  const links = readPostingLinks(lines);
 
   return Array.getSomes(
     Array.map(lines, (line, index) =>

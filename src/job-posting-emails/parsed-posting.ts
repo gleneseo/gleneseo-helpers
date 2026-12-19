@@ -28,7 +28,7 @@ const ParsedPosting = Schema.Struct({
   title: Schema.String,
   /** The posting's URL exactly as it appeared in the email */
   url: Schema.String.check(isUri),
-  /** The name of the company posting the job */
+  /** The name of the company that posted it */
   company: Schema.String,
   /** The subject of the Job posting email */
   subject: Schema.String,

@@ -10,8 +10,8 @@ import salaryAmounts from "../salary-amount.js";
 
 // Every pattern carries the `u` flag, with `\p{Nd}` for Python's Unicode `\d`
 
-/** The line that ends a job card with its URL */
-const jobUrl = matchGroup(
+/** The line that ends a posting card with its URL */
+const postingUrl = matchGroup(
   /^[ \t]*(?<url>https:\/\/www\.workatastartup\.com\/jobs\/\p{Nd}+\S*)\s*$/u,
   "url",
 );
@@ -50,9 +50,9 @@ const isHourly = (pay: string) =>
   );
 
 /**
- * Takes the salary of a job card's pay line, such as `$220 - $285 / 0.10%`
+ * Takes the salary of a posting card's pay line, such as `$220 - $285 / 0.10%`
  *
- * @param line - The job card's pay line
+ * @param line - The posting card's pay line
  * @returns The pay, with `/hr` added when it is hourly, or none when it is
  * missing, monthly or not in dollars
  */
@@ -67,7 +67,7 @@ const salaryOf = (line: string): Option.Option<string> =>
 
 /**
  * Reads the Parsed postings of a YC Work at a Startup Job posting email: each
- * job URL line ends a job card, the block of lines above it up to a blank
+ * posting URL line ends a posting card, the block of lines above it up to a blank
  * line, whose lines are the title, the company with its batch, a tagline,
  * optionally the skills, then the pay and equity
  *
@@ -83,7 +83,7 @@ const parseWorkAtAStartupEmail = (
 
   return Array.getSomes(
     Array.map(lines, (line, index) =>
-      Option.flatMap(jobUrl(line), (url) => {
+      Option.flatMap(postingUrl(line), (url) => {
         const card = cardAbove(lines, index);
 
         return Option.all({

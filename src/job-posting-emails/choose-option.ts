@@ -2,7 +2,7 @@ import { Array, Option, Order, pipe } from "effect";
 import { wholeWord } from "./python-strings.js";
 import workplaceFlag, { type WorkplaceFlag } from "./workplace-flag.js";
 
-/** One of several locations a job card lists, with its workplace label */
+/** One of several locations a posting card lists, with its workplace label */
 interface LocationOption {
   /** The option's location, if it gives one */
   readonly location: Option.Option<string>;
@@ -48,12 +48,12 @@ const rank = ({ location, workplace }: LocationOption): number =>
   );
 
 /**
- * Chooses among the several locations a job card lists: a remote one, then a
+ * Chooses among the several locations a posting card lists: a remote one, then a
  * hybrid one in Los Angeles, then an in-office one in Los Angeles, otherwise
  * the first one listed. Among equally preferred options, the first listed
  * wins.
  *
- * @param options - The options, in the order the job card lists them
+ * @param options - The options, in the order the posting card lists them
  * @returns The chosen option
  */
 const chooseOption = (

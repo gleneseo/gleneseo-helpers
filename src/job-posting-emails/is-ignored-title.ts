@@ -1,5 +1,5 @@
 import { Array } from "effect";
-import lowercased from "./lowercased.js";
+import strippedLowercasedNonBlank from "./stripped-lowercased-non-blank.js";
 import type ParsingRules from "./parsing-rules.js";
 
 /**
@@ -15,7 +15,7 @@ const isIgnoredTitle = (
   ignoredTitles: ParsingRules["ignoredTitles"],
 ): boolean => {
   const lowered = title.toLowerCase();
-  return Array.some(lowercased(ignoredTitles), (ignored) =>
+  return Array.some(strippedLowercasedNonBlank(ignoredTitles), (ignored) =>
     lowered.includes(ignored),
   );
 };

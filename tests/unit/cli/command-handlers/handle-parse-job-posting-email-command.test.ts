@@ -21,7 +21,7 @@ const companyNamesPath = FilePath.make("/runs/company-names.txt");
 const validPreferences = JSON.stringify(example);
 
 /**
- * Builds a redacted LinkedIn Job posting email with one job card per block
+ * Builds a redacted LinkedIn Job posting email with one posting card per block
  *
  * @param cards - The lines of each card, above its `View job:` line
  * @param received - The email's `Received` header

@@ -1,6 +1,9 @@
 import { Array, Option, Record } from "effect";
 import { PYTHON_SPACE, strip } from "./python-strings.js";
 
+/** The state the User lives in */
+const HOME_STATE = "CA";
+
 /** The name of each US state, keyed by its two-letter code */
 const usStates: Record<string, string> = {
   AL: "Alabama",
@@ -93,4 +96,5 @@ const usState = (location: Option.Option<string>): Option.Option<string> =>
     Array.findFirst(Array.reverse(text.split(",")), partState),
   );
 
+export { HOME_STATE };
 export default usState;

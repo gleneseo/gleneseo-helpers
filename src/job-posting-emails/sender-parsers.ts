@@ -1,6 +1,8 @@
 import type { PostingContext } from "./build-parsed-posting.js";
 import type ParsedPosting from "./parsed-posting.js";
-import parseBuiltInEmail from "./parsers/parse-built-in-email.js";
+import parseBuiltInEmail, {
+  BUILT_IN_DOMAIN,
+} from "./parsers/parse-built-in-email.js";
 import parseDiceEmail from "./parsers/parse-dice-email.js";
 import parseLinkedInEmail from "./parsers/parse-linkedin-email.js";
 import parseWellfoundEmail from "./parsers/parse-wellfound-email.js";
@@ -25,8 +27,7 @@ const senderParsers: Readonly<Record<string, SenderParser>> = {
   "dice.com": parseDiceEmail,
   "wellfound.com": parseWellfoundEmail,
   "ycombinator.com": parseWorkAtAStartupEmail,
-  "builtin.com": parseBuiltInEmail,
+  [BUILT_IN_DOMAIN]: parseBuiltInEmail,
 };
 
-export type { SenderParser };
 export default senderParsers;

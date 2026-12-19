@@ -154,7 +154,7 @@ View job: https://www.linkedin.com/comm/jobs/view/4499508213/
 `;
 
 /** A trimmed, redacted "Jobs similar to" LinkedIn email */
-const jobsSimilarTo = `From: LinkedIn <jobs-noreply@linkedin.com>
+const similarTo = `From: LinkedIn <jobs-noreply@linkedin.com>
 To: Job Seeker <job.seeker@example.com>
 Subject: New jobs similar to Staff Full Stack Software Engineer at Divergent
 Received: 2026-12-16T00:04:14.000Z
@@ -179,7 +179,7 @@ View job: https://www.linkedin.com/comm/jobs/view/4475864006/
 `;
 
 /**
- * Builds a redacted LinkedIn email with one job card per block
+ * Builds a redacted LinkedIn email with one posting card per block
  *
  * @param cards - The lines of each card, above its `View job:` line
  * @returns The email
@@ -238,7 +238,7 @@ Unsubscribe: <https://www.dice.com/unsubscribe/REDACTED>
 `);
 
 /**
- * Builds the Parsed posting of a Dice job card that sets no flag besides
+ * Builds the Parsed posting of a Dice posting card that sets no flag besides
  * the workplace ones and `outOfState`
  *
  * @param card - The posting's own fields and flags
@@ -279,7 +279,7 @@ const parseDice = (text: string) => parse(text, dicePath);
 
 const builtInPath = FilePath.make("/emails/abc123 - subject.html");
 
-/** A redacted Built In email body with one job card */
+/** A redacted Built In email body with one posting card */
 const builtInBody =
   '<html><body><a href="https://builtin.com/job/engineer/1">' +
   "<p>Acme</p><p>Engineer</p><p>Remote</p><p>Los Angeles, CA</p></a></body></html>";
@@ -312,16 +312,16 @@ const htmlEmail = (
 const parseHtml = (text: string, path = builtInPath) => parse(text, path);
 
 /**
- * Builds the Built In email of one job card from its HTML
+ * Builds the Built In email of one posting card from its HTML
  *
- * @param card - The job card's HTML, links included
+ * @param card - The posting card's HTML, links included
  * @returns The email
  */
 const builtInCards = (card: string) =>
   htmlEmail(builtInHeaders, `<html><body>${card}</body></html>`);
 
 /**
- * Builds the Parsed posting of a Built In job card that sets no flag
+ * Builds the Parsed posting of a Built In posting card that sets no flag
  * besides the workplace ones
  *
  * @param card - The posting's own fields and flags
@@ -365,7 +365,7 @@ const builtInPosting = ({
 
 describe("parseJobPostingEmail", () => {
   describe("LinkedIn", () => {
-    it.effect("should return one Parsed posting per job card", () =>
+    it.effect("should return one Parsed posting per posting card", () =>
       Effect.gen(function* () {
         assert.deepStrictEqual(
           yield* parse(withoutCountLine),
@@ -435,7 +435,7 @@ describe("parseJobPostingEmail", () => {
       },
       {
         name: "jobs similar to",
-        text: jobsSimilarTo,
+        text: similarTo,
         title: "Staff Software Engineer, Fullstack",
         company: "Oscar Health",
         location: "Los Angeles",
@@ -556,7 +556,7 @@ describe("parseJobPostingEmail", () => {
     );
 
     it.effect(
-      "should return no Parsed postings when the email has no job card",
+      "should return no Parsed postings when the email has no posting card",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(yield* parse(linkedInEmail()), []);
@@ -569,7 +569,7 @@ describe("parseJobPostingEmail", () => {
      * Parses an email with one card per company and pairs each company with
      * its `blacklisted` flag
      *
-     * @param companies - The company of each job card
+     * @param companies - The company of each posting card
      * @param blacklisting - The blacklist, alias groups and Company names
      * @returns An effect that resolves to each company and its flag
      */
@@ -679,7 +679,7 @@ describe("parseJobPostingEmail", () => {
 
   describe("Dice", () => {
     it.effect(
-      "should return one Parsed posting per job URL with the title above it and the company and location below it",
+      "should return one Parsed posting per posting URL with the title above it and the company and location below it",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(yield* parseDice(diceEmail), [
@@ -729,7 +729,7 @@ describe("parseJobPostingEmail", () => {
     );
 
     it.effect(
-      "should skip a job URL with no title above it or no company below it",
+      "should skip a posting URL with no title above it or no company below it",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(
@@ -793,8 +793,8 @@ describe("parseJobPostingEmail", () => {
   describe("ZipRecruiter", () => {
     const zipPath = FilePath.make("abc - ZipRecruiter.txt");
 
-    /** A trimmed, redacted ZipRecruiter email listing several jobs */
-    const multiJob = `From: Phil @ ZipRecruiter <phil@ziprecruiter.com>
+    /** A trimmed, redacted ZipRecruiter email listing several postings */
+    const multiPosting = `From: Phil @ ZipRecruiter <phil@ziprecruiter.com>
 To:  <seeker@example.com>
 Subject: Are you still interested in these jobs?
 Received: 2026-11-20T17:35:33.000Z
@@ -823,23 +823,23 @@ Estimated Pay
  Your Career Advisor
 `;
 
-    const multiJobSubject = "Are you still interested in these jobs?";
-    const multiJobReceivedAt = "2026-11-20T17:35:33.000Z";
+    const multiPostingSubject = "Are you still interested in these jobs?";
+    const multiPostingReceivedAt = "2026-11-20T17:35:33.000Z";
 
     const parseZip = (text: string) => parse(text, zipPath);
 
     it.effect(
-      "should return one Parsed posting per title and details line pair in an email listing several jobs",
+      "should return one Parsed posting per title and details line pair in an email listing several postings",
       () =>
         Effect.gen(function* () {
-          assert.deepStrictEqual(yield* parseZip(multiJob), [
+          assert.deepStrictEqual(yield* parseZip(multiPosting), [
             {
               title:
                 "Technician - Test - Level 3 - Day Shift (Must have RF experience, testing, ...",
               url: "https://www.ziprecruiter.com/km/REDACTED1?tsid=1&auth_token=REDACTED",
               company: "On Time Hire",
-              subject: multiJobSubject,
-              receivedAt: multiJobReceivedAt,
+              subject: multiPostingSubject,
+              receivedAt: multiPostingReceivedAt,
               lowSalary: false,
               hybrid: false,
               remote: false,
@@ -854,8 +854,8 @@ Estimated Pay
               title: "Senior Software Engineer",
               url: "https://www.ziprecruiter.com/km/REDACTED3?tsid=1&auth_token=REDACTED",
               company: "Bluebeam",
-              subject: multiJobSubject,
-              receivedAt: multiJobReceivedAt,
+              subject: multiPostingSubject,
+              receivedAt: multiPostingReceivedAt,
               lowSalary: false,
               hybrid: false,
               remote: true,
@@ -871,8 +871,8 @@ Estimated Pay
         }),
     );
 
-    /** A trimmed, redacted ZipRecruiter email about a single job */
-    const singleJob = `From: Phil @ ZipRecruiter <phil@ziprecruiter.com>
+    /** A trimmed, redacted ZipRecruiter email about a single posting */
+    const singlePosting = `From: Phil @ ZipRecruiter <phil@ziprecruiter.com>
 To:  <seeker@example.com>
 Subject: Horizontal Talent is looking for candidates like you!
 Received: 2026-12-02T09:59:43.000Z
@@ -903,10 +903,10 @@ Full-time
 `;
 
     it.effect(
-      "should return the Parsed posting of an email about a single job",
+      "should return the Parsed posting of an email about a single posting",
       () =>
         Effect.gen(function* () {
-          assert.deepStrictEqual(yield* parseZip(singleJob), [
+          assert.deepStrictEqual(yield* parseZip(singlePosting), [
             {
               title: "Senior Associate, Full Stack Engineer",
               url: "https://www.ziprecruiter.com/ekm/REDACTED1?tsid=2&auth_token=REDACTED",
@@ -1030,7 +1030,7 @@ Full-time
     );
 
     it.effect(
-      "should read a single job's salary past later link lines, and keep counts and extra parts in its details",
+      "should read a single posting's salary past later link lines, and keep counts and extra parts in its details",
       () =>
         Effect.gen(function* () {
           const [posting] = yield* parseZip(
@@ -1063,7 +1063,7 @@ Full-time
     );
 
     it.effect(
-      "should skip a link line without a title above it, a company line or a details line, and say Unspecified for a single job without a location",
+      "should skip a link line without a title above it, a company line or a details line, and say Unspecified for a single posting without a location",
       () =>
         Effect.gen(function* () {
           const postings = yield* parseZip(
@@ -1100,7 +1100,7 @@ Full-time
 
   describe("preference flags", () => {
     /**
-     * Parses a LinkedIn email with one job card under some parsing rules
+     * Parses a LinkedIn email with one posting card under some parsing rules
      *
      * @param card - The lines of the card, above its `View job:` line
      * @param overrides - The parsing rules that differ from {@link rules}
@@ -1241,9 +1241,9 @@ Full-time
     /**
      * A trimmed, redacted Wellfound Job posting email in the layout used
      * since 2026-12: the title sits above its link, the company line holds
-     * the salary and location, and the job link follows `View job`
+     * the salary and location, and the posting link follows `View job`
      */
-    const viewJobEmail = `From: Wellfound <team@hi.wellfound.com>
+    const viewLinkEmail = `From: Wellfound <team@hi.wellfound.com>
 To:  <seeker@example.com>
 Subject: New job: Senior Software Engineer at Acme, and 1 more matches  - Wellfound
 Received: 2026-12-04T16:32:43.000Z
@@ -1282,13 +1282,13 @@ years of exp
     const parseWellfound = (text: string) => parse(text, wellfoundPath);
 
     it.effect(
-      "should return one Parsed posting per company line, with the title above it and the next job link below it",
+      "should return one Parsed posting per company line, with the title above it and the next posting link below it",
       () =>
         Effect.gen(function* () {
           const subject =
             "New job: Senior Software Engineer at Acme, and 1 more matches  - Wellfound";
 
-          assert.deepStrictEqual(yield* parseWellfound(viewJobEmail), [
+          assert.deepStrictEqual(yield* parseWellfound(viewLinkEmail), [
             {
               title: "Senior Software Engineer, CAD Interoperability",
               url: `https://wellfound.com/jobs/REDACTED-1${query}&utm_content=view-job`,
@@ -1327,10 +1327,10 @@ years of exp
         }),
     );
 
-    it.effect("should take the job link below a Learn more line", () =>
+    it.effect("should take the posting link below a Learn more line", () =>
       Effect.gen(function* () {
         const postings = yield* parseWellfound(
-          viewJobEmail.replaceAll("View job", "Learn more"),
+          viewLinkEmail.replaceAll("View job", "Learn more"),
         );
 
         assert.deepStrictEqual(
@@ -1354,7 +1354,7 @@ years of exp
       () =>
         Effect.gen(function* () {
           const [posting] = yield* parseWellfound(
-            viewJobEmail.replace(
+            viewLinkEmail.replace(
               " Acme  / 11-50",
               " Staff Engineer   Acme Labs  / 11-50",
             ),
@@ -1368,7 +1368,7 @@ years of exp
     );
 
     it.effect(
-      "should skip a company line with no job link below it or no title above it",
+      "should skip a company line with no posting link below it or no title above it",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(
@@ -1406,15 +1406,15 @@ years of exp
      * layout, with one posting whose company sits on its own line
      *
      * @param location - The posting's location
-     * @param alert - The alert that found the posting
+     * @param search - The search that found the posting
      * @returns The email
      */
-    const learnMoreEmail = (location: string, alert = "Software Engineer") =>
+    const learnMoreEmail = (location: string, search = "Software Engineer") =>
       `From: Wellfound <team@hi.wellfound.com>
 Subject: New jobs - Wellfound
 Received: 2026-12-01T16:32:43.000Z
 
- Your job alerts for: ${alert}
+ Your job alerts for: ${search}
 
 Staff Software Engineer, AI Infrastructure
 
@@ -1471,7 +1471,7 @@ Learn more
         }),
     );
 
-    it.effect("should let a workplace label beat the Remote Only alert", () =>
+    it.effect("should let a workplace label beat the Remote Only search", () =>
       Effect.gen(function* () {
         assert.deepStrictEqual(
           yield* parseWorkplace(
@@ -1541,7 +1541,7 @@ Learn more
       () =>
         Effect.gen(function* () {
           const [acme] = yield* parseWorkplace(
-            viewJobEmail.replace(
+            viewLinkEmail.replace(
               "|  Los Angeles, United",
               "|  In office, Los Angeles, United",
             ),
@@ -1659,7 +1659,7 @@ Learn more
     );
 
     it.effect(
-      "should read the company, title, salary, workplace and location of each job link",
+      "should read the company, title, salary, workplace and location of each posting link",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(
@@ -1767,7 +1767,7 @@ Learn more
     );
 
     it.effect(
-      "should give an unspecified location to a job link with only a company and a title",
+      "should give an unspecified location to a posting link with only a company and a title",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(
@@ -1798,7 +1798,7 @@ Learn more
     );
 
     it.effect(
-      "should decode legacy entities without a semicolon in a job link's href",
+      "should decode legacy entities without a semicolon in a posting link's href",
       () =>
         Effect.gen(function* () {
           const [posting] = yield* parseHtml(
@@ -1855,7 +1855,7 @@ Learn more
     );
 
     it.effect(
-      "should skip a job link with fewer than two text pieces or that never ends",
+      "should skip a posting link with fewer than two text pieces or that never ends",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(
@@ -1871,7 +1871,7 @@ Learn more
     );
 
     it.effect(
-      "should start over at a job link inside another and end the job link at any closing link tag",
+      "should start over at a posting link inside another and end the posting link at any closing link tag",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(
@@ -2070,9 +2070,9 @@ View all jobs: https://www.workatastartup.com/jobs
       parseJobPostingEmail(workAtAStartupPath, text, rules, []);
 
     /**
-     * Builds a redacted YC Work at a Startup email with one job card
+     * Builds a redacted YC Work at a Startup email with one posting card
      *
-     * @param card - The lines of the card, above its job URL line
+     * @param card - The lines of the card, above its posting URL line
      * @returns The email
      */
     const workAtAStartupCard = (...card: readonly string[]) =>
@@ -2086,7 +2086,7 @@ View all jobs: https://www.workatastartup.com/jobs
       ].join("\n");
 
     it.effect(
-      "should read the title, the company without its batch and the salary above each job URL",
+      "should read the title, the company without its batch and the salary above each posting URL",
       () =>
         Effect.gen(function* () {
           const postings = yield* parseWorkAtAStartup(workAtAStartupEmail);
@@ -2201,7 +2201,7 @@ View all jobs: https://www.workatastartup.com/jobs
     );
 
     it.effect(
-      "should skip a job URL with fewer than two lines above it and keep a batch other than S, W, F or X",
+      "should skip a posting URL with fewer than two lines above it and keep a batch other than S, W, F or X",
       () =>
         Effect.gen(function* () {
           const postings = yield* parseWorkAtAStartup(

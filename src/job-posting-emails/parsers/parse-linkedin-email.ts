@@ -9,14 +9,14 @@ import salaryLine from "../salary-line.js";
 
 // Every pattern carries the `u` flag, with `\p{Nd}` for Python's Unicode `\d`
 
-/** The separator line between job cards */
+/** The separator line between posting cards */
 const cardSeparator = new RegExp(`^-{20,}${PYTHON_SPACE}*$`, "mu");
 
-/** The line that ends a job card with its URL */
-const viewJobUrl = matchGroup(/^View job:\s*(?<url>https:\/\/\S+)\s*$/u, "url");
+/** The line that ends a posting card with its URL */
+const viewUrl = matchGroup(/^View job:\s*(?<url>https:\/\/\S+)\s*$/u, "url");
 
 /**
- * Lines that are not part of a job card: the `Your job alert for` header, the
+ * Lines that are not part of a posting card: the `Your job alert for` header, the
  * count line under it since 2026-11 (such as
  * `30+ new jobs match your preferences.`), and the greeting, "is hiring" and "Jobs similar to" intro
  * lines of the newer emails
@@ -40,7 +40,7 @@ const workplaceLabel = matchGroup(
 
 /**
  * Reads the Parsed postings of a LinkedIn Job posting email: each block
- * between separator lines that ends with a `View job:` line is a job card,
+ * between separator lines that ends with a `View job:` line is a posting card,
  * whose lines are the title, the company, then optionally the location and
  * the salary
  *
@@ -62,7 +62,7 @@ const parseLinkedInEmail = (
 
       return pipe(
         Array.findFirst(lines, (line, view) =>
-          Option.map(viewJobUrl(line), (url) => ({ url, view })),
+          Option.map(viewUrl(line), (url) => ({ url, view })),
         ),
         Option.flatMap(({ url, view }) => {
           const card = Array.filter(
