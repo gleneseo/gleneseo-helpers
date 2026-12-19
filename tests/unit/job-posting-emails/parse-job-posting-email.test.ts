@@ -200,7 +200,9 @@ const linkedInEmail = (...cards: readonly (readonly string[])[]) =>
   ].join("\n");
 
 const parse = (text: string, path = linkedInPath) =>
-  parseJobPostingEmail(path, text, rules, []);
+  parseJobPostingEmail(path, text, rules, []).pipe(
+    Effect.map(({ postings }) => postings),
+  );
 
 const dicePath = FilePath.make("abc - Dice.txt");
 
@@ -590,7 +592,7 @@ describe("parseJobPostingEmail", () => {
         { ...rules, blacklist, aliases },
         companyNames,
       ).pipe(
-        Effect.map((postings) =>
+        Effect.map(({ postings }) =>
           postings.map(({ company, blacklisted }) => ({
             company,
             blacklisted,
@@ -1116,7 +1118,7 @@ Full-time
         linkedInEmail(card),
         { ...rules, ...overrides },
         [],
-      ).pipe(Effect.map(([posting]) => posting));
+      ).pipe(Effect.map(({ postings: [posting] }) => posting));
 
     const minimumSalary = { hourly: 60, yearly: 180_000 };
 
@@ -2117,7 +2119,7 @@ View all jobs: https://www.workatastartup.com/jobs
 `;
 
     const parseWorkAtAStartup = (text: string) =>
-      parseJobPostingEmail(workAtAStartupPath, text, rules, []);
+      parse(text, workAtAStartupPath);
 
     /**
      * Builds a redacted YC Work at a Startup email with one posting card

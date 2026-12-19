@@ -56,6 +56,25 @@ const twoCardOutput =
   '[{"title":"Software Engineer","url":"https://www.linkedin.com/comm/jobs/view/0/?trackingId=REDACTED","company":"Société Générale","subject":"Software Engineer at Société Générale","receivedAt":"2026-12-02T16:04:14.000Z","lowSalary":false,"hybrid":true,"remote":false,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"location":"Los Angeles, CA (Hybrid)","blacklisted":false},' +
   '{"title":"Senior Engineer","url":"https://www.linkedin.com/comm/jobs/view/1/?trackingId=REDACTED","company":"Acme","subject":"Software Engineer at Société Générale","receivedAt":"2026-12-02T16:04:14.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$150K - $200K/yr","location":"Remote","blacklisted":false}]';
 
+const builtInPath = FilePath.make("/emails/19a1b2c3 - Jobs - - - today.html");
+
+/**
+ * Builds a Built In HTML email as the gmail Helper saves it
+ *
+ * @param body - The email's HTML
+ * @param from - The email's `From` comment
+ * @returns The email
+ */
+const builtInEmail = (body: string, from = "Built In <support@builtin.com>") =>
+  `\ufeff<!-- From: ${from} -->\n` +
+  "<!-- Subject: Jobs - - - today -->\n" +
+  "<!-- Received: 2026-11-17T10:00:00.000Z -->\n" +
+  `<html><body>${body}</body></html>`;
+
+/** A Built In posting card that gives one Parsed posting */
+const builtInCard =
+  '<a href="https://builtin.com/job/engineer/1"><p>Globex</p><p>Engineer</p><p>$200K</p><p>Remote</p><p>Los Angeles, CA</p></a>';
+
 /** The contents of each file; a path left out does not exist */
 type Files = Partial<Record<string, string>>;
 
@@ -125,28 +144,163 @@ describe("handleParseJobPostingEmailCommand", () => {
   );
 
   it.effect(
-    "should print the Parsed postings of a Built In HTML email saved by the gmail Helper",
+    "should print the Parsed postings of a Built In HTML email saved by the gmail Helper, with no warning when it has as many Job links",
     () =>
       Effect.gen(function* () {
-        const htmlPath = FilePath.make(
-          "/emails/19a1b2c3 - Jobs - - - today.html",
-        );
-
         yield* run(
-          {
-            [htmlPath]:
-              "\ufeff<!-- From: Built In <support@builtin.com> -->\n" +
-              "<!-- Subject: Jobs - - - today -->\n" +
-              "<!-- Received: 2026-11-17T10:00:00.000Z -->\n" +
-              '<html><body><a href="https://builtin.com/job/engineer/1"><p>Globex</p><p>Engineer</p><p>$200K</p><p>Remote</p><p>Los Angeles, CA</p></a></body></html>',
-          },
+          { [builtInPath]: builtInEmail(builtInCard) },
           false,
-          htmlPath,
+          builtInPath,
         );
 
         assert.deepStrictEqual(yield* TestConsole.logLines, [
           '[{"title":"Engineer","url":"https://builtin.com/job/engineer/1","company":"Globex","subject":"Jobs --- today","receivedAt":"2026-11-17T10:00:00.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$200K","location":"Los Angeles, CA","blacklisted":false}]',
         ]);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `✅ Found 1 Parsed posting in email file [${builtInPath}].`,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should print the Parsed postings and warn with both counts when a Built In email has more Job links than Parsed postings",
+    () =>
+      Effect.gen(function* () {
+        yield* run(
+          {
+            [builtInPath]: builtInEmail(
+              '<table><tr><td><a href="https://builtin.com/job/x/1"><div>Acme</div></td><div>Engineer</div><div>Remote</div><div>Austin, TX</div><div>$100K-$200K</div></a>',
+            ),
+          },
+          false,
+          builtInPath,
+        );
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, ["[]"]);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `⚠️ Found 0 Parsed postings in email file [${builtInPath}], but it has 1 Job link. Some postings may have been dropped; report it as a bug.`,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should count a Job link URL-encoded inside a click tracker that gives no Parsed posting",
+    () =>
+      Effect.gen(function* () {
+        yield* run(
+          {
+            [builtInPath]: builtInEmail(
+              builtInCard +
+                '<a href="https://click.example.com/?u=https%3A%2F%2Fbuiltin.com%2Fjob%2Fstaff%2F2&amp;t=REDACTED"><p>Acme</p></a>',
+            ),
+          },
+          false,
+          builtInPath,
+        );
+
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `⚠️ Found 1 Parsed posting in email file [${builtInPath}], but it has 2 Job links. Some postings may have been dropped; report it as a bug.`,
+        ]);
+      }),
+  );
+
+  it.effect.each([
+    {
+      name: "a lowercase URL encoding",
+      href: "https://click.example.com/?u=https%3a%2f%2fbuiltin.com%2fjob%2fstaff%2f2",
+    },
+    {
+      name: "a double URL encoding",
+      href: "https://click.example.com/?u=https%253A%252F%252Fbuiltin.com%252Fjob%252Fstaff%252F2",
+    },
+    {
+      name: "a mixed-case host",
+      href: "https://BuiltIn.com/job/staff/2",
+    },
+  ])("should count a Job link written with $name", ({ href }) =>
+    Effect.gen(function* () {
+      yield* run(
+        {
+          [builtInPath]: builtInEmail(
+            `${builtInCard}<a href="${href}"><p>Acme</p><p>Staff Engineer</p></a>`,
+          ),
+        },
+        false,
+        builtInPath,
+      );
+
+      assert.deepStrictEqual(yield* TestConsole.errorLines, [
+        `⚠️ Found 1 Parsed posting in email file [${builtInPath}], but it has 2 Job links. Some postings may have been dropped; report it as a bug.`,
+      ]);
+    }),
+  );
+
+  it.effect(
+    "should count each Job link once when misnested markup ends it early",
+    () =>
+      Effect.gen(function* () {
+        yield* run(
+          {
+            [builtInPath]: builtInEmail(
+              '<b><i><a href="https://builtin.com/job/engineer/1"><p>Globex</b><p>Engineer</i></a></p>',
+            ),
+          },
+          false,
+          builtInPath,
+        );
+
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `⚠️ Found 0 Parsed postings in email file [${builtInPath}], but it has 1 Job link. Some postings may have been dropped; report it as a bug.`,
+        ]);
+      }),
+  );
+
+  it.effect.each([
+    { name: "a LinkedIn HTML email", from: "LinkedIn <jobs@linkedin.com>" },
+    { name: "a Dice HTML email", from: "Dice <alerts@dice.com>" },
+  ])(
+    "should not warn about Job links for $name, even with Built In links",
+    ({ from }) =>
+      Effect.gen(function* () {
+        yield* run(
+          {
+            [builtInPath]: builtInEmail(
+              '<a href="https://builtin.com/job/engineer/1"><p>Acme</p></a>',
+              from,
+            ),
+          },
+          false,
+          builtInPath,
+        );
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, ["[]"]);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `⚠️ Found no Parsed postings in email file [${builtInPath}].`,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should hide the Job links warning when quiet is set, still printing the Parsed postings",
+    () =>
+      Effect.gen(function* () {
+        yield* run(
+          {
+            [builtInPath]: builtInEmail(
+              builtInCard +
+                '<a href="https://builtin.com/job/staff/2"><p>Acme</p></a>',
+            ),
+          },
+          true,
+          builtInPath,
+        );
+
+        assert.strictEqual((yield* TestConsole.logLines).length, 1);
+        assert.include(
+          (yield* TestConsole.logLines)[0],
+          '"url":"https://builtin.com/job/engineer/1"',
+        );
+        assert.deepStrictEqual(yield* TestConsole.errorLines, []);
       }),
   );
 
