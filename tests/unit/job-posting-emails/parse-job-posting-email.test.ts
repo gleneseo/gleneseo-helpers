@@ -59,7 +59,7 @@ const withoutCountLinePostings = [
     hybrid: false,
     remote: false,
     inOffice: false,
-    outOfState: false,
+    outOfState: true,
     inStateTooFar: false,
     ignoredTitle: false,
     location: "Austin, TX",
@@ -398,6 +398,141 @@ describe("parseJobPostingEmail", () => {
         Effect.gen(function* () {
           assert.deepStrictEqual(yield* parse(linkedInEmail()), []);
         }),
+    );
+  });
+
+  describe("preference flags", () => {
+    /**
+     * Parses a LinkedIn email with one job card under some parsing rules
+     *
+     * @param card - The lines of the card, above its `View job:` line
+     * @param overrides - The parsing rules that differ from {@link rules}
+     * @returns The card's Parsed posting
+     */
+    const parseCard = (
+      card: readonly string[],
+      overrides: Partial<ParsingRules> = {},
+    ) =>
+      parseJobPostingEmail(
+        linkedInPath,
+        linkedInEmail(card),
+        { ...rules, ...overrides },
+        [],
+      ).pipe(Effect.map(([posting]) => posting));
+
+    const minimumSalary = { hourly: 60, yearly: 180_000 };
+
+    it.effect.each([
+      { salary: "$150K - $170K/yr", lowSalary: true },
+      { salary: "$150K - $180K/yr", lowSalary: false },
+      { salary: "$150K - $200K/yr", lowSalary: false },
+      { salary: "$179,999", lowSalary: true },
+      { salary: "$232-292k", lowSalary: false },
+      { salary: "$150-170k", lowSalary: true },
+      { salary: "$0.1M", lowSalary: true },
+      { salary: "$1M", lowSalary: false },
+      { salary: "$59.50/hr", lowSalary: true },
+      { salary: "$55 - $60/hr", lowSalary: false },
+      { salary: "$100/yr", lowSalary: true },
+    ])(
+      "should set lowSalary to $lowSalary for $salary",
+      ({ salary, lowSalary }) =>
+        Effect.gen(function* () {
+          const posting = yield* parseCard(
+            ["Engineer", "Acme", "Austin, TX", salary],
+            { minimumSalary },
+          );
+
+          assert.strictEqual(posting?.lowSalary, lowSalary);
+        }),
+    );
+
+    it.effect("should not set lowSalary without a salary", () =>
+      Effect.gen(function* () {
+        const posting = yield* parseCard(["Engineer", "Acme", "Austin, TX"], {
+          minimumSalary,
+        });
+
+        assert.isFalse(posting?.lowSalary);
+      }),
+    );
+
+    it.effect.each([
+      { location: "Austin, TX", outOfState: true },
+      { location: "Portland, or", outOfState: true },
+      { location: "Hartford, Connecticut", outOfState: true },
+      { location: "Austin, TX (Hybrid)", outOfState: true },
+      { location: "Washington, DC", outOfState: true },
+      { location: "Los Angeles, CA", outOfState: false },
+      { location: "Los Angeles, CA (Remote)", outOfState: false },
+      { location: "Burbank, California, United States", outOfState: false },
+      { location: "Austin, TX, CA", outOfState: false },
+      { location: "United States", outOfState: false },
+      { location: "Remote", outOfState: false },
+    ])(
+      "should set outOfState to $outOfState for $location",
+      ({ location, outOfState }) =>
+        Effect.gen(function* () {
+          const posting = yield* parseCard(["Engineer", "Acme", location]);
+
+          assert.strictEqual(posting?.outOfState, outOfState);
+        }),
+    );
+
+    it.effect("should not set outOfState without a location", () =>
+      Effect.gen(function* () {
+        const posting = yield* parseCard(["Engineer", "Acme"]);
+
+        assert.isFalse(posting?.outOfState);
+      }),
+    );
+
+    const inStateTooFar = [" San Diego ", "SACRAMENTO", " ", ""];
+
+    it.effect.each([
+      { location: "San Diego, CA", tooFar: true },
+      { location: "sacramento, California (Hybrid)", tooFar: true },
+      { location: "San Diego", tooFar: true },
+      { location: "San Diego, Somewhere", tooFar: true },
+      { location: "San Diego, TX", tooFar: false },
+      { location: "Los Angeles, CA", tooFar: false },
+      { location: "North San Diego, CA", tooFar: false },
+    ])(
+      "should set inStateTooFar to $tooFar for $location",
+      ({ location, tooFar }) =>
+        Effect.gen(function* () {
+          const posting = yield* parseCard(["Engineer", "Acme", location], {
+            inStateTooFar,
+          });
+
+          assert.strictEqual(posting?.inStateTooFar, tooFar);
+        }),
+    );
+
+    it.effect(
+      "should not set inStateTooFar without a location, even when a blank city is too far",
+      () =>
+        Effect.gen(function* () {
+          const posting = yield* parseCard(["Engineer", "Acme"], {
+            inStateTooFar,
+          });
+
+          assert.isFalse(posting?.inStateTooFar);
+        }),
+    );
+
+    it.effect.each([
+      { title: "Engineering Manager", ignored: true },
+      { title: "Principal ENGINEER", ignored: true },
+      { title: "Staff Software Engineer", ignored: false },
+    ])("should set ignoredTitle to $ignored for $title", ({ title, ignored }) =>
+      Effect.gen(function* () {
+        const posting = yield* parseCard([title, "Acme", "Austin, TX"], {
+          ignoredTitles: [" manager ", "Principal", " ", ""],
+        });
+
+        assert.strictEqual(posting?.ignoredTitle, ignored);
+      }),
     );
   });
 
