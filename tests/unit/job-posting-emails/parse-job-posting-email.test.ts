@@ -1739,6 +1739,50 @@ Learn more
         }),
     );
 
+    it.effect(
+      "should decode legacy entities without a semicolon in a job link's href",
+      () =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseHtml(
+            builtInCards(
+              '<a href="https://builtin.com/job/engineer/1?a=1&not=2&copy=3"><p>Acme</p><p>Engineer</p></a>',
+            ),
+          );
+
+          assert.strictEqual(
+            posting?.url,
+            "https://builtin.com/job/engineer/1?a=1\u00ac=2\u00a9=3",
+          );
+        }),
+    );
+
+    it.effect("should read the last href of a link that has two", () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* parseHtml(
+            builtInCards(
+              '<a href="https://example.com/" href="https://builtin.com/job/engineer/1"><p>Acme</p><p>Engineer</p></a>',
+            ),
+          ),
+          [builtInPosting({ location: "Unspecified" })],
+        );
+      }),
+    );
+
+    it.effect.each(["style", "xmp"])(
+      "should leave entities in the text of a %s element undecoded",
+      (element) =>
+        Effect.gen(function* () {
+          const [posting] = yield* parseHtml(
+            builtInCards(
+              `<a href="https://builtin.com/job/engineer/1"><${element}>p&amp;q</${element}><p>Engineer</p></a>`,
+            ),
+          );
+
+          assert.strictEqual(posting?.company, "p&amp;q");
+        }),
+    );
+
     it.effect("should split a text piece at a comment inside it", () =>
       Effect.gen(function* () {
         const [posting] = yield* parseHtml(
