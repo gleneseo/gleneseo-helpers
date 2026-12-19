@@ -1,8 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import parseJobPostingEmail from "../../../src/job-posting-emails/parse-job-posting-email.js";
 import type ParsingRules from "../../../src/job-posting-emails/parsing-rules.js";
 import FilePath from "../../../src/helpers/file-path.js";
+import UnknownSenderError from "../../../src/job-posting-emails/unknown-sender-error.js";
+import UnsupportedEmailFileTypeError from "../../../src/job-posting-emails/unsupported-email-file-type-error.js";
 
 /** Parsing rules that set no flag */
 const rules: ParsingRules = {
@@ -190,7 +192,7 @@ const linkedInEmail = (...cards: readonly (readonly string[])[]) =>
     "Your job alert for Software Engineer",
     ...cards.flatMap((card, index) => [
       ...card,
-      `View job: https://www.linkedin.com/comm/jobs/view/${index}/`,
+      `View job: https://www.linkedin.com/comm/jobs/view/${String(index)}/`,
       "---------------------------------------------------------",
     ]),
   ].join("\n");
@@ -382,6 +384,115 @@ describe("parseJobPostingEmail", () => {
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(yield* parse(linkedInEmail()), []);
+        }),
+    );
+  });
+
+  describe("routing", () => {
+    it.effect.each([
+      { path: "/emails/abc - LinkedIn.eml", extension: ".eml" },
+      { path: "/emails/abc - LinkedIn", extension: "" },
+      { path: "/emails/.txt", extension: "" },
+      { path: "/emails/abc.", extension: "" },
+    ])(
+      "should fail with UnsupportedEmailFileTypeError naming the extension of $path",
+      ({ path, extension }) =>
+        Effect.gen(function* () {
+          const failure = yield* parse(
+            withoutCountLine,
+            FilePath.make(path),
+          ).pipe(Effect.flip);
+
+          assert.deepStrictEqual(
+            failure,
+            new UnsupportedEmailFileTypeError({
+              path: FilePath.make(path),
+              extension,
+            }),
+          );
+        }),
+    );
+
+    it.effect(
+      "should fail with UnknownSenderError naming the sender when no parser handles it",
+      () =>
+        Effect.gen(function* () {
+          const failure = yield* parse(
+            withoutCountLine.replace(
+              "jobalerts-noreply@linkedin.com",
+              "alerts@example.com",
+            ),
+          ).pipe(Effect.flip);
+
+          assert.deepStrictEqual(
+            failure,
+            new UnknownSenderError({
+              path: linkedInPath,
+              sender: Option.some("LinkedIn Job Alerts <alerts@example.com>"),
+            }),
+          );
+        }),
+    );
+
+    it.effect(
+      "should fail with UnknownSenderError without a sender when the email has no From header",
+      () =>
+        Effect.gen(function* () {
+          const failure = yield* parse(
+            "Subject: No sender\n\nView job: https://www.linkedin.com/",
+          ).pipe(Effect.flip);
+
+          assert.deepStrictEqual(
+            failure,
+            new UnknownSenderError({
+              path: linkedInPath,
+              sender: Option.none(),
+            }),
+          );
+        }),
+    );
+
+    it.effect(
+      "should fail with UnknownSenderError for an HTML email, whose headers are not read yet",
+      () =>
+        Effect.gen(function* () {
+          const path = FilePath.make("/emails/abc - Built In.html");
+
+          const failure = yield* parse(
+            "<!-- From: Built In <support@builtin.com> -->",
+            path,
+          ).pipe(Effect.flip);
+
+          assert.deepStrictEqual(
+            failure,
+            new UnknownSenderError({ path, sender: Option.none() }),
+          );
+        }),
+    );
+
+    it.effect("should match the sender's domain ignoring case", () =>
+      Effect.gen(function* () {
+        const postings = yield* parse(
+          withoutCountLine.replace(
+            "jobalerts-noreply@linkedin.com",
+            "JOBALERTS-NOREPLY@LINKEDIN.COM",
+          ),
+        );
+
+        assert.strictEqual(postings.length, 2);
+      }),
+    );
+
+    it.effect(
+      "should read the last of repeated headers, skip a line without a colon and accept an email with no body",
+      () =>
+        Effect.gen(function* () {
+          assert.deepStrictEqual(
+            yield* parse(
+              "From: someone@example.com\nNot a header\nFrom: jobs-noreply@linkedin.com",
+            ),
+            [],
+          );
         }),
     );
   });

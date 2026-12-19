@@ -1,13 +1,12 @@
 import { Effect, FileSystem } from "effect";
 import printBanner from "../print-banner.js";
-import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
+import preferencesErrorReports from "./helpers/preferences-error-reports.js";
 import FilePath from "../../helpers/file-path.js";
 import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
 import PreferencesFileParseError from "../../preferences/preferences-file-parse-error.js";
 import PreferencesViolationsError from "../../preferences/preferences-violations-error.js";
 import loadPreferences from "../../preferences/load-preferences.js";
-import formatPreferencesViolation from "../../preferences/format-preferences-violation.js";
 
 /**
  * The domain errors that can end a {@link handleValidatePreferencesCommand}
@@ -51,22 +50,7 @@ const handleValidatePreferencesCommand: (
     yield* logStatus(`✅ Preferences file [${path}] is valid.`);
   }).pipe(
     Effect.withSpan("validate-preferences-command"),
-    Effect.catchTags({
-      PreferencesFileReadError: logAndFail(
-        (e) =>
-          `❌ Could not read Preferences file [${e.path}]. Make sure the file exists and is readable.`,
-      ),
-      PreferencesFileParseError: logAndFail(
-        (e) =>
-          `❌ Preferences file [${e.path}] is not valid JSON. Fix the JSON and try again.`,
-      ),
-      PreferencesViolationsError: logAndFail((e) =>
-        [
-          `❌ Preferences file [${e.path}] breaks the Preferences rules. Fix each value listed below and try again.`,
-          ...e.violations.map(formatPreferencesViolation(e.path)),
-        ].join("\n"),
-      ),
-    }),
+    Effect.catchTags(preferencesErrorReports),
   );
 
 export default handleValidatePreferencesCommand;
