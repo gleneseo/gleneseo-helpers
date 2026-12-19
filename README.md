@@ -272,7 +272,7 @@ Each Parsed posting has these keys, always in this order. Non-ASCII text such as
 - `ignoredTitle`: whether the title contains any entry of `ignoredTitles`, ignoring case
 - `salary`: only when the email shows one
 - `location`: `Unspecified` when the email gives none. When it lists several, such as `Remote or Washington, USA`, one is chosen: a remote one, then a hybrid one in Los Angeles, then an in-office one in Los Angeles, otherwise the first one listed
-- `blacklisted`: always `false` for now
+- `blacklisted`: whether the company is named in the Company names file or the Preferences file's `blacklist`, or shares an alias group with such a name (groups that overlap chain together). Names are compared whole, ignoring case and spacing, so `Meta` doesn't match `Metabase`.
 
 ```json
 [

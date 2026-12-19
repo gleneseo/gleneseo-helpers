@@ -61,7 +61,7 @@ type Files = Partial<Record<string, string>>;
 const defaultFiles: Files = {
   [emailPath]: twoCardEmail,
   [preferencesPath]: validPreferences,
-  [companyNamesPath]: "Acme\n",
+  [companyNamesPath]: "Initech\n",
 };
 
 /**
@@ -183,13 +183,31 @@ describe("handleParseJobPostingEmailCommand", () => {
   it.effect.each([
     { name: "an empty file", contents: "" },
     { name: "blank lines only", contents: "\n  \n\t\n" },
-    { name: "trimmed names among blank lines", contents: "  Acme \n\nFoo\r\n" },
+    {
+      name: "trimmed names among blank lines",
+      contents: "  Initech \n\nFoo\r\n",
+    },
   ])("should accept a Company names file with $name", ({ contents }) =>
     Effect.gen(function* () {
       yield* run({ [companyNamesPath]: contents });
 
       assert.deepStrictEqual(yield* TestConsole.logLines, [twoCardOutput]);
     }),
+  );
+
+  it.effect(
+    "should mark the Parsed postings whose company the untrimmed Company names file names as Blacklisted",
+    () =>
+      Effect.gen(function* () {
+        yield* run({ [companyNamesPath]: "\n  ACME \t\r\nInitech\n" });
+
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          twoCardOutput.replace(
+            '"location":"Remote","blacklisted":false',
+            '"location":"Remote","blacklisted":true',
+          ),
+        ]);
+      }),
   );
 
   it.effect(
@@ -390,13 +408,13 @@ describe("handleParseJobPostingEmailCommand", () => {
           [emailPath]: [
             "From: Y Combinator <workatastartup@ycombinator.com>",
             "To:  <seeker@example.com>",
-            "Subject: YC startup jobs for you: Initech (W22)",
+            "Subject: YC startup jobs for you: Hooli (W22)",
             "Received: 2026-11-27T23:46:57.000Z",
             "",
             "Here are some job opportunities that match your profile on YC's Work at a Startup:",
             "",
             "Founding Engineer (remote)",
-            "Initech (W22)",
+            "Hooli (W22)",
             "Software for offices",
             "TypeScript / Node.js",
             "$200K - $250K / 0.50% - 1.50%",
@@ -405,7 +423,7 @@ describe("handleParseJobPostingEmailCommand", () => {
         });
 
         assert.deepStrictEqual(yield* TestConsole.logLines, [
-          '[{"title":"Founding Engineer (remote)","url":"https://www.workatastartup.com/jobs/1","company":"Initech","subject":"YC startup jobs for you: Initech (W22)","receivedAt":"2026-11-27T23:46:57.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$200K - $250K","location":"Remote","blacklisted":false}]',
+          '[{"title":"Founding Engineer (remote)","url":"https://www.workatastartup.com/jobs/1","company":"Hooli","subject":"YC startup jobs for you: Hooli (W22)","receivedAt":"2026-11-27T23:46:57.000Z","lowSalary":false,"hybrid":false,"remote":true,"inOffice":false,"outOfState":false,"inStateTooFar":false,"ignoredTitle":false,"salary":"$200K - $250K","location":"Remote","blacklisted":false}]',
         ]);
       }),
   );
