@@ -1,8 +1,7 @@
-import { Result, Schema, SchemaIssue } from "effect";
+import { Result, Schema } from "effect";
+import listSchemaIssues from "../helpers/list-schema-issues.js";
 import Preferences from "./preferences.js";
 import PreferencesViolation from "./preferences-violation.js";
-
-const formatter = SchemaIssue.makeFormatterStandardSchemaV1();
 
 /**
  * Checks the parsed contents of a Preferences file against the
@@ -22,12 +21,7 @@ const findSchemaViolations = (
   }).pipe(
     Result.match({
       onSuccess: () => [],
-      onFailure: (error) =>
-        // The formatter is typed with Standard Schema's issue, whose path is
-        // optional and may hold segment objects, but it always builds the path
-        // from the issue tree's property keys, so every issue has one made of
-        // keys only
-        formatter(error.issue).issues as readonly PreferencesViolation[],
+      onFailure: (error) => listSchemaIssues(error.issue),
     }),
   );
 
