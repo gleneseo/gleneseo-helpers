@@ -1,10 +1,9 @@
-import { Effect, Result, Schema, SchemaIssue } from "effect";
+import { Effect, Result, Schema } from "effect";
 import type FilePath from "../helpers/file-path.js";
+import listSchemaIssues from "../helpers/list-schema-issues.js";
 import { formatViolationPath } from "../preferences/format-preferences-violation.js";
 import ParsedPosting from "./parsed-posting.js";
 import ParsedPostingSchemaError from "./parsed-posting-schema-error.js";
-
-const formatter = SchemaIssue.makeFormatterStandardSchemaV1();
 
 /**
  * Checks the Parsed postings taken from a Job posting email against the
@@ -30,20 +29,10 @@ const validateParsedPostings = (
         Effect.fail(
           new ParsedPostingSchemaError({
             path,
-            violations:
-              // The formatter is typed with Standard Schema's issue, whose
-              // path is optional and may hold segment objects, but it always
-              // builds the path from the issue tree's property keys, so every
-              // issue has one made of keys only
-              (
-                formatter(error.issue).issues as readonly {
-                  readonly path: readonly PropertyKey[];
-                  readonly message: string;
-                }[]
-              ).map(
-                ({ path: location, message }) =>
-                  `${formatViolationPath(location)} ${message}`,
-              ),
+            violations: listSchemaIssues(error.issue).map(
+              ({ path: location, message }) =>
+                `${formatViolationPath(location)} ${message}`,
+            ),
           }),
         ),
     }),
