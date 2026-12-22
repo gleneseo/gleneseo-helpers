@@ -122,6 +122,6 @@ describe("Preferences", () => {
   });
 
   it("should describe every property and array item in its JSON Schema", () => {
-    expect(findUndescribed(schema as JsonSchema, "#")).toStrictEqual([]);
+    expect(findUndescribed(schema, "#")).toStrictEqual([]);
   });
 });
