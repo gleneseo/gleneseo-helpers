@@ -13,6 +13,12 @@ Commit, branching, stacked PR, git stash and reviewer rules: see the Home Repo's
 
 The review-time coding standards, including test naming and code documentation, live in `CODING_STANDARDS.md`.
 
+## Checks and running
+
+- `npm run build` is the real gate: it runs prettier, eslint, the test-mirror check, `tsc` and the tests, then ends in `proof`.
+  `npm run proof` alone only prints `HEAD` through cowsay.
+- Run a Helper from source with `npm start -- <helper> <args>`, or from the build with `node dist/src/index.js <helper> <args>`.
+
 ## Project Structure
 
 | Path                                                     | Purpose                                                                                                                                                                                                                                                        |
