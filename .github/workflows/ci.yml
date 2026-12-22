@@ -26,10 +26,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # The npm bundled with Node 26.13 is 11.x; package.json requires npm ^12.2.2
-      # and .npmrc sets engine-strict, so npm ci fails without this upgrade.
+      # package.json requires npm ^12.2.3 and .npmrc sets engine-strict, so pin
+      # the npm version instead of relying on the one bundled with Node.
       - name: Install npm 12
-        run: npm install --global npm@^12.2.2
+        run: npm install --global npm@12.2.3
 
       - run: npm ci
 

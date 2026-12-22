@@ -16,8 +16,8 @@ A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-h
 
 ## Requirements
 
-- Node.js `>=26.13.0 <27`
-- npm `^12.2.2`
+- Node.js `>=26.15.1 <27`
+- npm `^12.2.3`
 - Optional: a Docker daemon, to run the local OpenTelemetry collector (see [Docker Compose](#docker-compose)).
 - For the `job-postings` subcommand: a Google Cloud service account with the Drive and Sheets APIs enabled, its JSON key file downloaded locally, and read access to the target Drive folder (share the folder with the service account's email). See [Usage](#usage).
 - For the `gmail` subcommand: a Google OAuth client (Desktop app) with the Gmail API enabled, its JSON credentials file downloaded locally, and an OAuth token saved by `gmail-authorize`. See [Google OAuth client setup](#google-oauth-client-setup).
