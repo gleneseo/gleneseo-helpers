@@ -1,7 +1,7 @@
 """Writes python-events.json: the events Python's HTMLParser streams for each HTML snippet in cases.json.
 
-Run it with `npm run generate:stream-html-python-events` after changing cases.json. That script pins
-Python 3.12, the version job-tracking's parse_postings.py runs on: html.parser behaves differently
+Run it with `npm run generate:stream-html-python-events`; README.md says when. It refuses any Python
+but 3.12, the version job-tracking's parse_postings.py runs on, since html.parser behaves differently
 across Python versions.
 """
 import json

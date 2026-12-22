@@ -21,7 +21,7 @@ The review-time coding standards, including test naming and code documentation, 
 - Python parity: `npm run check:python-parity` compares `parse-job-posting-email` with job-tracking's `parse_postings.py` on the emails saved under `~/output/*/emails`.
   Run it when a change touches `src/job-posting-emails/` or its HTML dependencies (`htmlparser2`, `entities`). Its Python lives in `scripts/python-parity/`.
 - `tests/unit/job-posting-emails/stream-html.test.ts` checks `streamHtml` against the events Python's `HTMLParser` streams.
-  After changing `tests/support/stream-html/cases.json`, regenerate them with `npm run generate:stream-html-python-events`.
+  Read `tests/support/stream-html/README.md` before changing its cases, `streamHtml` or the HTML dependencies.
 
 ## Project Structure
 
