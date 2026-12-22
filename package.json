@@ -22,6 +22,8 @@
     "lint:test-mirror": "tsx scripts/check-test-mirror.ts",
     "lint:eslint:report": "eslint . --output-file=.eslint/report.html --format=html",
     "proof": "git rev-parse HEAD | cowsay -r",
+    "generate:stream-html-python-events": "uv run --no-project --python 3.12 python -I tests/support/stream-html/generate-python-events.py && prettier --write tests/support/stream-html/python-events.json",
+    "check:python-parity": "sh scripts/python-parity/run.sh",
     "prepare": "husky && effect-language-service patch",
     "sandcastle": "npx tsx .sandcastle/main.ts"
   },
