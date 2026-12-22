@@ -1,0 +1,364 @@
+{
+  "iframe": [
+    ["start", "p", {}],
+    ["text", "a"],
+    ["end", "p"],
+    ["start", "iframe", {}],
+    ["text", "<b>x</b> &amp; y"],
+    ["end", "iframe"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "noembed": [
+    ["start", "noembed", {}],
+    ["text", "<a href=\"u\">x</a> &amp;"],
+    ["end", "noembed"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "noframes": [
+    ["start", "noframes", {}],
+    ["text", "<a href=\"u\">x</a>"],
+    ["end", "noframes"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "plaintext": [
+    ["start", "plaintext", {}],
+    ["text", "<a href=\"u\">x</a> &amp;</plaintext><p>z</p>"]
+  ],
+  "textarea": [
+    ["start", "textarea", {}],
+    ["text", "<b>x</b> & y"],
+    ["end", "textarea"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "title": [
+    ["start", "title", {}],
+    ["text", "<b>x</b> & y"],
+    ["end", "title"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "self-closing script": [
+    ["start", "script", {}],
+    ["end", "script"],
+    [
+      "start",
+      "a",
+      {
+        "href": "u"
+      }
+    ],
+    ["text", "x"],
+    ["end", "a"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "self-closing style": [
+    ["start", "style", {}],
+    ["end", "style"],
+    [
+      "start",
+      "a",
+      {
+        "href": "u"
+      }
+    ],
+    ["text", "x"],
+    ["end", "a"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "camel-cased SVG names": [
+    ["start", "svg", {}],
+    ["start", "foreignobject", {}],
+    ["start", "p", {}],
+    ["text", "x"],
+    ["end", "p"],
+    ["end", "foreignobject"],
+    ["start", "clippath", {}],
+    ["end", "clippath"],
+    ["end", "svg"]
+  ],
+  "CDATA inside svg": [
+    ["start", "svg", {}],
+    ["end", "svg"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "stray svg end tag": [
+    ["end", "svg"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"],
+    ["start", "script", {}],
+    ["text", "a<b>c"],
+    ["end", "script"]
+  ],
+  "short comments": [
+    ["start", "p", {}],
+    ["text", "b"],
+    ["end", "p"]
+  ],
+  "processing instruction and bogus declaration": [
+    ["start", "p", {}],
+    ["text", "a"],
+    ["end", "p"],
+    ["start", "p", {}],
+    ["text", "b"],
+    ["end", "p"]
+  ],
+  "DOCTYPE without a space": [
+    ["start", "p", {}],
+    ["text", "a"],
+    ["end", "p"]
+  ],
+  "comment never closed": [
+    ["start", "p", {}],
+    ["text", "a"],
+    ["end", "p"]
+  ],
+  "nested headings": [
+    ["start", "h1", {}],
+    ["text", "a"],
+    ["start", "h2", {}],
+    ["text", "b"],
+    ["end", "h2"],
+    ["end", "h1"],
+    ["start", "p", {}],
+    ["text", "c"],
+    ["end", "p"]
+  ],
+  "nested links": [
+    [
+      "start",
+      "a",
+      {
+        "href": "1"
+      }
+    ],
+    ["text", "one"],
+    [
+      "start",
+      "a",
+      {
+        "href": "2"
+      }
+    ],
+    ["text", "two"],
+    ["end", "a"],
+    ["end", "a"]
+  ],
+  "nested forms": [
+    [
+      "start",
+      "form",
+      {
+        "id": "1"
+      }
+    ],
+    [
+      "start",
+      "form",
+      {
+        "id": "2"
+      }
+    ],
+    [
+      "start",
+      "input",
+      {
+        "name": "x"
+      }
+    ],
+    ["end", "form"],
+    ["end", "form"]
+  ],
+  "image element": [
+    [
+      "start",
+      "image",
+      {
+        "src": "x.png"
+      }
+    ],
+    ["start", "p", {}],
+    ["text", "a"],
+    ["end", "p"]
+  ],
+  "empty end tag": [
+    ["start", "p", {}],
+    ["text", "a"],
+    ["end", "p"]
+  ],
+  "job alert link and line break": [
+    ["start", "table", {}],
+    ["start", "tr", {}],
+    ["start", "td", {}],
+    [
+      "start",
+      "a",
+      {
+        "href": "https://x.com/j?id=1&t=2©=3"
+      }
+    ],
+    ["text", "Senior & Staff Engineer"],
+    ["end", "a"],
+    ["start", "br", {}],
+    ["end", "br"],
+    ["text", "Acme — Remote"],
+    ["end", "td"],
+    ["end", "tr"],
+    ["end", "table"]
+  ],
+  "self-closing div": [
+    ["start", "div", {}],
+    ["end", "div"],
+    ["text", "t"],
+    ["end", "div"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "self-closing link": [
+    [
+      "start",
+      "a",
+      {
+        "href": "u"
+      }
+    ],
+    ["end", "a"],
+    ["text", "t"],
+    ["end", "a"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "self-closing br and img": [
+    ["text", "a"],
+    ["start", "br", {}],
+    ["end", "br"],
+    ["text", "b"],
+    [
+      "start",
+      "img",
+      {
+        "src": "x"
+      }
+    ],
+    ["end", "img"],
+    ["text", "c"],
+    ["start", "br", {}],
+    ["text", "d"]
+  ],
+  "self-closing title": [
+    ["start", "title", {}],
+    ["end", "title"],
+    ["text", "x"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "self-closing textarea": [
+    ["start", "textarea", {}],
+    ["end", "textarea"],
+    ["text", "x"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "self-closing iframe": [
+    [
+      "start",
+      "iframe",
+      {
+        "src": "u"
+      }
+    ],
+    ["end", "iframe"],
+    [
+      "start",
+      "a",
+      {
+        "href": "v"
+      }
+    ],
+    ["text", "x"],
+    ["end", "a"]
+  ],
+  "xmp": [
+    ["start", "xmp", {}],
+    ["text", "<b>x</b> &amp;"],
+    ["end", "xmp"],
+    ["start", "p", {}],
+    ["text", "z"],
+    ["end", "p"]
+  ],
+  "entity in plaintext": [
+    ["start", "plaintext", {}],
+    ["text", "a &amp; b"]
+  ],
+  "uppercase names": [
+    [
+      "start",
+      "a",
+      {
+        "href": "U"
+      }
+    ],
+    ["text", "X"],
+    ["end", "a"],
+    ["start", "script", {}],
+    ["text", "a<b>"],
+    ["end", "script"]
+  ],
+  "attribute written twice": [
+    [
+      "start",
+      "a",
+      {
+        "href": "2"
+      }
+    ],
+    ["text", "x"],
+    ["end", "a"]
+  ],
+  "paragraphs never closed": [
+    ["start", "p", {}],
+    ["text", "a"],
+    ["start", "p", {}],
+    ["text", "b"],
+    ["start", "div", {}],
+    ["text", "c"],
+    ["end", "div"]
+  ],
+  "table cells never closed": [
+    ["start", "table", {}],
+    ["start", "td", {}],
+    ["text", "a"],
+    ["start", "tr", {}],
+    ["start", "td", {}],
+    ["text", "b"],
+    ["end", "table"],
+    ["text", "after"]
+  ],
+  "list items never closed": [
+    ["start", "ul", {}],
+    ["start", "li", {}],
+    ["text", "a"],
+    ["start", "li", {}],
+    ["text", "b"],
+    ["end", "ul"]
+  ]
+}
