@@ -1,6 +1,6 @@
 # gleneseo-helpers
 
-The `gleneseo-helpers` CLI, which downloads the user's job postings and Gmail emails, parses job posting emails and checks their job-search preferences. It exists so those tasks can be run from the command line and scripted.
+The `gleneseo-helpers` CLI, which downloads the user's job postings and Gmail emails, parses job posting emails and checks their job-search preferences and Job postings files. It exists so those tasks can be run from the command line and scripted.
 
 ## Language
 
@@ -45,6 +45,10 @@ _Avoid_: Match, conflict, collision
 **Service account key file**:
 The JSON credentials file that lets the `job-postings` Helper act as a Google Cloud service account when reading Google Drive and Sheets. It is either given explicitly or, by default, found in the Config directory as `job-postings.json`.
 _Avoid_: Credentials, API key
+
+**Job postings file**:
+A JSON file holding an array of Parsed postings, such as the one job-tracking merges from many Job posting emails. The `validate-job-postings` Helper checks it against the Parsed posting schema. It is not the Job Postings sheet, and the `job-postings` Helper neither reads nor writes it.
+_Avoid_: Job Postings sheet (that is the Google Sheet), postings JSON, job postings CSV
 
 ### Gmail
 
