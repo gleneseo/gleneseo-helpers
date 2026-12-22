@@ -7,7 +7,7 @@ import type JobPostingsViolationsError from "../../../job-postings-file/job-post
  * The `catchTags` cases for the errors from loading a Job postings file,
  * kept together so their messages share one home
  */
-const jobPostingsErrorReports = {
+const jobPostingsFileErrorReports = {
   JobPostingsFileReadError: logAndFail<JobPostingsFileReadError>(
     (e) =>
       `❌ Could not read Job postings file [${e.path}]. Make sure the file exists and is readable.`,
@@ -24,4 +24,4 @@ const jobPostingsErrorReports = {
   ),
 };
 
-export default jobPostingsErrorReports;
+export default jobPostingsFileErrorReports;

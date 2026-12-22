@@ -1,6 +1,6 @@
 import { Effect, FileSystem } from "effect";
 import printBanner from "../print-banner.js";
-import jobPostingsErrorReports from "./helpers/job-postings-error-reports.js";
+import jobPostingsFileErrorReports from "./helpers/job-postings-error-reports.js";
 import makeLogStatus from "./helpers/make-log-status.js";
 import FilePath from "../../helpers/file-path.js";
 import JobPostingsFileParseError from "../../job-postings-file/job-postings-file-parse-error.js";
@@ -49,7 +49,7 @@ const handleValidateJobPostingsCommand: (
     yield* logStatus(`✅ Job postings file [${path}] is valid.`);
   }).pipe(
     Effect.withSpan("validate-job-postings-command"),
-    Effect.catchTags(jobPostingsErrorReports),
+    Effect.catchTags(jobPostingsFileErrorReports),
   );
 
 export default handleValidateJobPostingsCommand;
