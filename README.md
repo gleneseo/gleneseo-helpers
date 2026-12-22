@@ -4,15 +4,16 @@
 
 A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-helpers --help` to list them.
 
-| Subcommand                | Description                                                                             |
-| ------------------------- | --------------------------------------------------------------------------------------- |
-| `job-postings`            | Downloads a Google Sheet of job postings and prints it to standard out as CSV           |
-| `gmail`                   | Downloads inbox emails into SQLite and prints them to standard out as a table           |
-| `gmail-authorize`         | Opens the browser consent page and saves the OAuth token that `gmail` uses              |
-| `gmail-label`             | Adds an existing Label to a message                                                     |
-| `parse-job-posting-email` | Parses one Job posting email and prints its Parsed postings to standard out as JSON     |
-| `validate-preferences`    | Checks that the Preferences file at the given path is valid JSON that follows its rules |
-| `help`                    | Shows the application help                                                              |
+| Subcommand                | Description                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------- |
+| `job-postings`            | Downloads a Google Sheet of job postings and prints it to standard out as CSV            |
+| `gmail`                   | Downloads inbox emails into SQLite and prints them to standard out as a table            |
+| `gmail-authorize`         | Opens the browser consent page and saves the OAuth token that `gmail` uses               |
+| `gmail-label`             | Adds an existing Label to a message                                                      |
+| `parse-job-posting-email` | Parses one Job posting email and prints its Parsed postings to standard out as JSON      |
+| `validate-preferences`    | Checks that the Preferences file at the given path is valid JSON that follows its rules  |
+| `validate-job-postings`   | Checks that the Job postings file at the given path is an array of valid Parsed postings |
+| `help`                    | Shows the application help                                                               |
 
 ## Requirements
 
@@ -236,6 +237,31 @@ Pass `--quiet`/`-q` to suppress the banner and status messages, leaving only err
 | --------------- | --------------------------------------- | ------- |
 | `--quiet`, `-q` | Suppress the banner and status messages | `false` |
 
+### `validate-job-postings`
+
+Reads the Job postings file at the given path, a JSON file holding an array of Parsed postings such as the one job-tracking merges from many Job posting emails, and checks that every Parsed posting follows the Parsed posting schema that `parse-job-posting-email` uses. An empty array (`[]`) is valid. When the file is valid, the Helper prints a status message. Status messages go to standard error, as does the banner, so a successful run prints nothing to standard out. The path is a required argument and has no well-known location, so it must always be given.
+
+```sh
+npm start -- validate-job-postings ./job-postings.json
+```
+
+Each Parsed posting must have exactly the fields `parse-job-posting-email` prints: `title`, `url` (an absolute URI), `company`, `subject`, `receivedAt` (an RFC 3339 date-time such as `2026-12-02T16:04:14.000Z`) and `location` as strings; `lowSalary`, `hybrid`, `remote`, `inOffice`, `outOfState`, `inStateTooFar`, `ignoredTitle` and `blacklisted` as booleans; and, optionally, `salary` as a string. Every field but `salary` is required, `blacklisted` included, and no other field is allowed.
+
+A missing or unreadable file fails with `JobPostingsFileReadError` (exit `90`), a file that is not valid JSON fails with `JobPostingsFileParseError` (exit `91`), and a file whose top level is not an array, or whose Parsed postings break the schema, fails with `JobPostingsViolationsError` (exit `92`); see [Exit codes](#exit-codes). Every violation in the file is reported in the same run, after the error message, one per line as `<file>: <location> <message>`. The location is the index and field joined by `/`, or `(root)` for the top level, and there is no limit on how many are listed:
+
+```text
+❌ Job postings file [./job-postings.json] breaks the Parsed posting schema. Fix each value listed below and try again.
+./job-postings.json: 0/title Missing key
+./job-postings.json: 1/extra Expected no excess property
+./job-postings.json: 2/url Expected an absolute URI
+```
+
+Pass `--quiet`/`-q` to suppress the banner and status messages, leaving only error output; the violations still print.
+
+| Flag            | Description                             | Default |
+| --------------- | --------------------------------------- | ------- |
+| `--quiet`, `-q` | Suppress the banner and status messages | `false` |
+
 ### `parse-job-posting-email`
 
 Reads one Job posting email (a `.txt` or `.html` file saved by `gmail`), works out which job site sent it, and prints its Parsed postings to standard out as one line of compact JSON: an array, even for one posting or none, followed by a newline. It needs the Preferences file, which is checked against every Preferences rule first, and a Company names file. The banner and status messages go to standard error, so the output can be piped straight into `jq`:
@@ -407,6 +433,9 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `83`      | `CompanyNamesFileReadError`     | The Company names file could not be read.                                                   |
 | `84`      | `ParsedPostingSchemaError`      | A Parsed posting failed the Parsed posting schema.                                          |
 | `85`      | `MissingEmailHeaderError`       | A `.txt` Job posting email with Parsed postings has no `Subject` or `Received` header.      |
+| `90`      | `JobPostingsFileReadError`      | The Job postings file does not exist or could not be read.                                  |
+| `91`      | `JobPostingsFileParseError`     | The Job postings file does not contain valid JSON.                                          |
+| `92`      | `JobPostingsViolationsError`    | The Job postings file breaks the Parsed posting schema.                                     |
 | `130`     | —                               | Interrupted (e.g. `Ctrl+C`).                                                                |
 
 A request that exceeds `--timeout` fails with the same error and exit code its underlying call would otherwise use (e.g. a folder search that times out is a `FolderSearchError`, exit `10`, and a Gmail message fetch that times out is a `GmailFetchError`, exit `52`) — timing out doesn't introduce a separate code. The same holds for the `gmail-authorize` consent wait bounded by its `--timeout`, which fails with `GmailAuthError`, exit `50`.

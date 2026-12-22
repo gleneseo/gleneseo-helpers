@@ -23,6 +23,7 @@ export default defineConfig({
         "src/cli/commands/job-postings-command.ts",
         "src/cli/commands/parse-job-posting-email-command.ts",
         "src/cli/commands/validate-preferences-command.ts",
+        "src/cli/commands/validate-job-postings-command.ts",
         "src/cli/commands/helpers/credentials-flag.ts",
         "src/cli/commands/helpers/quiet-flag.ts",
         "src/cli/commands/helpers/timeout-flag.ts",
