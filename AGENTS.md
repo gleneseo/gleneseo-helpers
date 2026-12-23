@@ -28,6 +28,7 @@ The review-time coding standards, including test naming and code documentation, 
 `.claude/settings.json` turns on the `typescript-lsp` plugin, which needs `typescript-language-server` on the `PATH`: `npm install -g typescript-language-server`.
 It uses the repo's own TypeScript, so a global `typescript` isn't needed. Start the session in this repo: the server's workspace root is where the session starts.
 Its diagnostics cover only the file just edited; the typecheck hook in `.claude/settings.json` catches errors in other files.
+Open files keep the content of Claude's last Edit/Write, so after a shell change (`git checkout`, `git switch`, `sed`) its hovers and diagnostics can be stale: trust `npm run typecheck`, or edit the file with the Edit tool to resync it.
 
 ## Project Structure
 
