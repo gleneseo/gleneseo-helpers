@@ -27,21 +27,21 @@ const preferencesFile = existingFile(
   "The path to the Preferences file",
 );
 
-const companyNamesFile = existingFile(
-  "company-names-file",
-  "The path to the Company names file: one company name per line",
+const jobPostingsCsv = existingFile(
+  "job-postings-csv",
+  "The path to the Job postings CSV, as printed by `job-postings`; companies are read from its `Company` column",
 );
 
 const quiet = quietFlag("the banner and status messages");
 
 const parseJobPostingEmailCommand = Command.make(
   "parse-job-posting-email",
-  { emailFile, preferencesFile, companyNamesFile, quiet },
-  ({ emailFile, preferencesFile, companyNamesFile, quiet }) =>
+  { emailFile, preferencesFile, jobPostingsCsv, quiet },
+  ({ emailFile, preferencesFile, jobPostingsCsv, quiet }) =>
     handleParseJobPostingEmailCommand(
       emailFile,
       preferencesFile,
-      companyNamesFile,
+      jobPostingsCsv,
       quiet,
     ),
 ).pipe(

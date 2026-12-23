@@ -104,7 +104,7 @@ interface ParsedEmail {
  * headers are read, and whose name stands in for a missing subject
  * @param text - The email file's contents
  * @param rules - The parts of the Preferences file that set the flags
- * @param companyNames - The names in the Company names file
+ * @param companyNames - The names in the `Company` column of the Job postings CSV
  * @returns An effect that resolves to the Parsed postings, with the number of
  * Job links of an email that went to the Built In parser, or fails with
  * {@link UnsupportedEmailFileTypeError} when the file is neither `.txt` nor

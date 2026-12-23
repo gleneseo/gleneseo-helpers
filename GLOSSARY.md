@@ -48,7 +48,11 @@ _Avoid_: Credentials, API key
 
 **Job postings file**:
 A JSON file holding an array of Parsed postings, such as the one job-tracking merges from many Job posting emails. The `validate-job-postings` Helper checks it against the Parsed posting schema. It is not the Job Postings sheet, and the `job-postings` Helper neither reads nor writes it.
-_Avoid_: Job Postings sheet (that is the Google Sheet), postings JSON, job postings CSV
+_Avoid_: Job Postings sheet (that is the Google Sheet), postings JSON, Job postings CSV (that is the CSV of the Job Postings sheet)
+
+**Job postings CSV**:
+The CSV that the `job-postings` Helper prints from one Tab of the Job Postings sheet, its header row first. Its `Company` column holds each row's company, which the `parse-job-posting-email` Helper reads to tell which Parsed postings are Blacklisted. It is not the Job postings file.
+_Avoid_: Tracker file, company names file, sheet export
 
 ### Gmail
 
@@ -94,12 +98,8 @@ _Avoid_: Job posting, job, listing
 A link in a Built In Job posting email to a posting on Built In, written as `builtin.com/job/` in any case, plainly or URL-encoded (even more than once) inside a click tracker. The `parse-job-posting-email` Helper counts them separately from the Parsed postings, so it can warn when it drops a posting.
 _Avoid_: Job URL
 
-**Company names file**:
-A text file with one company name per line, listing companies to treat as Blacklisted alongside the Preferences file's blacklist.
-_Avoid_: Tracker file, company list
-
 **Blacklisted**:
-Said of a Parsed posting whose company is named in the Company names file or the Preferences file's blacklist, matched by its whole name ignoring case and spacing, directly or through an alias group.
+Said of a Parsed posting whose company is named in the `Company` column of the Job postings CSV or in the Preferences file's blacklist, matched by its whole name ignoring case and spacing, directly or through an alias group.
 _Avoid_: Blocked, excluded
 
 ### Preferences

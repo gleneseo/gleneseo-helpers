@@ -3,8 +3,11 @@ import { Effect, FileSystem, Layer, PlatformError, Runtime } from "effect";
 import { TestConsole } from "effect/testing";
 import handleParseJobPostingEmailCommand from "../../../../src/cli/command-handlers/handle-parse-job-posting-email-command.js";
 import FilePath from "../../../../src/helpers/file-path.js";
-import CompanyNamesFileReadError from "../../../../src/job-posting-emails/company-names-file-read-error.js";
+import DuplicateCompanyColumnsError from "../../../../src/job-posting-emails/duplicate-company-columns-error.js";
 import EmailFileReadError from "../../../../src/job-posting-emails/email-file-read-error.js";
+import JobPostingsCsvParseError from "../../../../src/job-posting-emails/job-postings-csv-parse-error.js";
+import JobPostingsCsvReadError from "../../../../src/job-posting-emails/job-postings-csv-read-error.js";
+import MissingCompanyColumnError from "../../../../src/job-posting-emails/missing-company-column-error.js";
 import MissingEmailHeaderError from "../../../../src/job-posting-emails/missing-email-header-error.js";
 import ParsedPostingSchemaError from "../../../../src/job-posting-emails/parsed-posting-schema-error.js";
 import UnknownSenderError from "../../../../src/job-posting-emails/unknown-sender-error.js";
@@ -16,7 +19,7 @@ import example from "../../../../preferences.example.json" with { type: "json" }
 
 const emailPath = FilePath.make("/emails/19a1b2c3 - Job alert.txt");
 const preferencesPath = FilePath.make("/config/preferences.json");
-const companyNamesPath = FilePath.make("/runs/company-names.txt");
+const jobPostingsCsvPath = FilePath.make("/runs/job-postings.csv");
 
 /** A Preferences file that follows every rule */
 const validPreferences = JSON.stringify(example);
@@ -81,7 +84,7 @@ type Files = Partial<Record<string, string>>;
 const defaultFiles: Files = {
   [emailPath]: twoCardEmail,
   [preferencesPath]: validPreferences,
-  [companyNamesPath]: "Initech\n",
+  [jobPostingsCsvPath]: "Company,Notes\nInitech,x\n",
 };
 
 /**
@@ -125,7 +128,7 @@ const run = (
   handleParseJobPostingEmailCommand(
     email,
     preferencesPath,
-    companyNamesPath,
+    jobPostingsCsvPath,
     quiet,
   ).pipe(provideTestDoubles(overrides));
 
@@ -388,25 +391,29 @@ describe("handleParseJobPostingEmailCommand", () => {
   );
 
   it.effect.each([
-    { name: "an empty file", contents: "" },
-    { name: "blank lines only", contents: "\n  \n\t\n" },
-    {
-      name: "trimmed names among blank lines",
-      contents: "  Initech \n\nFoo\r\n",
-    },
-  ])("should accept a Company names file with $name", ({ contents }) =>
+    { name: "a header only", contents: "Company\n" },
+    { name: "blank lines among rows", contents: "Source,Company\n\nX,Foo\n\n" },
+  ])("should accept a Job postings CSV with $name", ({ contents }) =>
     Effect.gen(function* () {
-      yield* run({ [companyNamesPath]: contents });
+      yield* run({ [jobPostingsCsvPath]: contents });
 
       assert.deepStrictEqual(yield* TestConsole.logLines, [twoCardOutput]);
+      assert.deepStrictEqual(
+        (yield* TestConsole.errorLines).filter((line) =>
+          String(line).includes("has no company name"),
+        ),
+        [],
+      );
     }),
   );
 
   it.effect(
-    "should mark the Parsed postings whose company the untrimmed Company names file names as Blacklisted",
+    "should mark the Parsed postings whose company the Job postings CSV names as Blacklisted, ignoring case and spacing",
     () =>
       Effect.gen(function* () {
-        yield* run({ [companyNamesPath]: "\n  ACME \t\r\nInitech\n" });
+        yield* run({
+          [jobPostingsCsvPath]: 'Notes,Company\nx,"  ACME "\ny,Initech\n',
+        });
 
         assert.deepStrictEqual(yield* TestConsole.logLines, [
           twoCardOutput.replace(
@@ -414,6 +421,45 @@ describe("handleParseJobPostingEmailCommand", () => {
             '"location":"Remote","blacklisted":true',
           ),
         ]);
+      }),
+  );
+
+  it.effect(
+    "should warn once per row without a company with its line number, without changing standard out",
+    () =>
+      Effect.gen(function* () {
+        const csv = 'Company,Notes\n\n"a\nb",c\n,x\nAcme,y\n,,,,,\n';
+        yield* run({ [jobPostingsCsvPath]: csv });
+        const warned = yield* TestConsole.errorLines;
+        const warnings = warned.filter((line) =>
+          String(line).includes("has no company name"),
+        );
+
+        assert.deepStrictEqual(warnings, [
+          `⚠️ Row [5] of Job postings CSV [${jobPostingsCsvPath}] has no company name; skipping it.`,
+          `⚠️ Row [7] of Job postings CSV [${jobPostingsCsvPath}] has no company name; skipping it.`,
+        ]);
+        assert.deepStrictEqual(
+          warned.indexOf(warnings[0]) < warned.indexOf(warnings[1]),
+          true,
+        );
+        assert.deepStrictEqual(yield* TestConsole.logLines, [
+          twoCardOutput.replace(
+            '"location":"Remote","blacklisted":false',
+            '"location":"Remote","blacklisted":true',
+          ),
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should hide the warnings for rows without a company with --quiet",
+    () =>
+      Effect.gen(function* () {
+        yield* run({ [jobPostingsCsvPath]: "Company\n,\n" }, true);
+
+        assert.deepStrictEqual(yield* TestConsole.errorLines, []);
+        assert.deepStrictEqual(yield* TestConsole.logLines, [twoCardOutput]);
       }),
   );
 
@@ -435,18 +481,70 @@ describe("handleParseJobPostingEmailCommand", () => {
   );
 
   it.effect(
-    "should fail with a distinct exit code and log a message when the Company names file cannot be read",
+    "should fail with a distinct exit code and log a message when the Job postings CSV cannot be read",
     () =>
       Effect.gen(function* () {
-        const failure = yield* run({ [companyNamesPath]: undefined }).pipe(
+        const failure = yield* run({ [jobPostingsCsvPath]: undefined }).pipe(
           Effect.flip,
         );
 
-        expect(failure).toBeInstanceOf(CompanyNamesFileReadError);
+        expect(failure).toBeInstanceOf(JobPostingsCsvReadError);
         expect(Runtime.getErrorExitCode(failure)).toBe(83);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
-          `❌ Could not read Company names file [${companyNamesPath}]. Make sure the file exists and is readable.`,
+          `❌ Could not read Job postings CSV [${jobPostingsCsvPath}]. Make sure the file exists and is readable.`,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with a distinct exit code and log a message when the Job postings CSV is malformed",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run({
+          [jobPostingsCsvPath]: 'Company\n"Acme\n',
+        }).pipe(Effect.flip);
+
+        expect(failure).toBeInstanceOf(JobPostingsCsvParseError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(86);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        const lines = yield* TestConsole.errorLines;
+        expect(String(lines[0])).toContain(
+          `❌ Job postings CSV [${jobPostingsCsvPath}] is not valid CSV: `,
+        );
+      }),
+  );
+
+  it.effect.each([{ contents: "" }, { contents: "company\nAcme\n" }])(
+    "should fail with a distinct exit code and log a message when the Job postings CSV has no Company column ($contents)",
+    ({ contents }) =>
+      Effect.gen(function* () {
+        const failure = yield* run({ [jobPostingsCsvPath]: contents }).pipe(
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(MissingCompanyColumnError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(87);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `❌ Job postings CSV [${jobPostingsCsvPath}] is empty or has no Company column in its header row. Pass the CSV that the job-postings Helper prints.`,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with a distinct exit code and log a message when the Job postings CSV has two Company columns",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run({
+          [jobPostingsCsvPath]: "Company,Company\nAcme,Acme\n",
+        }).pipe(Effect.flip);
+
+        expect(failure).toBeInstanceOf(DuplicateCompanyColumnsError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(88);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `❌ Job postings CSV [${jobPostingsCsvPath}] has more than one Company column in its header row. Keep one Company column.`,
         ]);
       }),
   );

@@ -2,12 +2,12 @@ import { Runtime, Schema } from "effect";
 import FilePath from "../helpers/file-path.js";
 
 /**
- * Raised when the Company names file cannot be read
+ * Raised when the Job postings CSV cannot be read
  */
-class CompanyNamesFileReadError extends Schema.TaggedError<CompanyNamesFileReadError>()(
-  "CompanyNamesFileReadError",
+class JobPostingsCsvReadError extends Schema.TaggedError<JobPostingsCsvReadError>()(
+  "JobPostingsCsvReadError",
   {
-    /** The path of the Company names file */
+    /** The path of the Job postings CSV */
     path: FilePath,
     /** The underlying error that caused the read to fail */
     cause: Schema.Defect(),
@@ -20,4 +20,4 @@ class CompanyNamesFileReadError extends Schema.TaggedError<CompanyNamesFileReadE
   override readonly [Runtime.errorReported] = false;
 }
 
-export default CompanyNamesFileReadError;
+export default JobPostingsCsvReadError;
