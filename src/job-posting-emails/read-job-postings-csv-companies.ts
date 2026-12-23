@@ -1,5 +1,5 @@
 import { parse } from "csv-parse/sync";
-import { Array, Effect, FileSystem } from "effect";
+import { Array, Effect, FileSystem, Option } from "effect";
 import type FilePath from "../helpers/file-path.js";
 import DuplicateCompanyColumnsError from "./duplicate-company-columns-error.js";
 import JobPostingsCsvParseError from "./job-postings-csv-parse-error.js";
@@ -65,6 +65,7 @@ const readJobPostingsCsvCompanies: (
 
   const [header, ...rows] = yield* Effect.try({
     try: () =>
+      // csv-parse types its rows as string[] whatever the options; with `info: true` each row is { record, info }, which CsvRow describes
       parse(text, {
         bom: true,
         skip_empty_lines: true,
@@ -91,7 +92,7 @@ const readJobPostingsCsvCompanies: (
   }
 
   const named = rows.map((row) => ({
-    company: row.record[column] ?? "",
+    company: Option.getOrElse(Array.get(row.record, column), () => ""),
     line: row.info.lines - countLineBreaks(row.record),
   }));
   const hasCompany = ({ company }: { readonly company: string }) =>
