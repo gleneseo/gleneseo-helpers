@@ -23,6 +23,12 @@ The review-time coding standards, including test naming and code documentation, 
 - `tests/unit/job-posting-emails/stream-html.test.ts` checks `streamHtml` against the events Python's `HTMLParser` streams.
   Read `tests/support/stream-html/README.md` before changing its cases, `streamHtml` or the HTML dependencies.
 
+## Language server
+
+`.claude/settings.json` turns on the `typescript-lsp` plugin, which needs `typescript-language-server` on the `PATH`: `npm install -g typescript-language-server`.
+It uses the repo's own TypeScript, so a global `typescript` isn't needed. Start the session in this repo: the server's workspace root is where the session starts.
+Its diagnostics cover only the file just edited; the typecheck hook in `.claude/settings.json` catches errors in other files.
+
 ## Project Structure
 
 | Path                                                     | Purpose                                                                                                                                                                                                                                                        |
