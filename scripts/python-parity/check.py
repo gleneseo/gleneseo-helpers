@@ -4,7 +4,7 @@ Usage: check.py CHECKOUT (run through run.sh, which builds the checkout and pins
 
 Each run folder under EMAILS_ROOT (default ~/output) that holds an emails/ folder and one
 tracker/job-postings-*.csv is a test set: every email is parsed by both parsers, with the
-preferences in ~/.config/job-tracking/preferences.json and the tracker's company names, and the
+preferences in ~/.config/job-tracking/preferences.json and the tracker's Job postings CSV, and the
 two JSON outputs must be equal, key order included. Prints one MISMATCH block per differing email,
 then a summary line, and exits 1 when any email differs.
 """
@@ -12,7 +12,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 JOB_TRACKING = Path(os.environ.get("JOB_TRACKING_DIR", Path.home() / "code/gleneseo/job-tracking"))
@@ -44,7 +43,7 @@ def ordered(value):
     return value
 
 
-def compare(email: Path, names_file: Path, blacklist: set[str]) -> tuple[list[str], int]:
+def compare(email: Path, csv: Path, blacklist: set[str]) -> tuple[list[str], int]:
     """Returns the problems found with one email, and how many postings the Helper gave."""
     problems = []
     try:
@@ -56,7 +55,7 @@ def compare(email: Path, names_file: Path, blacklist: set[str]) -> tuple[list[st
         problems.append(f"python failed: {type(e).__name__}: {e}")
     result = subprocess.run(
         ["node", str(checkout / "dist/src/index.js"), "parse-job-posting-email", "-q",
-         str(email), str(PREFS), str(names_file)],
+         str(email), str(PREFS), str(csv)],
         capture_output=True, text=True, check=False)
     if result.returncode != 0:
         return [*problems, f"exit {result.returncode}: {result.stderr.strip()[-300:]}"], 0
@@ -76,24 +75,21 @@ def compare(email: Path, names_file: Path, blacklist: set[str]) -> tuple[list[st
 
 
 emails = postings = mismatches = 0
-with tempfile.TemporaryDirectory() as names_dir:
-    for run in sorted(p for p in EMAILS_ROOT.iterdir() if (p / "emails").is_dir()):
-        csvs = sorted((run / "tracker").glob("job-postings-*.csv"))
-        if len(csvs) != 1:
-            print(f"SKIPPED {run.name}: needs exactly one tracker/job-postings-*.csv, found {len(csvs)}")
-            continue
-        names = csv_company_names(csvs[0])
-        names_file = Path(names_dir) / f"{run.name}.txt"
-        names_file.write_text("".join(n + "\n" for n in names), encoding="utf-8")
-        blacklist = expand_names([*prefs["blacklist"], *names], prefs["aliases"])
-        for email in sorted(p for p in (run / "emails").iterdir() if p.is_file()):
-            emails += 1
-            problems, count = compare(email, names_file, blacklist)
-            postings += count
-            if problems:
-                mismatches += 1
-                print("MISMATCH", run.name, email.name)
-                for problem in problems:
-                    print("   ", problem)
+for run in sorted(p for p in EMAILS_ROOT.iterdir() if (p / "emails").is_dir()):
+    csvs = sorted((run / "tracker").glob("job-postings-*.csv"))
+    if len(csvs) != 1:
+        print(f"SKIPPED {run.name}: needs exactly one tracker/job-postings-*.csv, found {len(csvs)}")
+        continue
+    names = csv_company_names(csvs[0])
+    blacklist = expand_names([*prefs["blacklist"], *names], prefs["aliases"])
+    for email in sorted(p for p in (run / "emails").iterdir() if p.is_file()):
+        emails += 1
+        problems, count = compare(email, csvs[0], blacklist)
+        postings += count
+        if problems:
+            mismatches += 1
+            print("MISMATCH", run.name, email.name)
+            for problem in problems:
+                print("   ", problem)
 print(f"emails={emails} postings={postings} mismatches={mismatches}")
 sys.exit(1 if mismatches else 0)

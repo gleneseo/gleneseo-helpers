@@ -264,20 +264,20 @@ Pass `--quiet`/`-q` to suppress the banner and status messages, leaving only err
 
 ### `parse-job-posting-email`
 
-Reads one Job posting email (a `.txt` or `.html` file saved by `gmail`), works out which job site sent it, and prints its Parsed postings to standard out as one line of compact JSON: an array, even for one posting or none, followed by a newline. It needs the Preferences file, which is checked against every Preferences rule first, and a Company names file. The banner and status messages go to standard error, so the output can be piped straight into `jq`:
+Reads one Job posting email (a `.txt` or `.html` file saved by `gmail`), works out which job site sent it, and prints its Parsed postings to standard out as one line of compact JSON: an array, even for one posting or none, followed by a newline. It needs the Preferences file, which is checked against every Preferences rule first, and the Job postings CSV that `job-postings` prints. The banner and status messages go to standard error, so the output can be piped straight into `jq`:
 
 ```sh
-npm start -- parse-job-posting-email "./emails/18c3f2a9b7d4e1f0 - Software Engineer.txt" ./preferences.json ./company-names.txt | jq '.[].title'
+npm start -- parse-job-posting-email "./emails/18c3f2a9b7d4e1f0 - Software Engineer.txt" ./preferences.json ./job-postings.csv | jq '.[].title'
 ```
 
 The three paths are required positional arguments, in this order. Each must name an existing file: a missing path or a directory is refused before anything is read.
 
-| Argument/Flag        | Description                                                                          | Default |
-| -------------------- | ------------------------------------------------------------------------------------ | ------- |
-| `email-file`         | The path to the Job posting email file (`.txt` or `.html`) saved by the gmail Helper | —       |
-| `preferences-file`   | The path to the Preferences file                                                     | —       |
-| `company-names-file` | The path to the Company names file: one company name per line                        | —       |
-| `--quiet`, `-q`      | Suppress the banner and status messages                                              | `false` |
+| Argument/Flag      | Description                                                                                                  | Default |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ | ------- |
+| `email-file`       | The path to the Job posting email file (`.txt` or `.html`) saved by the gmail Helper                         | —       |
+| `preferences-file` | The path to the Preferences file                                                                             | —       |
+| `job-postings-csv` | The path to the Job postings CSV, as printed by `job-postings`; companies are read from its `Company` column | —       |
+| `--quiet`, `-q`    | Suppress the banner and status messages                                                                      | `false` |
 
 The email is routed by its sender, the `From` header of a `.txt` file or the `From` comment of an `.html` file, to the parser of the first job site whose domain the sender contains:
 
@@ -289,7 +289,7 @@ The email is routed by its sender, the `From` header of a `.txt` file or the `Fr
 
 An `.html` file's headers are only the comments at its top, as `gmail` writes them; comments inside the email's own HTML are ignored. An `.html` file without a `From` comment goes to the Built In parser when it contains `builtin.com`. Without a `Subject` comment, the subject is the file name without its extension and its `<Gmail message ID> - ` prefix; without a `Received` comment, the received time is the current time. A `.txt` file has no such fallbacks: one with Parsed postings must have `Subject` and `Received` headers.
 
-The Company names file is UTF-8 text with one company name per line and no header. Surrounding whitespace is trimmed and blank lines are skipped, and an empty file is accepted.
+The Job postings CSV is read as CSV: quoted fields, `""` escapes and line breaks inside quotes work, a leading byte order mark is ignored, and rows may be shorter or longer than the header, as `job-postings` prints them. Fully blank lines are skipped silently. The companies are in the column whose header cell is exactly `Company` (case-sensitive, untrimmed); its position doesn't matter. Each data row's cell is taken as is, since Blacklisting ignores case and spacing. A header with no data rows is valid and names no companies. A row whose `Company` cell is missing, empty or only whitespace is skipped, and a status message on standard error warns about it, such as `⚠️ Row [42] of Job postings CSV [path] has no company name; skipping it.` The row number is the line the row starts on, counting from 1 at the file's first line, blank lines included. `--quiet` hides these warnings, and they never change the exit code or standard out.
 
 Each Parsed posting has these keys, always in this order. Non-ASCII text such as accented company names is printed as is.
 
@@ -302,7 +302,7 @@ Each Parsed posting has these keys, always in this order. Non-ASCII text such as
 - `ignoredTitle`: whether the title contains any entry of `ignoredTitles`, ignoring case
 - `salary`: only when the email shows one
 - `location`: `Unspecified` when the email gives none. When it lists several, such as `Remote or Washington, USA`, one is chosen: a remote one, then a hybrid one in Los Angeles, then an in-office one in Los Angeles, otherwise the first one listed
-- `blacklisted`: whether the company is named in the Company names file or the Preferences file's `blacklist`, or shares an alias group with such a name (groups that overlap chain together). Names are compared whole, ignoring case and spacing, so `Meta` doesn't match `Metabase`.
+- `blacklisted`: whether the company is named in the Job postings CSV's `Company` column or the Preferences file's `blacklist`, or shares an alias group with such a name (groups that overlap chain together). Names are compared whole, ignoring case and spacing, so `Meta` doesn't match `Metabase`.
 
 ```json
 [
@@ -326,7 +326,7 @@ Each Parsed posting has these keys, always in this order. Non-ASCII text such as
 ]
 ```
 
-An email from a known sender with no postings prints `[]` and exits `0`, with a status message saying so. A Built In email can lose a posting card to markup the parser doesn't expect, so the Helper also counts its Job links separately from the parsing: `<a>` tags whose link contains `builtin.com/job/`, ignoring case, with the slashes written plainly or URL-encoded inside a click tracker, even more than once (`%2F`, `%252F`). This match is looser than the parser's, so a link the parser misses is counted too. When there are more Job links than Parsed postings, it still prints the Parsed postings and exits `0`, but its status message is a warning with both counts, such as `⚠️ Found 0 Parsed postings in email file [path], but it has 1 Job link. Some postings may have been dropped; report it as a bug.` Emails from other senders aren't checked, and `--quiet` hides the warning like any other status message. When the Helper can't produce a valid result it writes an error message, prints nothing to standard out and exits with its own code (see [Exit codes](#exit-codes)): `PreferencesFileReadError`, `PreferencesFileParseError` or `PreferencesViolationsError` for the Preferences file, with the same messages as `validate-preferences`; `CompanyNamesFileReadError` or `EmailFileReadError` for a file that can't be read; `UnsupportedEmailFileTypeError` for an email file that isn't `.txt` or `.html`, checked before the file is read; `UnknownSenderError` for a sender no parser handles; `MissingEmailHeaderError` for a `.txt` email with Parsed postings but no `Subject` or `Received` header; and `ParsedPostingSchemaError` when a Parsed posting fails the Parsed posting schema, which mirrors job-tracking's job postings schema, followed by its first ten violations.
+An email from a known sender with no postings prints `[]` and exits `0`, with a status message saying so. A Built In email can lose a posting card to markup the parser doesn't expect, so the Helper also counts its Job links separately from the parsing: `<a>` tags whose link contains `builtin.com/job/`, ignoring case, with the slashes written plainly or URL-encoded inside a click tracker, even more than once (`%2F`, `%252F`). This match is looser than the parser's, so a link the parser misses is counted too. When there are more Job links than Parsed postings, it still prints the Parsed postings and exits `0`, but its status message is a warning with both counts, such as `⚠️ Found 0 Parsed postings in email file [path], but it has 1 Job link. Some postings may have been dropped; report it as a bug.` Emails from other senders aren't checked, and `--quiet` hides the warning like any other status message. When the Helper can't produce a valid result it writes an error message, prints nothing to standard out and exits with its own code (see [Exit codes](#exit-codes)): `PreferencesFileReadError`, `PreferencesFileParseError` or `PreferencesViolationsError` for the Preferences file, with the same messages as `validate-preferences`; `EmailFileReadError` or `JobPostingsCsvReadError` for a file that can't be read; `JobPostingsCsvParseError` for a Job postings CSV that is malformed CSV, such as one with an unterminated quote; `MissingCompanyColumnError` for a Job postings CSV that is empty or has no header cell exactly `Company`; `DuplicateCompanyColumnsError` for one with more than one; `UnsupportedEmailFileTypeError` for an email file that isn't `.txt` or `.html`, checked before the file is read; `UnknownSenderError` for a sender no parser handles; `MissingEmailHeaderError` for a `.txt` email with Parsed postings but no `Subject` or `Received` header; and `ParsedPostingSchemaError` when a Parsed posting fails the Parsed posting schema, which mirrors job-tracking's job postings schema, followed by its first ten violations.
 
 ### Running the compiled CLI
 
@@ -429,9 +429,12 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `80`      | `EmailFileReadError`            | The Job posting email file could not be read.                                               |
 | `81`      | `UnsupportedEmailFileTypeError` | The Job posting email file is neither a `.txt` nor an `.html` file.                         |
 | `82`      | `UnknownSenderError`            | No parser handles the Job posting email's sender.                                           |
-| `83`      | `CompanyNamesFileReadError`     | The Company names file could not be read.                                                   |
+| `83`      | `JobPostingsCsvReadError`       | The Job postings CSV could not be read.                                                     |
 | `84`      | `ParsedPostingSchemaError`      | A Parsed posting failed the Parsed posting schema.                                          |
 | `85`      | `MissingEmailHeaderError`       | A `.txt` Job posting email with Parsed postings has no `Subject` or `Received` header.      |
+| `86`      | `JobPostingsCsvParseError`      | The Job postings CSV is malformed CSV, such as one with an unterminated quote.              |
+| `87`      | `MissingCompanyColumnError`     | The Job postings CSV is empty or only blank lines, or its header has no `Company` cell.     |
+| `88`      | `DuplicateCompanyColumnsError`  | The header row of the Job postings CSV has more than one `Company` cell.                    |
 | `90`      | `JobPostingsFileReadError`      | The Job postings file does not exist or could not be read.                                  |
 | `91`      | `JobPostingsFileParseError`     | The Job postings file does not contain valid JSON.                                          |
 | `92`      | `JobPostingsViolationsError`    | The Job postings file breaks the Parsed posting schema.                                     |

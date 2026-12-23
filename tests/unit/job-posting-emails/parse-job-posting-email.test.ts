@@ -525,7 +525,7 @@ describe("parseJobPostingEmail", () => {
       );
 
     it.effect(
-      "should blacklist a company named in the Company names file, ignoring case and spacing",
+      "should blacklist a company named in the Job postings CSV, ignoring case and spacing",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(
@@ -556,7 +556,7 @@ describe("parseJobPostingEmail", () => {
     );
 
     it.effect(
-      "should blacklist every name of an alias group that shares a name with the Company names file or blacklist, chaining overlapping groups",
+      "should blacklist every name of an alias group that shares a name with the Job postings CSV or blacklist, chaining overlapping groups",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(
@@ -588,7 +588,7 @@ describe("parseJobPostingEmail", () => {
     );
 
     it.effect(
-      "should blacklist no company when the Company names file and blacklist are both empty, even with alias groups",
+      "should blacklist no company when the Job postings CSV and blacklist are both empty, even with alias groups",
       () =>
         Effect.gen(function* () {
           assert.deepStrictEqual(

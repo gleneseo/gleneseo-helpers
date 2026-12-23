@@ -41,7 +41,7 @@ const expandNames = (
  * alias group. Names match whole, ignoring case and spacing.
  *
  * @param rules - The blacklist and its alias groups
- * @param companyNames - The names in the Company names file
+ * @param companyNames - The names in the `Company` column of the Job postings CSV
  * @returns The check, to be given a posting's company
  */
 const makeIsBlacklisted: (

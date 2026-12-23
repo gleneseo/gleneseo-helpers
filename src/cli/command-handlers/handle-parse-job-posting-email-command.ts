@@ -4,9 +4,12 @@ import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
 import preferencesErrorReports from "./helpers/preferences-error-reports.js";
 import FilePath from "../../helpers/file-path.js";
-import CompanyNamesFileReadError from "../../job-posting-emails/company-names-file-read-error.js";
+import DuplicateCompanyColumnsError from "../../job-posting-emails/duplicate-company-columns-error.js";
 import EmailFileReadError from "../../job-posting-emails/email-file-read-error.js";
-import loadCompanyNames from "../../job-posting-emails/load-company-names.js";
+import JobPostingsCsvParseError from "../../job-posting-emails/job-postings-csv-parse-error.js";
+import JobPostingsCsvReadError from "../../job-posting-emails/job-postings-csv-read-error.js";
+import MissingCompanyColumnError from "../../job-posting-emails/missing-company-column-error.js";
+import readJobPostingsCsvCompanies from "../../job-posting-emails/read-job-postings-csv-companies.js";
 import parseJobPostingEmail, {
   checkEmailFileType,
 } from "../../job-posting-emails/parse-job-posting-email.js";
@@ -42,7 +45,10 @@ type ParseJobPostingEmailError =
   | PreferencesFileReadError
   | PreferencesFileParseError
   | PreferencesViolationsError
-  | CompanyNamesFileReadError
+  | JobPostingsCsvReadError
+  | JobPostingsCsvParseError
+  | MissingCompanyColumnError
+  | DuplicateCompanyColumnsError
   | EmailFileReadError
   | UnsupportedEmailFileTypeError
   | UnknownSenderError
@@ -52,15 +58,16 @@ type ParseJobPostingEmailError =
 /**
  * Parses one Job posting email and prints its Parsed postings to standard out
  * as one line of compact JSON, after loading the Preferences file (checked
- * against every Preferences rule) and the Company names file. Status messages
- * go to standard error, including a warning with both counts when a Built In
+ * against every Preferences rule) and the Job postings CSV. Status messages
+ * go to standard error, including a warning for each CSV row without a
+ * company and a warning with both counts when a Built In
  * email has more Job links than Parsed postings. For a domain error it logs
  * a human-readable message and fails with it, printing nothing to standard
  * out.
  *
  * @param emailPath - Path to the Job posting email file (`.txt` or `.html`)
  * @param preferencesPath - Path to the Preferences file
- * @param companyNamesPath - Path to the Company names file
+ * @param jobPostingsCsvPath - Path to the Job postings CSV
  * @param quiet - When true, suppresses the banner and the status messages;
  * errors are still printed
  * @returns An effect that resolves once the Parsed postings have been
@@ -70,12 +77,12 @@ type ParseJobPostingEmailError =
 const handleParseJobPostingEmailCommand: (
   emailPath: typeof FilePath.Type,
   preferencesPath: typeof FilePath.Type,
-  companyNamesPath: typeof FilePath.Type,
+  jobPostingsCsvPath: typeof FilePath.Type,
   quiet: boolean,
 ) => Effect.Effect<void, ParseJobPostingEmailError, FileSystem.FileSystem> = (
   emailPath,
   preferencesPath,
-  companyNamesPath,
+  jobPostingsCsvPath,
   quiet,
 ) =>
   Effect.gen(function* () {
@@ -85,7 +92,13 @@ const handleParseJobPostingEmailCommand: (
     yield* printBanner(quiet);
 
     const preferences = yield* loadPreferences(preferencesPath);
-    const companyNames = yield* loadCompanyNames(companyNamesPath);
+    const { companyNames, skippedRows } =
+      yield* readJobPostingsCsvCompanies(jobPostingsCsvPath);
+    for (const row of skippedRows) {
+      yield* logStatus(
+        `⚠️ Row [${String(row)}] of Job postings CSV [${jobPostingsCsvPath}] has no company name; skipping it.`,
+      );
+    }
 
     // An unsupported file type fails before the file is read, as job-tracking
     // does
@@ -126,9 +139,21 @@ const handleParseJobPostingEmailCommand: (
     Effect.withSpan("parse-job-posting-email-command"),
     Effect.catchTags({
       ...preferencesErrorReports,
-      CompanyNamesFileReadError: logAndFail(
+      JobPostingsCsvReadError: logAndFail(
         (e) =>
-          `❌ Could not read Company names file [${e.path}]. Make sure the file exists and is readable.`,
+          `❌ Could not read Job postings CSV [${e.path}]. Make sure the file exists and is readable.`,
+      ),
+      JobPostingsCsvParseError: logAndFail(
+        (e) =>
+          `❌ Job postings CSV [${e.path}] is not valid CSV: ${String(e.cause)}. Pass the CSV that the job-postings Helper prints.`,
+      ),
+      MissingCompanyColumnError: logAndFail(
+        (e) =>
+          `❌ Job postings CSV [${e.path}] is empty or has no Company column in its header row. Pass the CSV that the job-postings Helper prints.`,
+      ),
+      DuplicateCompanyColumnsError: logAndFail(
+        (e) =>
+          `❌ Job postings CSV [${e.path}] has more than one Company column in its header row. Keep one Company column.`,
       ),
       EmailFileReadError: logAndFail(
         (e) =>
