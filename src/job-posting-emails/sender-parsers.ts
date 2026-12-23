@@ -3,7 +3,6 @@ import type ParsedPosting from "./parsed-posting.js";
 import parseBuiltInEmail, {
   BUILT_IN_DOMAIN,
 } from "./parsers/parse-built-in-email.js";
-import parseDiceEmail from "./parsers/parse-dice-email.js";
 import parseLinkedInEmail from "./parsers/parse-linkedin-email.js";
 import parseWellfoundEmail from "./parsers/parse-wellfound-email.js";
 import parseWorkAtAStartupEmail from "./parsers/parse-work-at-a-startup-email.js";
@@ -24,7 +23,6 @@ type SenderParser = (
 const senderParsers: Readonly<Record<string, SenderParser>> = {
   "ziprecruiter.com": parseZipRecruiterEmail,
   "linkedin.com": parseLinkedInEmail,
-  "dice.com": parseDiceEmail,
   "wellfound.com": parseWellfoundEmail,
   "ycombinator.com": parseWorkAtAStartupEmail,
   [BUILT_IN_DOMAIN]: parseBuiltInEmail,

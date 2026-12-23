@@ -283,7 +283,6 @@ The email is routed by its sender, the `From` header of a `.txt` file or the `Fr
 
 - ZipRecruiter (`ziprecruiter.com`)
 - LinkedIn (`linkedin.com`)
-- Dice (`dice.com`)
 - Wellfound (`wellfound.com`): a workplace label at the start of the location, such as `Hybrid, Los Angeles`, sets the workplace flag and is removed from the location. Without one, a posting found by a `Remote Only` search is remote, unless it is promoted
 - YC Work at a Startup (`ycombinator.com`)
 - Built In (`builtin.com`)
