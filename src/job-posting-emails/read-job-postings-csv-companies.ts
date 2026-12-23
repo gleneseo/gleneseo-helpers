@@ -1,16 +1,16 @@
 import { parse } from "csv-parse/sync";
-import { Array, Effect, FileSystem, Option } from "effect";
+import { Array, Effect, FileSystem, Option, Schema } from "effect";
 import type FilePath from "../helpers/file-path.js";
 import DuplicateCompanyColumnsError from "./duplicate-company-columns-error.js";
 import JobPostingsCsvParseError from "./job-postings-csv-parse-error.js";
 import JobPostingsCsvReadError from "./job-postings-csv-read-error.js";
 import MissingCompanyColumnError from "./missing-company-column-error.js";
 
-/** One row `csv-parse` read: its cells and the line it ends on */
-interface CsvRow {
-  readonly record: readonly string[];
-  readonly info: { readonly lines: number };
-}
+/** One row `csv-parse` read with `info: true`: its cells and the line it ends on */
+const CsvRow = Schema.Struct({
+  record: Schema.Array(Schema.String),
+  info: Schema.Struct({ lines: Schema.Number }),
+});
 
 /** The companies read from a Job postings CSV */
 interface JobPostingsCsvCompanies {
@@ -63,17 +63,22 @@ const readJobPostingsCsvCompanies: (
       Effect.mapError((cause) => new JobPostingsCsvReadError({ path, cause })),
     );
 
-  const [header, ...rows] = yield* Effect.try({
+  const parsed = yield* Effect.try({
     try: () =>
-      // csv-parse types its rows as string[] whatever the options; with `info: true` each row is { record, info }, which CsvRow describes
       parse(text, {
         bom: true,
         skip_empty_lines: true,
         relax_column_count: true,
         info: true,
-      }) as unknown as CsvRow[],
+      }),
     catch: (cause) => new JobPostingsCsvParseError({ path, cause }),
   });
+  const [header, ...rows] = yield* Schema.decodeUnknownEffect(
+    Schema.Array(CsvRow),
+  )(parsed).pipe(
+    // csv-parse always gives { record, info } rows with `info: true`, so a decode failure is a bug, not a malformed file
+    Effect.orDie,
+  );
 
   if (header === undefined) {
     return yield* new MissingCompanyColumnError({ path });
