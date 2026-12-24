@@ -34,7 +34,7 @@ const preferencesFile = pathFlag(
 
 const jobPostingsCsv = pathFlag(
   "job-postings-csv",
-  "The path to the Job postings CSV, as printed by `job-postings`",
+  "The path to the Job postings CSV, as printed by `job-postings`; companies are read from its `Company` column",
 );
 
 const quiet = quietFlag("the banner and status messages");
@@ -52,7 +52,7 @@ const parseJobPostingsFolderCommand = Command.make(
     ),
 ).pipe(
   Command.withDescription(
-    "Parse every Job posting email in an Emails folder into Job postings files (placeholder: not implemented yet)",
+    "Parse every Job posting email in an Emails folder into Job postings files, one per email",
   ),
 );
 
