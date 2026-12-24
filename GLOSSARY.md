@@ -90,6 +90,10 @@ _Avoid_: Tag, folder, category, system label
 An email from a job site, saved by the `gmail` Helper as a `.txt` or `.html` file, that lists one or more postings.
 _Avoid_: Job alert, digest
 
+**Emails folder**:
+The folder of Job posting emails that the `gmail` Helper saved and that the `parse-job-postings-folder` Helper reads.
+_Avoid_: Inbox (that is the Gmail mailbox), Email database (that is the SQLite file)
+
 **Parsed posting**:
 One posting that the `parse-job-posting-email` Helper takes from a Job posting email. It is not a row of the Job Postings sheet.
 _Avoid_: Job posting, job, listing
