@@ -30,6 +30,22 @@ It uses the repo's own TypeScript, so a global `typescript` isn't needed. Start 
 Its diagnostics cover only the file just edited; the typecheck hook in `.claude/settings.json` catches errors in other files.
 Open files keep the content of Claude's last Edit/Write, so after a shell change (`git checkout`, `git switch`, `sed`) its hovers and diagnostics can be stale: trust `npm run typecheck`, or edit the file with the Edit tool to resync it.
 
+Prefer LSP over Grep/Glob/Read for code navigation:
+
+- `goToDefinition` / `goToImplementation` to jump to source
+- `findReferences` to see all usages across the codebase
+- `workspaceSymbol` to find where something is defined
+- `documentSymbol` to list all symbols in a file
+- `hover` for type info without reading the file
+- `incomingCalls` / `outgoingCalls` for call hierarchy
+
+Before renaming a function or changing its signature, use `findReferences` to find all call sites.
+
+Use Grep/Glob only for text and pattern searches (comments, strings, config values), where LSP doesn't help.
+
+After writing or editing code, check LSP diagnostics before moving on.
+Fix any type errors or missing imports immediately.
+
 ## Project Structure
 
 | Path                                                     | Purpose                                                                                                                                                                                                                                                        |
