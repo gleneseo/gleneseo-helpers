@@ -2,7 +2,7 @@ import { Runtime, Schema } from "effect";
 import FilePath from "../helpers/file-path.js";
 
 /**
- * Raised when the output folder does not exist, or its path names something other than a folder; the Helper never creates it
+ * Raised when the output folder does not exist, cannot be read, or its path names something other than a folder; the Helper never creates it
  */
 class OutputFolderNotFoundError extends Schema.TaggedError<OutputFolderNotFoundError>()(
   "OutputFolderNotFoundError",

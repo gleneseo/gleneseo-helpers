@@ -1,9 +1,10 @@
 import { Effect, FileSystem } from "effect";
 import printBanner from "../print-banner.js";
-import inputPathErrorReports from "./helpers/input-path-error-reports.js";
 import makeLogStatus from "./helpers/make-log-status.js";
+import parseJobPostingsFolderPathErrorReports from "./helpers/parse-job-postings-folder-path-error-reports.js";
 import preferencesErrorReports from "./helpers/preferences-error-reports.js";
 import FilePath from "../../helpers/file-path.js";
+import pathIsKind from "../../helpers/path-is-kind.js";
 import EmailsFolderNotFoundError from "../../job-posting-emails/emails-folder-not-found-error.js";
 import JobPostingsCsvNotFoundError from "../../job-posting-emails/job-postings-csv-not-found-error.js";
 import OutputFolderNotFoundError from "../../job-posting-emails/output-folder-not-found-error.js";
@@ -64,7 +65,6 @@ const handleParseJobPostingsFolderCommand: (
   quiet,
 ) =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
     const logStatus = makeLogStatus(quiet);
 
     const requireKind = (
@@ -72,9 +72,7 @@ const handleParseJobPostingsFolderCommand: (
       kind: FileSystem.File.Type,
       notFound: () => ParseJobPostingsFolderError,
     ) =>
-      fileSystem.stat(path).pipe(
-        Effect.map((info) => info.type === kind),
-        Effect.orElseSucceed(() => false),
+      pathIsKind(path, kind).pipe(
         Effect.flatMap((found) =>
           found ? Effect.void : Effect.fail(notFound()),
         ),
@@ -105,7 +103,10 @@ const handleParseJobPostingsFolderCommand: (
     );
   }).pipe(
     Effect.withSpan("parse-job-postings-folder-command"),
-    Effect.catchTags({ ...inputPathErrorReports, ...preferencesErrorReports }),
+    Effect.catchTags({
+      ...parseJobPostingsFolderPathErrorReports,
+      ...preferencesErrorReports,
+    }),
   );
 
 export default handleParseJobPostingsFolderCommand;

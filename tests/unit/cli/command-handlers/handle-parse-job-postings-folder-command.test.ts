@@ -20,7 +20,8 @@ const outputFolder = FilePath.make("./job-postings");
 const preferencesFile = FilePath.make("./preferences.json");
 const jobPostingsCsv = FilePath.make("./job-postings.csv");
 
-type Kind = "File" | "Directory";
+/** The kind of entry at a path; `Unreadable` fails its stat with `PermissionDenied` */
+type Kind = "File" | "Directory" | "Unreadable";
 
 /** The paths of a run whose inputs are all valid, with their kinds */
 const validPaths: Record<string, Kind> = {
@@ -30,11 +31,23 @@ const validPaths: Record<string, Kind> = {
 };
 
 /** Fails a write as a defect, so a test fails if the handler writes anything */
-const noWrites = () => Effect.die("the handler must not write");
+const noWrites = () => Effect.die(new Error("the handler must not write"));
+
+/** Fails a stat with a system error of the given tag */
+const statFailure = (tag: "NotFound" | "PermissionDenied", path: string) =>
+  Effect.fail(
+    PlatformError.systemError({
+      _tag: tag,
+      module: "FileSystem",
+      method: "stat",
+      pathOrDescriptor: path,
+    }),
+  );
 
 /**
  * Provides a test console and a file system in which only the given paths
- * exist, with the given kinds, and which dies on any write, so the handler
+ * exist, with the given kinds (an `Unreadable` path fails its stat with a
+ * `PermissionDenied` system error), and which dies on any write, so the handler
  * is proven to create, write or remove nothing. Reading the Preferences file
  * returns the given contents, or fails with a `NotFound` system error when
  * they are `null`.
@@ -58,17 +71,12 @@ const provideTestDoubles = (
                 }),
               ),
         stat: (path) =>
-          path in paths
-            ? // a test double needs only the type of the stat result
-              Effect.succeed({ type: paths[path] } as FileSystem.File.Info)
-            : Effect.fail(
-                PlatformError.systemError({
-                  _tag: "NotFound",
-                  module: "FileSystem",
-                  method: "stat",
-                  pathOrDescriptor: path,
-                }),
-              ),
+          !(path in paths)
+            ? statFailure("NotFound", path)
+            : paths[path] === "Unreadable"
+              ? statFailure("PermissionDenied", path)
+              : // a test double needs only the type of the stat result
+                Effect.succeed({ type: paths[path] } as FileSystem.File.Info),
         makeDirectory: noWrites,
         writeFile: noWrites,
         writeFileString: noWrites,
@@ -100,11 +108,11 @@ const preferencesViolations =
 const notImplemented =
   "⚠️ The parse-job-postings-folder Helper is not implemented yet, so it parsed nothing and wrote no file.";
 
-const emailsFolderNotFound = `❌ Emails folder [${emailsFolder}] does not exist or is not a folder. Pass the folder the gmail Helper saved the Job posting emails into.`;
+const emailsFolderNotFound = `❌ Emails folder [${emailsFolder}] is not an existing folder, or cannot be read. Pass the folder the gmail Helper saved the Job posting emails into.`;
 
-const outputFolderNotFound = `❌ Output folder [${outputFolder}] does not exist or is not a folder. Create the folder first; the Helper never creates it.`;
+const outputFolderNotFound = `❌ Output folder [${outputFolder}] is not an existing folder, or cannot be read. Create the folder first; the Helper never creates it.`;
 
-const jobPostingsCsvNotFound = `❌ Job postings CSV [${jobPostingsCsv}] does not exist or is not a file. Save the Job postings CSV printed by job-postings and pass its path.`;
+const jobPostingsCsvNotFound = `❌ Job postings CSV [${jobPostingsCsv}] is not an existing file, or cannot be read. Save the Job postings CSV printed by job-postings and pass its path.`;
 
 describe("handleParseJobPostingsFolderCommand", () => {
   it.effect(
@@ -154,6 +162,23 @@ describe("handleParseJobPostingsFolderCommand", () => {
       Effect.gen(function* () {
         const failure = yield* run().pipe(
           provideTestDoubles({ ...validPaths, [emailsFolder]: "File" }),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(EmailsFolderNotFoundError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(62);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          emailsFolderNotFound,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with EmailsFolderNotFoundError when the Emails folder cannot be read",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run().pipe(
+          provideTestDoubles({ ...validPaths, [emailsFolder]: "Unreadable" }),
           Effect.flip,
         );
 

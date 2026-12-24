@@ -2,7 +2,7 @@ import { Runtime, Schema } from "effect";
 import FilePath from "../helpers/file-path.js";
 
 /**
- * Raised when the Job postings CSV does not exist, or its path names something other than a file
+ * Raised when the Job postings CSV does not exist, cannot be read, or its path names something other than a file
  */
 class JobPostingsCsvNotFoundError extends Schema.TaggedError<JobPostingsCsvNotFoundError>()(
   "JobPostingsCsvNotFoundError",
