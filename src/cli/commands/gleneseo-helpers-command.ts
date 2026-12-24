@@ -6,6 +6,7 @@ import handleGmailCommand from "../command-handlers/handle-gmail-command.js";
 import handleGmailLabelCommand from "../command-handlers/handle-gmail-label-command.js";
 import handleJobPostingsCommand from "../command-handlers/handle-job-postings-command.js";
 import handleParseJobPostingEmailCommand from "../command-handlers/handle-parse-job-posting-email-command.js";
+import handleParseJobPostingsFolderCommand from "../command-handlers/handle-parse-job-postings-folder-command.js";
 import handleValidateJobPostingsCommand from "../command-handlers/handle-validate-job-postings-command.js";
 import handleValidatePreferencesCommand from "../command-handlers/handle-validate-preferences-command.js";
 import printBanner from "../print-banner.js";
@@ -14,6 +15,7 @@ import gmailCommand from "./gmail-command.js";
 import gmailLabelCommand from "./gmail-label-command.js";
 import jobPostingsCommand from "./job-postings-command.js";
 import parseJobPostingEmailCommand from "./parse-job-posting-email-command.js";
+import parseJobPostingsFolderCommand from "./parse-job-postings-folder-command.js";
 import validateJobPostingsCommand from "./validate-job-postings-command.js";
 import validatePreferencesCommand from "./validate-preferences-command.js";
 import packageJson from "../../../package.json" with { type: "json" };
@@ -26,6 +28,7 @@ type HandlerEffect =
   | ReturnType<typeof handleGmailAuthorizeCommand>
   | ReturnType<typeof handleGmailLabelCommand>
   | ReturnType<typeof handleParseJobPostingEmailCommand>
+  | ReturnType<typeof handleParseJobPostingsFolderCommand>
   | ReturnType<typeof handleValidatePreferencesCommand>
   | ReturnType<typeof handleValidateJobPostingsCommand>;
 
@@ -59,6 +62,7 @@ const gleneseoHelpersCommand = Command.make("gleneseo-helpers", {}, () =>
     gmailLabelCommand,
     jobPostingsCommand,
     parseJobPostingEmailCommand,
+    parseJobPostingsFolderCommand,
     validatePreferencesCommand,
     validateJobPostingsCommand,
     helpCommand,

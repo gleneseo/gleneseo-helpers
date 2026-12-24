@@ -4,16 +4,17 @@
 
 A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-helpers --help` to list them.
 
-| Subcommand                | Description                                                                              |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| `job-postings`            | Downloads a Google Sheet of job postings and prints it to standard out as CSV            |
-| `gmail`                   | Downloads inbox emails into SQLite and prints them to standard out as a table            |
-| `gmail-authorize`         | Opens the browser consent page and saves the OAuth token that `gmail` uses               |
-| `gmail-label`             | Adds an existing Label to a message                                                      |
-| `parse-job-posting-email` | Parses one Job posting email and prints its Parsed postings to standard out as JSON      |
-| `validate-preferences`    | Checks that the Preferences file at the given path is valid JSON that follows its rules  |
-| `validate-job-postings`   | Checks that the Job postings file at the given path is an array of valid Parsed postings |
-| `help`                    | Shows the application help                                                               |
+| Subcommand                  | Description                                                                                     |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `job-postings`              | Downloads a Google Sheet of job postings and prints it to standard out as CSV                   |
+| `gmail`                     | Downloads inbox emails into SQLite and prints them to standard out as a table                   |
+| `gmail-authorize`           | Opens the browser consent page and saves the OAuth token that `gmail` uses                      |
+| `gmail-label`               | Adds an existing Label to a message                                                             |
+| `parse-job-posting-email`   | Parses one Job posting email and prints its Parsed postings to standard out as JSON             |
+| `parse-job-postings-folder` | Placeholder that will parse every Job posting email in an Emails folder into Job postings files |
+| `validate-preferences`      | Checks that the Preferences file at the given path is valid JSON that follows its rules         |
+| `validate-job-postings`     | Checks that the Job postings file at the given path is an array of valid Parsed postings        |
+| `help`                      | Shows the application help                                                                      |
 
 ## Requirements
 
@@ -327,6 +328,24 @@ Each Parsed posting has these keys, always in this order. Non-ASCII text such as
 ```
 
 An email from a known sender with no postings prints `[]` and exits `0`, with a status message saying so. A Built In email can lose a posting card to markup the parser doesn't expect, so the Helper also counts its Job links separately from the parsing: `<a>` tags whose link contains `builtin.com/job/`, ignoring case, with the slashes written plainly or URL-encoded inside a click tracker, even more than once (`%2F`, `%252F`). This match is looser than the parser's, so a link the parser misses is counted too. When there are more Job links than Parsed postings, it still prints the Parsed postings and exits `0`, but its status message is a warning with both counts, such as `⚠️ Found 0 Parsed postings in email file [path], but it has 1 Job link. Some postings may have been dropped; report it as a bug.` Emails from other senders aren't checked, and `--quiet` hides the warning like any other status message. When the Helper can't produce a valid result it writes an error message, prints nothing to standard out and exits with its own code (see [Exit codes](#exit-codes)): `PreferencesFileReadError`, `PreferencesFileParseError` or `PreferencesViolationsError` for the Preferences file, with the same messages as `validate-preferences`; `EmailFileReadError` or `JobPostingsCsvReadError` for a file that can't be read; `JobPostingsCsvParseError` for a Job postings CSV that is malformed CSV, such as one with an unterminated quote; `MissingCompanyColumnError` for a Job postings CSV that is empty or has no header cell exactly `Company`; `DuplicateCompanyColumnsError` for one with more than one; `UnsupportedEmailFileTypeError` for an email file that isn't `.txt` or `.html`, checked before the file is read; `UnknownSenderError` for a sender no parser handles; `MissingEmailHeaderError` for a `.txt` email with Parsed postings but no `Subject` or `Received` header; and `ParsedPostingSchemaError` when a Parsed posting fails the Parsed posting schema, which mirrors job-tracking's job postings schema, followed by its first ten violations.
+
+### `parse-job-postings-folder`
+
+A placeholder for a Helper that will parse every Job posting email in an Emails folder (the `.txt` and `.html` files saved by `gmail`) into Job postings files, one per Job posting email, in the output folder. For now it fixes the Helper's options only: it writes one status message saying it is not implemented yet to standard error, prints nothing to standard out, reads and writes no file, and exits `0`. It doesn't check the paths yet.
+
+```sh
+npm start -- parse-job-postings-folder --emails-folder ./emails --output-folder ./job-postings --preferences-file ./preferences.json --job-postings-csv ./job-postings.csv
+```
+
+The four paths are required named flags.
+
+| Flag                 | Description                                                                                 | Default |
+| -------------------- | ------------------------------------------------------------------------------------------- | ------- |
+| `--emails-folder`    | The path to the Emails folder, which holds the Job posting emails saved by the gmail Helper | —       |
+| `--output-folder`    | The path to an existing folder to write one Job postings file per Job posting email into    | —       |
+| `--preferences-file` | The path to the Preferences file                                                            | —       |
+| `--job-postings-csv` | The path to the Job postings CSV, as printed by `job-postings`                              | —       |
+| `--quiet`, `-q`      | Suppress the banner and status messages                                                     | `false` |
 
 ### Running the compiled CLI
 
