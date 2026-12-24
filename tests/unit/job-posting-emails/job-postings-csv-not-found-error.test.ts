@@ -14,7 +14,7 @@ describe("JobPostingsCsvNotFoundError", () => {
   it("should expose a distinct exit code and skip the default error log", () => {
     const error = make();
 
-    expect(Runtime.getErrorExitCode(error)).toBe(64);
+    expect(Runtime.getErrorExitCode(error)).toBe(102);
     expect(error[Runtime.errorReported]).toBe(false);
   });
 

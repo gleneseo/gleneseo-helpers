@@ -148,7 +148,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         );
 
         expect(failure).toBeInstanceOf(EmailsFolderNotFoundError);
-        expect(Runtime.getErrorExitCode(failure)).toBe(62);
+        expect(Runtime.getErrorExitCode(failure)).toBe(100);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           emailsFolderNotFound,
@@ -166,7 +166,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         );
 
         expect(failure).toBeInstanceOf(EmailsFolderNotFoundError);
-        expect(Runtime.getErrorExitCode(failure)).toBe(62);
+        expect(Runtime.getErrorExitCode(failure)).toBe(100);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           emailsFolderNotFound,
         ]);
@@ -183,7 +183,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         );
 
         expect(failure).toBeInstanceOf(EmailsFolderNotFoundError);
-        expect(Runtime.getErrorExitCode(failure)).toBe(62);
+        expect(Runtime.getErrorExitCode(failure)).toBe(100);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           emailsFolderNotFound,
         ]);
@@ -203,7 +203,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         );
 
         expect(failure).toBeInstanceOf(OutputFolderNotFoundError);
-        expect(Runtime.getErrorExitCode(failure)).toBe(63);
+        expect(Runtime.getErrorExitCode(failure)).toBe(101);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           outputFolderNotFound,
@@ -221,7 +221,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         );
 
         expect(failure).toBeInstanceOf(OutputFolderNotFoundError);
-        expect(Runtime.getErrorExitCode(failure)).toBe(63);
+        expect(Runtime.getErrorExitCode(failure)).toBe(101);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           outputFolderNotFound,
         ]);
@@ -241,7 +241,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         );
 
         expect(failure).toBeInstanceOf(JobPostingsCsvNotFoundError);
-        expect(Runtime.getErrorExitCode(failure)).toBe(64);
+        expect(Runtime.getErrorExitCode(failure)).toBe(102);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           jobPostingsCsvNotFound,
@@ -259,7 +259,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         );
 
         expect(failure).toBeInstanceOf(JobPostingsCsvNotFoundError);
-        expect(Runtime.getErrorExitCode(failure)).toBe(64);
+        expect(Runtime.getErrorExitCode(failure)).toBe(102);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           jobPostingsCsvNotFound,
         ]);

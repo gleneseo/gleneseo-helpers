@@ -442,9 +442,6 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `59`      | `GmailLabelListError`           | Listing the Gmail labels to find the Label failed.                                          |
 | `60`      | `EmailStoreError`               | Reading or writing the SQLite email database failed.                                        |
 | `61`      | `EmailFilesWriteError`          | Writing the email files failed.                                                             |
-| `62`      | `EmailsFolderNotFoundError`     | The Emails folder is not an existing folder, or cannot be read.                             |
-| `63`      | `OutputFolderNotFoundError`     | The output folder is not an existing folder, or cannot be read; it is never created.        |
-| `64`      | `JobPostingsCsvNotFoundError`   | The Job postings CSV is not an existing file, or cannot be read.                            |
 | `70`      | `PreferencesFileReadError`      | The Preferences file does not exist or could not be read.                                   |
 | `71`      | `PreferencesFileParseError`     | The Preferences file does not contain valid JSON.                                           |
 | `72`      | `PreferencesViolationsError`    | The Preferences file breaks one or more Preferences rules.                                  |
@@ -460,6 +457,9 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `90`      | `JobPostingsFileReadError`      | The Job postings file does not exist or could not be read.                                  |
 | `91`      | `JobPostingsFileParseError`     | The Job postings file does not contain valid JSON.                                          |
 | `92`      | `JobPostingsViolationsError`    | The Job postings file breaks the Parsed posting schema.                                     |
+| `100`     | `EmailsFolderNotFoundError`     | The Emails folder is not an existing folder, or cannot be read.                             |
+| `101`     | `OutputFolderNotFoundError`     | The output folder is not an existing folder, or cannot be read; it is never created.        |
+| `102`     | `JobPostingsCsvNotFoundError`   | The Job postings CSV is not an existing file, or cannot be read.                            |
 | `130`     | —                               | Interrupted (e.g. `Ctrl+C`).                                                                |
 
 A request that exceeds `--timeout` fails with the same error and exit code its underlying call would otherwise use (e.g. a folder search that times out is a `FolderSearchError`, exit `10`, and a Gmail message fetch that times out is a `GmailFetchError`, exit `52`) — timing out doesn't introduce a separate code. The same holds for the `gmail-authorize` consent wait bounded by its `--timeout`, which fails with `GmailAuthError`, exit `50`.
