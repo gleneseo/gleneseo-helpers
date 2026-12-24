@@ -9,6 +9,7 @@ import {
   Path,
 } from "effect";
 import FilePath from "../helpers/file-path.js";
+import pathIsKind from "../helpers/path-is-kind.js";
 
 /**
  * A located config file: where it is, how that location was determined, and
@@ -92,12 +93,6 @@ class WellKnownFileLocator extends Context.Service<
           return FilePath.make(path.join(home, "gleneseo-helpers", fileName));
         });
 
-        const isRegularFile = (filePath: typeof FilePath.Type) =>
-          fileSystem.stat(filePath).pipe(
-            Effect.map((info) => info.type === "File"),
-            Effect.orElseSucceed(() => false),
-          );
-
         const locate = Effect.fn("well-known-file-locator.locate")(function* (
           explicitPath: Option.Option<typeof FilePath.Type>,
           directory: WellKnownDirectory,
@@ -110,7 +105,10 @@ class WellKnownFileLocator extends Context.Service<
                 source: "well-known location" as const,
               };
 
-          return { ...located, exists: yield* isRegularFile(located.path) };
+          const exists = yield* pathIsKind(located.path, "File").pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+          );
+          return { ...located, exists };
         });
 
         return { locate };

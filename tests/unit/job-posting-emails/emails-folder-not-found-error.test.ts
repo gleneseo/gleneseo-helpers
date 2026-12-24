@@ -14,7 +14,7 @@ describe("EmailsFolderNotFoundError", () => {
   it("should expose a distinct exit code and skip the default error log", () => {
     const error = make();
 
-    expect(Runtime.getErrorExitCode(error)).toBe(62);
+    expect(Runtime.getErrorExitCode(error)).toBe(100);
     expect(error[Runtime.errorReported]).toBe(false);
   });
 

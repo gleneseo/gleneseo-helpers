@@ -1,11 +1,17 @@
 import { Effect, FileSystem } from "effect";
 import printBanner from "../print-banner.js";
-import inputPathErrorReports from "./helpers/input-path-error-reports.js";
 import makeLogStatus from "./helpers/make-log-status.js";
+import parseJobPostingsFolderPathErrorReports from "./helpers/parse-job-postings-folder-path-error-reports.js";
+import preferencesErrorReports from "./helpers/preferences-error-reports.js";
 import FilePath from "../../helpers/file-path.js";
+import pathIsKind from "../../helpers/path-is-kind.js";
 import EmailsFolderNotFoundError from "../../job-posting-emails/emails-folder-not-found-error.js";
 import JobPostingsCsvNotFoundError from "../../job-posting-emails/job-postings-csv-not-found-error.js";
 import OutputFolderNotFoundError from "../../job-posting-emails/output-folder-not-found-error.js";
+import loadPreferences from "../../preferences/load-preferences.js";
+import PreferencesFileParseError from "../../preferences/preferences-file-parse-error.js";
+import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
+import PreferencesViolationsError from "../../preferences/preferences-violations-error.js";
 
 /**
  * The domain errors that can end a
@@ -16,22 +22,27 @@ import OutputFolderNotFoundError from "../../job-posting-emails/output-folder-no
 type ParseJobPostingsFolderError =
   | EmailsFolderNotFoundError
   | OutputFolderNotFoundError
-  | JobPostingsCsvNotFoundError;
+  | JobPostingsCsvNotFoundError
+  | PreferencesFileReadError
+  | PreferencesFileParseError
+  | PreferencesViolationsError;
 
 /**
  * Will parse every Job posting email in the Emails folder into a Job postings
  * file in the output folder. For now it is a placeholder. It first checks, in
  * this order and stopping at the first failure, that the Emails folder and the
- * output folder are existing folders and that the Job postings CSV is an
- * existing file, logging a human-readable message for the one that is not.
- * Then it prints a status message saying it is not implemented yet, writes
+ * output folder are existing folders, that the Job postings CSV is an existing
+ * file and that the Preferences file is valid JSON that follows every
+ * Preferences rule, logging a human-readable message for the first check that
+ * fails. Then it prints a status message saying it is not implemented yet, writes
  * nothing to standard out and writes no file.
  *
  * @param emailsFolder - Path to the Emails folder, which must be an existing
  * folder
  * @param outputFolder - Path to the folder that will hold the Job postings
  * files, which must be an existing folder and is never created
- * @param preferencesFile - Path to the Preferences file, not read yet
+ * @param preferencesFile - Path to the Preferences file, which is loaded and
+ * checked against every Preferences rule last
  * @param jobPostingsCsv - Path to the Job postings CSV, which must be an
  * existing file; it is not read yet
  * @param quiet - When true, suppresses the banner and the status message;
@@ -49,12 +60,11 @@ const handleParseJobPostingsFolderCommand: (
 ) => Effect.Effect<void, ParseJobPostingsFolderError, FileSystem.FileSystem> = (
   emailsFolder,
   outputFolder,
-  _preferencesFile,
+  preferencesFile,
   jobPostingsCsv,
   quiet,
 ) =>
   Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
     const logStatus = makeLogStatus(quiet);
 
     const requireKind = (
@@ -62,9 +72,7 @@ const handleParseJobPostingsFolderCommand: (
       kind: FileSystem.File.Type,
       notFound: () => ParseJobPostingsFolderError,
     ) =>
-      fileSystem.stat(path).pipe(
-        Effect.map((info) => info.type === kind),
-        Effect.orElseSucceed(() => false),
+      pathIsKind(path, kind).pipe(
         Effect.flatMap((found) =>
           found ? Effect.void : Effect.fail(notFound()),
         ),
@@ -88,12 +96,17 @@ const handleParseJobPostingsFolderCommand: (
       () => new JobPostingsCsvNotFoundError({ path: jobPostingsCsv }),
     );
 
+    yield* loadPreferences(preferencesFile);
+
     yield* logStatus(
       "⚠️ The parse-job-postings-folder Helper is not implemented yet, so it parsed nothing and wrote no file.",
     );
   }).pipe(
     Effect.withSpan("parse-job-postings-folder-command"),
-    Effect.catchTags(inputPathErrorReports),
+    Effect.catchTags({
+      ...parseJobPostingsFolderPathErrorReports,
+      ...preferencesErrorReports,
+    }),
   );
 
 export default handleParseJobPostingsFolderCommand;
