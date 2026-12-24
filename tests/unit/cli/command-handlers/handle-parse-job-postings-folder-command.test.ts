@@ -6,6 +6,14 @@ import FilePath from "../../../../src/helpers/file-path.js";
 import EmailsFolderNotFoundError from "../../../../src/job-posting-emails/emails-folder-not-found-error.js";
 import JobPostingsCsvNotFoundError from "../../../../src/job-posting-emails/job-postings-csv-not-found-error.js";
 import OutputFolderNotFoundError from "../../../../src/job-posting-emails/output-folder-not-found-error.js";
+import PreferencesFileParseError from "../../../../src/preferences/preferences-file-parse-error.js";
+import PreferencesFileReadError from "../../../../src/preferences/preferences-file-read-error.js";
+import PreferencesViolationsError from "../../../../src/preferences/preferences-violations-error.js";
+import {
+  invalidPreferencesContents,
+  invalidPreferencesErrorLines,
+  validPreferencesContents,
+} from "../../../support/preferences-fixtures.js";
 
 const emailsFolder = FilePath.make("./emails");
 const outputFolder = FilePath.make("./job-postings");
@@ -27,12 +35,28 @@ const noWrites = () => Effect.die("the handler must not write");
 /**
  * Provides a test console and a file system in which only the given paths
  * exist, with the given kinds, and which dies on any write, so the handler
- * is proven to create, write or remove nothing
+ * is proven to create, write or remove nothing. Reading the Preferences file
+ * returns the given contents, or fails with a `NotFound` system error when
+ * they are `null`.
  */
-const provideTestDoubles = (paths: Record<string, Kind> = validPaths) =>
+const provideTestDoubles = (
+  paths: Record<string, Kind> = validPaths,
+  preferencesContents: string | null = validPreferencesContents,
+) =>
   Effect.provide(
     Layer.mergeAll(
       FileSystem.layerNoop({
+        readFileString: (path) =>
+          path === preferencesFile && preferencesContents !== null
+            ? Effect.succeed(preferencesContents)
+            : Effect.fail(
+                PlatformError.systemError({
+                  _tag: "NotFound",
+                  module: "FileSystem",
+                  method: "readFileString",
+                  pathOrDescriptor: path,
+                }),
+              ),
         stat: (path) =>
           path in paths
             ? // a test double needs only the type of the stat result
@@ -64,6 +88,14 @@ const run = (quiet = false) =>
     jobPostingsCsv,
     quiet,
   );
+
+const preferencesFileUnreadable = `❌ Could not read Preferences file [${preferencesFile}]. Make sure the file exists and is readable.`;
+
+const preferencesFileNotJson = `❌ Preferences file [${preferencesFile}] is not valid JSON. Fix the JSON and try again.`;
+
+/** The error message, then one line per violation, written to standard error at once */
+const preferencesViolations =
+  invalidPreferencesErrorLines(preferencesFile).join("\n");
 
 const notImplemented =
   "⚠️ The parse-job-postings-folder Helper is not implemented yet, so it parsed nothing and wrote no file.";
@@ -251,5 +283,111 @@ describe("handleParseJobPostingsFolderCommand", () => {
         jobPostingsCsvNotFound,
       ]);
     }),
+  );
+
+  it.effect(
+    "should fail with PreferencesFileReadError when the Preferences file cannot be read",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run().pipe(
+          provideTestDoubles(validPaths, null),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(PreferencesFileReadError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(70);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          preferencesFileUnreadable,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with PreferencesFileParseError when the Preferences file is not valid JSON",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run().pipe(
+          provideTestDoubles(validPaths, "not json{"),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(PreferencesFileParseError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(71);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          preferencesFileNotJson,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with PreferencesViolationsError and list every violation when the Preferences file breaks the rules",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run().pipe(
+          provideTestDoubles(validPaths, invalidPreferencesContents),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(PreferencesViolationsError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(72);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          preferencesViolations,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with JobPostingsCsvNotFoundError when both the Job postings CSV and the Preferences file are bad",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run().pipe(
+          provideTestDoubles(
+            { ...validPaths, [jobPostingsCsv]: "Directory" },
+            invalidPreferencesContents,
+          ),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(JobPostingsCsvNotFoundError);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          jobPostingsCsvNotFound,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with EmailsFolderNotFoundError when every path is missing and the Preferences file cannot be read",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run().pipe(
+          provideTestDoubles({}, null),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(EmailsFolderNotFoundError);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          emailsFolderNotFound,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should still list every violation when quiet is set and the Preferences file breaks the rules",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run(true).pipe(
+          provideTestDoubles(validPaths, invalidPreferencesContents),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(PreferencesViolationsError);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          preferencesViolations,
+        ]);
+      }),
   );
 });

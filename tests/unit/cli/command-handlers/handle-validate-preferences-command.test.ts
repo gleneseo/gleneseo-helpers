@@ -6,31 +6,16 @@ import PreferencesFileReadError from "../../../../src/preferences/preferences-fi
 import PreferencesFileParseError from "../../../../src/preferences/preferences-file-parse-error.js";
 import PreferencesViolationsError from "../../../../src/preferences/preferences-violations-error.js";
 import FilePath from "../../../../src/helpers/file-path.js";
-import example from "../../../../preferences.example.json" with { type: "json" };
+import {
+  invalidPreferencesContents as invalidContents,
+  invalidPreferencesErrorLines,
+  validPreferencesContents as validContents,
+} from "../../../support/preferences-fixtures.js";
 
 const path = FilePath.make("./preferences.json");
 
-/** A Preferences file that follows every rule */
-const validContents = JSON.stringify(example);
-
-/**
- * Valid JSON that breaks three rules: a missing key, an out-of-range value
- * and a repeat
- */
-const invalidContents = JSON.stringify({
-  ...example,
-  resume: undefined,
-  matchPercentages: { medium: 0, high: 80 },
-  blacklist: ["Acme", "ACME"],
-});
-
 /** The error message, then one line per violation, written to standard error at once */
-const violationErrorLines = [
-  `❌ Preferences file [${path}] breaks the Preferences rules. Fix each value listed below and try again.`,
-  `${path}: blacklist/1 Repeats blacklist/0 ("Acme"), ignoring case`,
-  `${path}: matchPercentages/medium Expected a value between 1 and 100`,
-  `${path}: resume Missing key`,
-];
+const violationErrorLines = invalidPreferencesErrorLines(path);
 
 /**
  * Provides a file system whose `readFileString` returns the given contents,
