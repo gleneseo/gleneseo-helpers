@@ -43,6 +43,9 @@ Before renaming a function or changing its signature, use `findReferences` to fi
 
 Use Grep/Glob only for text and pattern searches (comments, strings, config values), where LSP doesn't help.
 
+If you suspect the server is still loading (e.g. `workspaceSymbol` finds nothing for a symbol you know exists), wait 5 seconds and retry.
+After three retries, fall back to text search and say so.
+
 After writing or editing code, check LSP diagnostics before moving on.
 Fix any type errors or missing imports immediately.
 
