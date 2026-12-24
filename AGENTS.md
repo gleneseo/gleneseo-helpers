@@ -30,6 +30,11 @@ It uses the repo's own TypeScript, so a global `typescript` isn't needed. Start 
 Its diagnostics cover only the file just edited; the typecheck hook in `.claude/settings.json` catches errors in other files.
 Open files keep the content of Claude's last Edit/Write, so after a shell change (`git checkout`, `git switch`, `sed`) its hovers and diagnostics can be stale: trust `npm run typecheck`, or edit the file with the Edit tool to resync it.
 
+Use the LSP tool first for definitions, references ("where is this symbol used?") and type info: find the symbol by name with `workspaceSymbol`, then `goToDefinition`, `findReferences` or `hover` at its position.
+`findReferences` covers one binding, so run it on each; `workspaceSymbol` can miss parameters.
+If you suspect the server is still loading (e.g. `workspaceSymbol` finds nothing for a symbol you know exists), wait a few seconds and retry; after three retries, fall back to text search and say so.
+Use text search for strings, comments and Markdown, to catch bindings LSP missed, and where the LSP tool is inactive (cloud sessions).
+
 ## Project Structure
 
 | Path                                                     | Purpose                                                                                                                                                                                                                                                        |
