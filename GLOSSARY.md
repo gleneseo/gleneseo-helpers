@@ -21,7 +21,7 @@ A line a Helper writes to say what it is doing or has done, which `--quiet` supp
 _Avoid_: Progress message, status line
 
 **Error message**:
-The `❌` line a Helper writes to standard error when it stops because of a failure, saying what went wrong and what to do about it. `--quiet` never suppresses it. It is neither a Status message nor data a Helper produces.
+The `❌` line a Helper writes to standard error when it stops because of a failure, or when it carries on without one of its inputs, such as an email it can't parse, saying what went wrong and what to do about it. `--quiet` never suppresses it. It is neither a Status message nor data a Helper produces.
 _Avoid_: Error report, error log
 
 **Banner**:
@@ -47,11 +47,11 @@ The JSON credentials file that lets the `job-postings` Helper act as a Google Cl
 _Avoid_: Credentials, API key
 
 **Job postings file**:
-A JSON file holding an array of Parsed postings, such as the one job-tracking merges from many Job posting emails. The `validate-job-postings` Helper checks it against the Parsed posting schema. It is not the Job Postings sheet, and the `job-postings` Helper neither reads nor writes it.
+A JSON file holding an array of Parsed postings, such as the one job-tracking merges from many Job posting emails. The `parse-job-postings-folder` Helper writes one per Job posting email, and the `validate-job-postings` Helper checks it against the Parsed posting schema. It is not the Job Postings sheet, and the `job-postings` Helper neither reads nor writes it.
 _Avoid_: Job Postings sheet (that is the Google Sheet), postings JSON, Job postings CSV (that is the CSV of the Job Postings sheet)
 
 **Job postings CSV**:
-The CSV that the `job-postings` Helper prints from one Tab of the Job Postings sheet, its header row first. Its `Company` column holds each row's company, which the `parse-job-posting-email` Helper reads to tell which Parsed postings are Blacklisted. It is not the Job postings file.
+The CSV that the `job-postings` Helper prints from one Tab of the Job Postings sheet, its header row first. Its `Company` column holds each row's company, which the `parse-job-posting-email` and `parse-job-postings-folder` Helpers read to tell which Parsed postings are Blacklisted. It is not the Job postings file.
 _Avoid_: Tracker file, company names file, sheet export
 
 ### Gmail
@@ -95,11 +95,11 @@ The folder of Job posting emails that the `gmail` Helper saved and that the `par
 _Avoid_: Inbox (that is the Gmail mailbox), Email database (that is the SQLite file)
 
 **Parsed posting**:
-One posting that the `parse-job-posting-email` Helper takes from a Job posting email. It is not a row of the Job Postings sheet.
+One posting that the `parse-job-posting-email` or `parse-job-postings-folder` Helper takes from a Job posting email. It is not a row of the Job Postings sheet.
 _Avoid_: Job posting, job, listing
 
 **Job link**:
-A link in a Built In Job posting email to a posting on Built In, written as `builtin.com/job/` in any case, plainly or URL-encoded (even more than once) inside a click tracker. The `parse-job-posting-email` Helper counts them separately from the Parsed postings, so it can warn when it drops a posting.
+A link in a Built In Job posting email to a posting on Built In, written as `builtin.com/job/` in any case, plainly or URL-encoded (even more than once) inside a click tracker. The `parse-job-posting-email` and `parse-job-postings-folder` Helpers count them separately from the Parsed postings, so they can warn when they drop a posting.
 _Avoid_: Job URL
 
 **Blacklisted**:
@@ -109,7 +109,7 @@ _Avoid_: Blocked, excluded
 ### Preferences
 
 **Preferences file**:
-The JSON file that holds the user's job-search preferences, which the `validate-preferences` Helper checks and the `parse-job-posting-email` Helper reads. Its path is always given explicitly, so it has no Well-known location.
+The JSON file that holds the user's job-search preferences, which the `validate-preferences` Helper checks and the `parse-job-posting-email` and `parse-job-postings-folder` Helpers read. Its path is always given explicitly, so it has no Well-known location.
 _Avoid_: Config file, settings file, prefs
 
 **Preferences violation**:
