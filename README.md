@@ -331,7 +331,7 @@ An email from a known sender with no postings prints `[]` and exits `0`, with a 
 
 ### `parse-job-postings-folder`
 
-A placeholder for a Helper that will parse every Job posting email in an Emails folder (the `.txt` and `.html` files saved by `gmail`) into Job postings files, one per Job posting email, in the output folder. For now it fixes the Helper's options only: it writes one status message saying it is not implemented yet to standard error, prints nothing to standard out, reads and writes no file, and exits `0`. It doesn't check the paths yet.
+A placeholder for a Helper that will parse every Job posting email in an Emails folder (the `.txt` and `.html` files saved by `gmail`) into Job postings files, one per Job posting email, in the output folder. For now it only checks its paths, in this order, and stops at the first that fails: the Emails folder and the output folder must be existing folders, and the Job postings CSV must be an existing file. A path that is missing or of the wrong kind fails with its own error message and exit code (see [Exit codes](#exit-codes)): `EmailsFolderNotFoundError`, `OutputFolderNotFoundError` or `JobPostingsCsvNotFoundError`. The Helper never creates the output folder. When all three paths are valid, it writes one status message saying it is not implemented yet to standard error, prints nothing to standard out, writes no file, and exits `0`. It doesn't check the Preferences file yet.
 
 ```sh
 npm start -- parse-job-postings-folder --emails-folder ./emails --output-folder ./job-postings --preferences-file ./preferences.json --job-postings-csv ./job-postings.csv
@@ -442,6 +442,9 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `59`      | `GmailLabelListError`           | Listing the Gmail labels to find the Label failed.                                          |
 | `60`      | `EmailStoreError`               | Reading or writing the SQLite email database failed.                                        |
 | `61`      | `EmailFilesWriteError`          | Writing the email files failed.                                                             |
+| `62`      | `EmailsFolderNotFoundError`     | The Emails folder does not exist or is not a folder.                                        |
+| `63`      | `OutputFolderNotFoundError`     | The output folder does not exist or is not a folder; it is never created.                   |
+| `64`      | `JobPostingsCsvNotFoundError`   | The Job postings CSV does not exist or is not a file.                                       |
 | `70`      | `PreferencesFileReadError`      | The Preferences file does not exist or could not be read.                                   |
 | `71`      | `PreferencesFileParseError`     | The Preferences file does not contain valid JSON.                                           |
 | `72`      | `PreferencesViolationsError`    | The Preferences file breaks one or more Preferences rules.                                  |
