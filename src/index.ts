@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { Effect, Layer } from "effect";
+import { DateTime, Effect, Layer } from "effect";
 import {
   NodeHttpClient,
   NodeRuntime,
@@ -56,6 +56,8 @@ Command.run(gleneseoHelpersCommand, { version: packageJson.version }).pipe(
       CredentialsFileResolver.layer,
       ObservabilityLayer,
       CliConfigLayer,
+      // Helpers that put a timestamp in file names use the local time
+      DateTime.layerCurrentZoneLocal,
     ).pipe(
       Layer.provideMerge(WellKnownFileLocator.layer),
       Layer.provideMerge(NodeServices.layer),

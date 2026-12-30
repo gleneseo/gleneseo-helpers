@@ -4,17 +4,17 @@
 
 A CLI of Gleneseo helper commands, each exposed as a subcommand. Run `gleneseo-helpers --help` to list them.
 
-| Subcommand                  | Description                                                                                     |
-| --------------------------- | ----------------------------------------------------------------------------------------------- |
-| `job-postings`              | Downloads a Google Sheet of job postings and prints it to standard out as CSV                   |
-| `gmail`                     | Downloads inbox emails into SQLite and prints them to standard out as a table                   |
-| `gmail-authorize`           | Opens the browser consent page and saves the OAuth token that `gmail` uses                      |
-| `gmail-label`               | Adds an existing Label to a message                                                             |
-| `parse-job-posting-email`   | Parses one Job posting email and prints its Parsed postings to standard out as JSON             |
-| `parse-job-postings-folder` | Placeholder that will parse every Job posting email in an Emails folder into Job postings files |
-| `validate-preferences`      | Checks that the Preferences file at the given path is valid JSON that follows its rules         |
-| `validate-job-postings`     | Checks that the Job postings file at the given path is an array of valid Parsed postings        |
-| `help`                      | Shows the application help                                                                      |
+| Subcommand                  | Description                                                                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `job-postings`              | Downloads a Google Sheet of job postings and prints it to standard out as CSV                 |
+| `gmail`                     | Downloads inbox emails into SQLite and prints them to standard out as a table                 |
+| `gmail-authorize`           | Opens the browser consent page and saves the OAuth token that `gmail` uses                    |
+| `gmail-label`               | Adds an existing Label to a message                                                           |
+| `parse-job-posting-email`   | Parses one Job posting email and prints its Parsed postings to standard out as JSON           |
+| `parse-job-postings-folder` | Parses every Job posting email in an Output directory's Emails folder into Job postings files |
+| `validate-preferences`      | Checks that the Preferences file at the given path is valid JSON that follows its rules       |
+| `validate-job-postings`     | Checks that the Job postings file at the given path is an array of valid Parsed postings      |
+| `help`                      | Shows the application help                                                                    |
 
 ## Requirements
 
@@ -331,7 +331,17 @@ An email from a known sender with no postings prints `[]` and exits `0`, with a 
 
 ### `parse-job-postings-folder`
 
-A placeholder for a Helper that will parse every Job posting email in the Emails folder of an Output directory (the `.txt` and `.html` files saved by `gmail`) into Job postings files in that Output directory. For now it only checks its inputs, in this order, and stops at the first that fails: the Output directory must be an existing folder, it must hold an `emails` folder (its Emails folder), the Job postings CSV must be an existing file, and the Preferences file must be valid JSON that follows every Preferences rule. A path that is missing, of the wrong kind or unreadable fails with its own error message and exit code (see [Exit codes](#exit-codes)): `OutputDirectoryNotFoundError`, `EmailsFolderNotFoundError` or `JobPostingsCsvNotFoundError`. The Preferences file is checked last and fails with `PreferencesFileReadError`, `PreferencesFileParseError` or `PreferencesViolationsError`, with the same messages as `validate-preferences`, listing every Preferences violation in one run. The Helper never creates the Output directory. When all inputs are valid, it writes one status message saying it is not implemented yet to standard error, prints nothing to standard out, writes no file, and exits `0`.
+Parses every Job posting email in the Emails folder of an Output directory (the `.txt` and `.html` files saved by `gmail`) and writes job-tracking's Job postings files into the Output directory's `json-output` folder, byte for byte as job-tracking's `parse_postings.py` writes them.
+
+It first checks its inputs, in this order, and stops at the first that fails: the Output directory must be an existing folder, it must hold an `emails` folder (its Emails folder), the Job postings CSV must be an existing file, and the Preferences file must be valid JSON that follows every Preferences rule. A path that is missing, of the wrong kind or unreadable fails with its own error message and exit code (see [Exit codes](#exit-codes)): `OutputDirectoryNotFoundError`, `EmailsFolderNotFoundError` or `JobPostingsCsvNotFoundError`. The Preferences file is checked last and fails with `PreferencesFileReadError`, `PreferencesFileParseError` or `PreferencesViolationsError`, with the same messages as `validate-preferences`, listing every Preferences violation in one run. The Job postings CSV is then read as `parse-job-posting-email` reads it, with the same errors.
+
+It then parses every regular file in the Emails folder, in order of their names by Unicode code point, exactly as `parse-job-posting-email` parses one email. Subfolders are ignored. For now an email that fails to parse stops the run with that email's error, as in `parse-job-posting-email`, and no file is written. The Parsed postings of all emails are combined in that order, and the Helper writes, all named with one local `YYYY-MM-DD-HH-MM-SS` timestamp:
+
+- `json-output/job-postings-<timestamp>.json`: every Parsed posting
+- `json-output/job-postings-<flag>-<timestamp>.json`: one Flag file for each of `lowSalary`, `hybrid`, `remote`, `inOffice`, `outOfState`, `inStateTooFar`, `ignoredTitle` and `blacklisted`, in that order, holding the Parsed postings with that Flag set
+- `json-output/job-postings-eligible-<timestamp>.json`: the Eligible file. A Parsed posting is Eligible when it is not Blacklisted, has no ignored title and no low salary, and is remote or else neither out of state nor in state too far.
+
+Every file keeps the combined order and is written even when empty, as `[]`. The JSON has a 2-space indent, non-ASCII characters as they are, a trailing newline and the keys in the order `parse-job-posting-email` prints. The Helper creates `json-output` only when it is missing, and never creates the Output directory. A folder or file it cannot write fails with `JobPostingsFileWriteError`. It prints nothing to standard out. Status messages on standard error report each email's count of Parsed postings and each file written with its count; `--quiet` hides them and the Banner, but never an Error message.
 
 ```sh
 npm start -- parse-job-postings-folder --output-directory ./output --preferences-file ./preferences.json --job-postings-csv ./job-postings.csv
@@ -456,6 +466,7 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `90`      | `JobPostingsFileReadError`      | The Job postings file does not exist or could not be read.                                  |
 | `91`      | `JobPostingsFileParseError`     | The Job postings file does not contain valid JSON.                                          |
 | `92`      | `JobPostingsViolationsError`    | The Job postings file breaks the Parsed posting schema.                                     |
+| `93`      | `JobPostingsFileWriteError`     | The `json-output` folder could not be created, or a Job postings file could not be written. |
 | `100`     | `EmailsFolderNotFoundError`     | The Output directory holds no `emails` folder (its Emails folder), or it cannot be read.    |
 | `101`     | `OutputDirectoryNotFoundError`  | The Output directory is not an existing folder, or cannot be read; it is never created.     |
 | `102`     | `JobPostingsCsvNotFoundError`   | The Job postings CSV is not an existing file, or cannot be read.                            |
