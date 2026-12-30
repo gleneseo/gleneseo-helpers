@@ -1,4 +1,4 @@
-import { Effect, FileSystem } from "effect";
+import { Effect, FileSystem, Path } from "effect";
 import printBanner from "../print-banner.js";
 import makeLogStatus from "./helpers/make-log-status.js";
 import parseJobPostingsFolderPathErrorReports from "./helpers/parse-job-postings-folder-path-error-reports.js";
@@ -7,7 +7,7 @@ import FilePath from "../../helpers/file-path.js";
 import pathIsKind from "../../helpers/path-is-kind.js";
 import EmailsFolderNotFoundError from "../../job-posting-emails/emails-folder-not-found-error.js";
 import JobPostingsCsvNotFoundError from "../../job-posting-emails/job-postings-csv-not-found-error.js";
-import OutputFolderNotFoundError from "../../job-posting-emails/output-folder-not-found-error.js";
+import OutputDirectoryNotFoundError from "../../job-posting-emails/output-directory-not-found-error.js";
 import loadPreferences from "../../preferences/load-preferences.js";
 import PreferencesFileParseError from "../../preferences/preferences-file-parse-error.js";
 import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
@@ -21,26 +21,25 @@ import PreferencesViolationsError from "../../preferences/preferences-violations
  */
 type ParseJobPostingsFolderError =
   | EmailsFolderNotFoundError
-  | OutputFolderNotFoundError
+  | OutputDirectoryNotFoundError
   | JobPostingsCsvNotFoundError
   | PreferencesFileReadError
   | PreferencesFileParseError
   | PreferencesViolationsError;
 
 /**
- * Will parse every Job posting email in the Emails folder into a Job postings
- * file in the output folder. For now it is a placeholder. It first checks, in
- * this order and stopping at the first failure, that the Emails folder and the
- * output folder are existing folders, that the Job postings CSV is an existing
- * file and that the Preferences file is valid JSON that follows every
- * Preferences rule, logging a human-readable message for the first check that
- * fails. Then it prints a status message saying it is not implemented yet, writes
- * nothing to standard out and writes no file.
+ * Will parse every Job posting email in the Emails folder of an Output
+ * directory into Job postings files. For now it is a placeholder. It first
+ * checks, in this order and stopping at the first failure, that the Output
+ * directory is an existing folder, that it holds an `emails` folder (its Emails
+ * folder), that the Job postings CSV is an existing file and that the
+ * Preferences file is valid JSON that follows every Preferences rule, logging a
+ * human-readable message for the first check that fails. Then it prints a
+ * status message saying it is not implemented yet, writes nothing to standard
+ * out and writes no file.
  *
- * @param emailsFolder - Path to the Emails folder, which must be an existing
- * folder
- * @param outputFolder - Path to the folder that will hold the Job postings
- * files, which must be an existing folder and is never created
+ * @param outputDirectory - Path to the Output directory, which must be an
+ * existing folder and is never created
  * @param preferencesFile - Path to the Preferences file, which is loaded and
  * checked against every Preferences rule last
  * @param jobPostingsCsv - Path to the Job postings CSV, which must be an
@@ -52,27 +51,26 @@ type ParseJobPostingsFolderError =
  * logging why
  */
 const handleParseJobPostingsFolderCommand: (
-  emailsFolder: typeof FilePath.Type,
-  outputFolder: typeof FilePath.Type,
+  outputDirectory: typeof FilePath.Type,
   preferencesFile: typeof FilePath.Type,
   jobPostingsCsv: typeof FilePath.Type,
   quiet: boolean,
-) => Effect.Effect<void, ParseJobPostingsFolderError, FileSystem.FileSystem> = (
-  emailsFolder,
-  outputFolder,
-  preferencesFile,
-  jobPostingsCsv,
-  quiet,
-) =>
+) => Effect.Effect<
+  void,
+  ParseJobPostingsFolderError,
+  FileSystem.FileSystem | Path.Path
+> = (outputDirectory, preferencesFile, jobPostingsCsv, quiet) =>
   Effect.gen(function* () {
     const logStatus = makeLogStatus(quiet);
+    const path = yield* Path.Path;
+    const emailsFolder = FilePath.make(path.join(outputDirectory, "emails"));
 
     const requireKind = (
-      path: typeof FilePath.Type,
+      target: typeof FilePath.Type,
       kind: FileSystem.File.Type,
       notFound: () => ParseJobPostingsFolderError,
     ) =>
-      pathIsKind(path, kind).pipe(
+      pathIsKind(target, kind).pipe(
         Effect.flatMap((found) =>
           found ? Effect.void : Effect.fail(notFound()),
         ),
@@ -81,14 +79,14 @@ const handleParseJobPostingsFolderCommand: (
     yield* printBanner(quiet);
 
     yield* requireKind(
+      outputDirectory,
+      "Directory",
+      () => new OutputDirectoryNotFoundError({ path: outputDirectory }),
+    );
+    yield* requireKind(
       emailsFolder,
       "Directory",
       () => new EmailsFolderNotFoundError({ path: emailsFolder }),
-    );
-    yield* requireKind(
-      outputFolder,
-      "Directory",
-      () => new OutputFolderNotFoundError({ path: outputFolder }),
     );
     yield* requireKind(
       jobPostingsCsv,

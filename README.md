@@ -331,21 +331,20 @@ An email from a known sender with no postings prints `[]` and exits `0`, with a 
 
 ### `parse-job-postings-folder`
 
-A placeholder for a Helper that will parse every Job posting email in an Emails folder (the `.txt` and `.html` files saved by `gmail`) into Job postings files, one per Job posting email, in the output folder. For now it only checks its inputs, in this order, and stops at the first that fails: the Emails folder and the output folder must be existing folders, the Job postings CSV must be an existing file, and the Preferences file must be valid JSON that follows every Preferences rule. A path that is missing, of the wrong kind or unreadable fails with its own error message and exit code (see [Exit codes](#exit-codes)): `EmailsFolderNotFoundError`, `OutputFolderNotFoundError` or `JobPostingsCsvNotFoundError`. The Preferences file is checked last and fails with `PreferencesFileReadError`, `PreferencesFileParseError` or `PreferencesViolationsError`, with the same messages as `validate-preferences`, listing every Preferences violation in one run. The Helper never creates the output folder. When all four inputs are valid, it writes one status message saying it is not implemented yet to standard error, prints nothing to standard out, writes no file, and exits `0`.
+A placeholder for a Helper that will parse every Job posting email in the Emails folder of an Output directory (the `.txt` and `.html` files saved by `gmail`) into Job postings files in that Output directory. For now it only checks its inputs, in this order, and stops at the first that fails: the Output directory must be an existing folder, it must hold an `emails` folder (its Emails folder), the Job postings CSV must be an existing file, and the Preferences file must be valid JSON that follows every Preferences rule. A path that is missing, of the wrong kind or unreadable fails with its own error message and exit code (see [Exit codes](#exit-codes)): `OutputDirectoryNotFoundError`, `EmailsFolderNotFoundError` or `JobPostingsCsvNotFoundError`. The Preferences file is checked last and fails with `PreferencesFileReadError`, `PreferencesFileParseError` or `PreferencesViolationsError`, with the same messages as `validate-preferences`, listing every Preferences violation in one run. The Helper never creates the Output directory. When all inputs are valid, it writes one status message saying it is not implemented yet to standard error, prints nothing to standard out, writes no file, and exits `0`.
 
 ```sh
-npm start -- parse-job-postings-folder --emails-folder ./emails --output-folder ./job-postings --preferences-file ./preferences.json --job-postings-csv ./job-postings.csv
+npm start -- parse-job-postings-folder --output-directory ./output --preferences-file ./preferences.json --job-postings-csv ./job-postings.csv
 ```
 
-The four paths are required named flags.
+The three paths are required named flags.
 
-| Flag                 | Description                                                                                 | Default |
-| -------------------- | ------------------------------------------------------------------------------------------- | ------- |
-| `--emails-folder`    | The path to the Emails folder, which holds the Job posting emails saved by the gmail Helper | —       |
-| `--output-folder`    | The path to an existing folder to write one Job postings file per Job posting email into    | —       |
-| `--preferences-file` | The path to the Preferences file                                                            | —       |
-| `--job-postings-csv` | The path to the Job postings CSV, as printed by `job-postings`                              | —       |
-| `--quiet`, `-q`      | Suppress the banner and status messages                                                     | `false` |
+| Flag                 | Description                                                                                                                      | Default |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--output-directory` | The path to the Output directory, an existing folder that holds the `emails` folder with the Job posting emails saved by `gmail` | —       |
+| `--preferences-file` | The path to the Preferences file                                                                                                 | —       |
+| `--job-postings-csv` | The path to the Job postings CSV, as printed by `job-postings`                                                                   | —       |
+| `--quiet`, `-q`      | Suppress the banner and status messages                                                                                          | `false` |
 
 ### Running the compiled CLI
 
@@ -457,8 +456,8 @@ Each domain error a subcommand can fail with exits with its own code, so scripts
 | `90`      | `JobPostingsFileReadError`      | The Job postings file does not exist or could not be read.                                  |
 | `91`      | `JobPostingsFileParseError`     | The Job postings file does not contain valid JSON.                                          |
 | `92`      | `JobPostingsViolationsError`    | The Job postings file breaks the Parsed posting schema.                                     |
-| `100`     | `EmailsFolderNotFoundError`     | The Emails folder is not an existing folder, or cannot be read.                             |
-| `101`     | `OutputFolderNotFoundError`     | The output folder is not an existing folder, or cannot be read; it is never created.        |
+| `100`     | `EmailsFolderNotFoundError`     | The Output directory holds no `emails` folder (its Emails folder), or it cannot be read.    |
+| `101`     | `OutputDirectoryNotFoundError`  | The Output directory is not an existing folder, or cannot be read; it is never created.     |
 | `102`     | `JobPostingsCsvNotFoundError`   | The Job postings CSV is not an existing file, or cannot be read.                            |
 | `130`     | —                               | Interrupted (e.g. `Ctrl+C`).                                                                |
 

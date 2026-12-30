@@ -2,12 +2,12 @@ import { Runtime, Schema } from "effect";
 import FilePath from "../helpers/file-path.js";
 
 /**
- * Raised when the Emails folder does not exist, cannot be read, or its path names something other than a folder
+ * Raised when the Output directory holds no `emails` folder: the Emails folder does not exist, cannot be read, or its path names something other than a folder
  */
 class EmailsFolderNotFoundError extends Schema.TaggedError<EmailsFolderNotFoundError>()(
   "EmailsFolderNotFoundError",
   {
-    /** The path given for the Emails folder */
+    /** The path of the Emails folder, the `emails` folder inside the Output directory */
     path: FilePath,
   },
 ) {

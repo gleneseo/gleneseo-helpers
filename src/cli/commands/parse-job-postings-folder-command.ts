@@ -17,14 +17,9 @@ const pathFlag = (name: string, description: string) =>
     Flag.withDescription(description),
   );
 
-const emailsFolder = pathFlag(
-  "emails-folder",
-  "The path to the Emails folder, which holds the Job posting emails saved by the gmail Helper",
-);
-
-const outputFolder = pathFlag(
-  "output-folder",
-  "The path to an existing folder to write one Job postings file per Job posting email into",
+const outputDirectory = pathFlag(
+  "output-directory",
+  "The path to the Output directory, an existing folder that holds the `emails` folder with the Job posting emails saved by the gmail Helper",
 );
 
 const preferencesFile = pathFlag(
@@ -41,18 +36,17 @@ const quiet = quietFlag("the banner and status messages");
 
 const parseJobPostingsFolderCommand = Command.make(
   "parse-job-postings-folder",
-  { emailsFolder, outputFolder, preferencesFile, jobPostingsCsv, quiet },
-  ({ emailsFolder, outputFolder, preferencesFile, jobPostingsCsv, quiet }) =>
+  { outputDirectory, preferencesFile, jobPostingsCsv, quiet },
+  ({ outputDirectory, preferencesFile, jobPostingsCsv, quiet }) =>
     handleParseJobPostingsFolderCommand(
-      emailsFolder,
-      outputFolder,
+      outputDirectory,
       preferencesFile,
       jobPostingsCsv,
       quiet,
     ),
 ).pipe(
   Command.withDescription(
-    "Parse every Job posting email in an Emails folder into Job postings files (placeholder: not implemented yet)",
+    "Parse every Job posting email in the Emails folder of an Output directory into Job postings files (placeholder: not implemented yet)",
   ),
 );
 
