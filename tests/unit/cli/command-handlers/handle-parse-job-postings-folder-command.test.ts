@@ -720,7 +720,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         assert.deepStrictEqual(
           changes,
           expectedChangesWithIssues(
-            "# Parser issues\n\n1. parser error: b.txt: the email has Parsed postings but no Received header\n2. parser error: c.txt: could not read the email file as UTF-8 text\n3. parser error: d.txt: could not read the email file as UTF-8 text\n",
+            "# Parser issues\n\n1. parser error: b.txt: the email has Parsed postings but no Received header\n2. parser error: c.txt: could not read the email file\n3. parser error: d.txt: could not read the email file\n",
           ),
         );
       }),

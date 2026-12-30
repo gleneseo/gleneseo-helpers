@@ -62,7 +62,7 @@ const parserIssueOf = (
     }),
     EmailFileReadError: () => ({
       kind: "parser error" as const,
-      detail: "could not read the email file as UTF-8 text",
+      detail: "could not read the email file",
     }),
     MissingEmailHeaderError: ({ header }) => ({
       kind: "parser error" as const,
