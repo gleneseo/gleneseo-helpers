@@ -47,7 +47,7 @@ The JSON credentials file that lets the `job-postings` Helper act as a Google Cl
 _Avoid_: Credentials, API key
 
 **Job postings file**:
-A JSON file holding an array of Parsed postings, such as the one job-tracking merges from many Job posting emails. The `validate-job-postings` Helper checks it against the Parsed posting schema. It is not the Job Postings sheet, and the `job-postings` Helper neither reads nor writes it.
+A JSON file holding an array of Parsed postings, such as the files the `parse-job-postings-folder` Helper writes: all the Parsed postings of an Output directory, a Flag file or the Eligible file. The `validate-job-postings` Helper checks it against the Parsed posting schema. It is not the Job Postings sheet, and the `job-postings` Helper neither reads nor writes it.
 _Avoid_: Job Postings sheet (that is the Google Sheet), postings JSON, Job postings CSV (that is the CSV of the Job Postings sheet)
 
 **Job postings CSV**:
@@ -91,8 +91,16 @@ An email from a job site, saved by the `gmail` Helper as a `.txt` or `.html` fil
 _Avoid_: Job alert, digest
 
 **Emails folder**:
-The folder of Job posting emails that the `gmail` Helper saved and that the `parse-job-postings-folder` Helper reads.
+The `emails` folder inside an Output directory, holding the Job posting emails that the `gmail` Helper saved and that the `parse-job-postings-folder` Helper reads.
 _Avoid_: Inbox (that is the Gmail mailbox), Email database (that is the SQLite file)
+
+**Output directory**:
+For the `parse-job-postings-folder` Helper, the folder of one job-tracking run: the Helper reads the Emails folder inside it and writes its Job postings files and Parser issues report into it.
+_Avoid_: Output folder, run folder
+
+**Parser issue**:
+For the `parse-job-postings-folder` Helper, a Job posting email it skipped, because no parser handles it, its parser failed or its Parsed postings break the Parsed posting schema, or one it parsed into no Parsed postings, recorded with the reason in the Output directory's issues report.
+_Avoid_: Parse error, warning
 
 **Parsed posting**:
 One posting that the `parse-job-posting-email` Helper takes from a Job posting email. It is not a row of the Job Postings sheet.
@@ -105,6 +113,22 @@ _Avoid_: Job URL
 **Blacklisted**:
 Said of a Parsed posting whose company is named in the `Company` column of the Job postings CSV or in the Preferences file's blacklist, matched by its whole name ignoring case and spacing, directly or through an alias group.
 _Avoid_: Blocked, excluded
+
+**Flag**:
+For the `parse-job-posting-email` and `parse-job-postings-folder` Helpers, one of the eight yes/no properties of a Parsed posting: low salary, hybrid, remote, in office, out of state, in state too far, ignored title and Blacklisted.
+_Avoid_: Filter, tag, attribute
+
+**Flag file**:
+For the `parse-job-postings-folder` Helper, a Job postings file holding the Parsed postings of an Output directory that have one Flag set.
+_Avoid_: Filter file, filtered postings
+
+**Eligible**:
+For the `parse-job-postings-folder` Helper, said of a Parsed posting that is not Blacklisted, has no ignored title and no low salary, and is remote or else neither out of state nor in state too far.
+_Avoid_: Qualified, matching, candidate
+
+**Eligible file**:
+For the `parse-job-postings-folder` Helper, the Job postings file holding every Eligible Parsed posting of an Output directory.
+_Avoid_: Shortlist, filtered postings
 
 ### Preferences
 

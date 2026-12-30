@@ -2,12 +2,12 @@ import { Runtime, Schema } from "effect";
 import FilePath from "../helpers/file-path.js";
 
 /**
- * Raised when the output folder does not exist, cannot be read, or its path names something other than a folder; the Helper never creates it
+ * Raised when the Output directory does not exist, cannot be read, or its path names something other than a folder; the Helper never creates it
  */
-class OutputFolderNotFoundError extends Schema.TaggedError<OutputFolderNotFoundError>()(
-  "OutputFolderNotFoundError",
+class OutputDirectoryNotFoundError extends Schema.TaggedError<OutputDirectoryNotFoundError>()(
+  "OutputDirectoryNotFoundError",
   {
-    /** The path given for the output folder */
+    /** The path given for the Output directory */
     path: FilePath,
   },
 ) {
@@ -18,4 +18,4 @@ class OutputFolderNotFoundError extends Schema.TaggedError<OutputFolderNotFoundE
   override readonly [Runtime.errorReported] = false;
 }
 
-export default OutputFolderNotFoundError;
+export default OutputDirectoryNotFoundError;
