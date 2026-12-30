@@ -13,8 +13,11 @@ import handleParseJobPostingsFolderCommand from "../../../../src/cli/command-han
 import FilePath from "../../../../src/helpers/file-path.js";
 import EmailsFolderNotFoundError from "../../../../src/job-posting-emails/emails-folder-not-found-error.js";
 import JobPostingsCsvNotFoundError from "../../../../src/job-posting-emails/job-postings-csv-not-found-error.js";
+import JobPostingsCsvParseError from "../../../../src/job-posting-emails/job-postings-csv-parse-error.js";
+import JobPostingsCsvReadError from "../../../../src/job-posting-emails/job-postings-csv-read-error.js";
+import MissingCompanyColumnError from "../../../../src/job-posting-emails/missing-company-column-error.js";
 import OutputDirectoryNotFoundError from "../../../../src/job-posting-emails/output-directory-not-found-error.js";
-import JobPostingsFileWriteError from "../../../../src/job-postings-file/job-postings-file-write-error.js";
+import OutputDirectoryWriteError from "../../../../src/job-postings-file/output-directory-write-error.js";
 import PreferencesFileParseError from "../../../../src/preferences/preferences-file-parse-error.js";
 import PreferencesFileReadError from "../../../../src/preferences/preferences-file-read-error.js";
 import PreferencesViolationsError from "../../../../src/preferences/preferences-violations-error.js";
@@ -299,15 +302,20 @@ interface FileSystemOptions {
   readonly extraEmails?: Record<string, string>;
   /** Email files added to the Emails folder that cannot be read */
   readonly unreadableEmails?: readonly string[];
+  /** Email files added to the Emails folder, keyed by name, holding these raw bytes */
+  readonly rawEmails?: Record<string, Uint8Array>;
+  /** The Job postings CSV's contents, or `null` when it cannot be read */
+  readonly csvContents?: string | null;
 }
 
 /**
  * Provides a test console, a time zone and a file system in which only the
  * given paths exist, with the given kinds (an `Unreadable` path fails its stat
- * with a `PermissionDenied` system error). It serves the emails, the Job
- * postings CSV and the Preferences file (or fails with a `NotFound` system
- * error when its contents are `null`), and records every folder created, file
- * written and file removed in `changes`.
+ * with a `PermissionDenied` system error). It serves the emails as UTF-8 bytes
+ * (or their raw bytes), and the Job postings CSV and the Preferences file as
+ * text (or fails with a `NotFound` system error when their contents are
+ * `null`), and records every folder created, file written and file removed in
+ * `changes`.
  */
 const provideTestDoubles = (
   {
@@ -317,26 +325,37 @@ const provideTestDoubles = (
     unwritable,
     extraEmails = {},
     unreadableEmails = [],
+    rawEmails = {},
+    csvContents = jobPostingsCsvContents,
   }: FileSystemOptions = {},
   changes: Change[] = [],
   timeZoneOffset = 0,
 ) => {
-  const extraNames = [...Object.keys(extraEmails), ...unreadableEmails];
+  const extraNames = [
+    ...Object.keys(extraEmails),
+    ...Object.keys(rawEmails),
+    ...unreadableEmails,
+  ];
   const extraPaths = Object.fromEntries(
     extraNames.map((name) => [`${emailsFolder}/${name}`, "File"]),
   );
   const files: Record<string, string> = {
-    [jobPostingsCsv]: jobPostingsCsvContents,
-    ...Object.fromEntries(
-      Object.entries({ ...emails, ...extraEmails }).map(([name, text]) => [
-        `${emailsFolder}/${name}`,
-        text,
-      ]),
-    ),
+    ...(csvContents === null ? {} : { [jobPostingsCsv]: csvContents }),
     ...(preferencesContents === null
       ? {}
       : { [preferencesFile]: preferencesContents }),
   };
+  const emailBytes = Object.fromEntries(
+    [
+      ...Object.entries({ ...emails, ...extraEmails }).map(
+        ([name, text]): [string, Uint8Array] => [
+          name,
+          new TextEncoder().encode(text),
+        ],
+      ),
+      ...Object.entries(rawEmails),
+    ].map(([name, bytes]) => [`${emailsFolder}/${name}`, bytes]),
+  );
   const change = (path: string, recorded: Change) =>
     path === unwritable
       ? systemFailure("PermissionDenied", "write", path)
@@ -351,6 +370,10 @@ const provideTestDoubles = (
           path in files
             ? Effect.succeed(files[path] ?? "")
             : systemFailure("NotFound", "readFileString", path),
+        readFile: (path) =>
+          path in emailBytes
+            ? Effect.succeed(emailBytes[path] ?? new Uint8Array())
+            : systemFailure("NotFound", "readFile", path),
         readDirectory: (path) =>
           path === emailsFolder && !unreadableEmailsFolder
             ? Effect.succeed([...emailsFolderListing, ...extraNames])
@@ -421,8 +444,11 @@ const writtenFile = (changes: readonly Change[], suffix: string) =>
     (change) => "writeFile" in change && change.writeFile.endsWith(suffix),
   );
 
+/** The warning about the Job postings CSV's row without a company */
+const skippedRowWarning = `⚠️ Row [3] of Job postings CSV [${jobPostingsCsv}] has no company name; skipping it.`;
+
 const statusMessages = [
-  `⚠️ Row [3] of Job postings CSV [${jobPostingsCsv}] has no company name; skipping it.`,
+  skippedRowWarning,
   `✅ Found 3 Parsed postings in email file [${emailsFolder}/${emailA}].`,
   `✅ Found 2 Parsed postings in email file [${emailsFolder}/${emailZ}].`,
   `✅ Found 2 Parsed postings in email file [${emailsFolder}/${emailSmile}].`,
@@ -666,7 +692,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
   );
 
   it.effect(
-    "should record an email that cannot be read or lacks a required header as a parser error",
+    "should record an email that cannot be read, is not valid UTF-8 or lacks a required header as a parser error",
     () =>
       Effect.gen(function* () {
         const changes: Change[] = [];
@@ -679,6 +705,13 @@ describe("handleParseJobPostingsFolderCommand", () => {
                 ]).replace("Received: 2026-12-02T16:04:14.000Z\n", ""),
               },
               unreadableEmails: ["c.txt"],
+              // A lone continuation byte, which Python's UTF-8 decoding rejects
+              rawEmails: {
+                "d.txt": new Uint8Array([
+                  ...new TextEncoder().encode(linkedInEmail("Jobs E", [])),
+                  0x80,
+                ]),
+              },
             },
             changes,
           ),
@@ -687,7 +720,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         assert.deepStrictEqual(
           changes,
           expectedChangesWithIssues(
-            "# Parser issues\n\n1. parser error: b.txt: the email has Parsed postings but no Received header\n2. parser error: c.txt: could not read the email file\n",
+            "# Parser issues\n\n1. parser error: b.txt: the email has Parsed postings but no Received header\n2. parser error: c.txt: could not read the email file as UTF-8 text\n3. parser error: d.txt: could not read the email file as UTF-8 text\n",
           ),
         );
       }),
@@ -842,7 +875,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
   );
 
   it.effect(
-    "should fail with JobPostingsFileWriteError when json-output cannot be created",
+    "should fail with OutputDirectoryWriteError when json-output cannot be created",
     () =>
       Effect.gen(function* () {
         const changes: Change[] = [];
@@ -851,18 +884,18 @@ describe("handleParseJobPostingsFolderCommand", () => {
           Effect.flip,
         );
 
-        expect(failure).toBeInstanceOf(JobPostingsFileWriteError);
+        expect(failure).toBeInstanceOf(OutputDirectoryWriteError);
         expect(Runtime.getErrorExitCode(failure)).toBe(93);
         assert.deepStrictEqual(changes, []);
         assert.deepStrictEqual(
           (yield* TestConsole.errorLines).at(-1),
-          `❌ Could not write [${jsonOutput}]. Make sure the Output directory [${outputDirectory}] is writable and try again.`,
+          `❌ Could not create [${jsonOutput}]. Make sure the Output directory [${outputDirectory}] is writable and try again.`,
         );
       }),
   );
 
   it.effect(
-    "should fail with JobPostingsFileWriteError when a Job postings file cannot be written",
+    "should fail with OutputDirectoryWriteError when a Job postings file cannot be written",
     () =>
       Effect.gen(function* () {
         const changes: Change[] = [];
@@ -872,11 +905,78 @@ describe("handleParseJobPostingsFolderCommand", () => {
           Effect.flip,
         );
 
-        expect(failure).toBeInstanceOf(JobPostingsFileWriteError);
+        expect(failure).toBeInstanceOf(OutputDirectoryWriteError);
         assert.deepStrictEqual(changes, expectedChanges().slice(0, 4));
         assert.deepStrictEqual(
           (yield* TestConsole.errorLines).at(-1),
           `❌ Could not write [${unwritable}]. Make sure the Output directory [${outputDirectory}] is writable and try again.`,
+        );
+      }),
+  );
+
+  it.effect.each<[string, string, Record<string, Kind>, Change[]]>([
+    [
+      "remove",
+      issuesFile,
+      { [parserOutput]: "Directory", [issuesFile]: "File" },
+      [{ makeDirectory: jsonOutput }],
+    ],
+    ["create", parserOutput, {}, [{ makeDirectory: jsonOutput }]],
+    [
+      "write",
+      issuesFile,
+      {},
+      [{ makeDirectory: jsonOutput }, { makeDirectory: parserOutput }],
+    ],
+  ])(
+    "should fail with OutputDirectoryWriteError and write no Job postings files when it cannot %s %s",
+    ([action, unwritable, extraPaths, expected]) =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        const failure = yield* run().pipe(
+          provideTestDoubles(
+            {
+              paths: { ...validPaths, ...extraPaths },
+              extraEmails: { "b.eml": "From: x" },
+              unwritable,
+            },
+            changes,
+          ),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(OutputDirectoryWriteError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(93);
+        assert.deepStrictEqual(changes, expected);
+        assert.deepStrictEqual(
+          (yield* TestConsole.errorLines).at(-1),
+          `❌ Could not ${action} [${unwritable}]. Make sure the Output directory [${outputDirectory}] is writable and try again.`,
+        );
+      }),
+  );
+
+  it.effect(
+    "should keep the Parser issues in email order when an email with no Parsed postings comes before one that is skipped",
+    () =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        yield* run().pipe(
+          provideTestDoubles(
+            {
+              extraEmails: {
+                "b.txt": linkedInEmail("Jobs D", []),
+                "c.eml": "From: x",
+              },
+            },
+            changes,
+          ),
+        );
+
+        assert.deepStrictEqual(
+          changes,
+          expectedChangesWithIssues(
+            "# Parser issues\n\n1. no postings found: b.txt: recognized sender, but nothing was parsed\n2. unrecognized email format: c.eml: unsupported file type .eml\n",
+          ),
         );
       }),
   );
@@ -1105,6 +1205,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         expect(Runtime.getErrorExitCode(failure)).toBe(70);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          skippedRowWarning,
           preferencesFileUnreadable,
         ]);
       }),
@@ -1123,6 +1224,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         expect(Runtime.getErrorExitCode(failure)).toBe(71);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          skippedRowWarning,
           preferencesFileNotJson,
         ]);
       }),
@@ -1143,6 +1245,7 @@ describe("handleParseJobPostingsFolderCommand", () => {
         expect(Runtime.getErrorExitCode(failure)).toBe(72);
         assert.deepStrictEqual(yield* TestConsole.logLines, []);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          skippedRowWarning,
           preferencesViolations,
         ]);
       }),
@@ -1163,6 +1266,72 @@ describe("handleParseJobPostingsFolderCommand", () => {
         expect(failure).toBeInstanceOf(JobPostingsCsvNotFoundError);
         assert.deepStrictEqual(yield* TestConsole.errorLines, [
           jobPostingsCsvNotFound,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with JobPostingsCsvReadError before loading the Preferences file when the Job postings CSV cannot be read",
+    () =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        const failure = yield* run().pipe(
+          provideTestDoubles(
+            {
+              csvContents: null,
+              preferencesContents: invalidPreferencesContents,
+            },
+            changes,
+          ),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(JobPostingsCsvReadError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(83);
+        assert.deepStrictEqual(changes, []);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `❌ Could not read Job postings CSV [${jobPostingsCsv}]. Make sure the file exists and is readable.`,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should fail with JobPostingsCsvParseError before loading the Preferences file when the Job postings CSV is malformed",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run().pipe(
+          provideTestDoubles({
+            csvContents: 'Company\n"Umbrella\n',
+            preferencesContents: null,
+          }),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(JobPostingsCsvParseError);
+        expect(Runtime.getErrorExitCode(failure)).toBe(86);
+        const errorLines = yield* TestConsole.errorLines;
+        expect(errorLines).toHaveLength(1);
+        expect(errorLines[0]).toMatch(
+          /^❌ Job postings CSV \[\.\/job-postings\.csv\] is not valid CSV: /u,
+        );
+      }),
+  );
+
+  it.effect(
+    "should fail with MissingCompanyColumnError before loading the Preferences file when the Job postings CSV has no Company column",
+    () =>
+      Effect.gen(function* () {
+        const failure = yield* run().pipe(
+          provideTestDoubles({
+            csvContents: "Name\nUmbrella\n",
+            preferencesContents: "not json{",
+          }),
+          Effect.flip,
+        );
+
+        expect(failure).toBeInstanceOf(MissingCompanyColumnError);
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          `❌ Job postings CSV [${jobPostingsCsv}] is empty or has no Company column in its header row. Pass the CSV that the job-postings Helper prints.`,
         ]);
       }),
   );

@@ -1,4 +1,5 @@
 import { DateTime } from "effect";
+import FileTimestamp from "./file-timestamp.js";
 
 /**
  * Formats a time as the timestamp in job-tracking's file names,
@@ -9,9 +10,11 @@ import { DateTime } from "effect";
  */
 const formatFileTimestamp = (time: DateTime.Zoned) => {
   const { year, month, day, hour, minute, second } = DateTime.toParts(time);
-  return [year, month, day, hour, minute, second]
-    .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, "0"))
-    .join("-");
+  return FileTimestamp.make(
+    [year, month, day, hour, minute, second]
+      .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, "0"))
+      .join("-"),
+  );
 };
 
 export default formatFileTimestamp;

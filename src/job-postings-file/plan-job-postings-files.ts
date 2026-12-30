@@ -1,3 +1,5 @@
+import type FileTimestamp from "../helpers/file-timestamp.js";
+import JobPostingsFileName from "../helpers/job-postings-file-name.js";
 import type ParsedPosting from "../job-posting-emails/parsed-posting.js";
 
 /** The Flags that each get a Flag file, in the order the files are written */
@@ -15,7 +17,7 @@ const FLAGS = [
 /** One Job postings file to write */
 interface PlannedJobPostingsFile {
   /** The file's name, without its folder */
-  readonly fileName: string;
+  readonly fileName: typeof JobPostingsFileName.Type;
   /** The Parsed postings it holds, in their combined order */
   readonly postings: readonly ParsedPosting[];
 }
@@ -47,15 +49,22 @@ const isEligible = (posting: ParsedPosting) =>
  */
 const planJobPostingsFiles = (
   postings: readonly ParsedPosting[],
-  timestamp: string,
+  timestamp: typeof FileTimestamp.Type,
 ): readonly PlannedJobPostingsFile[] => [
-  { fileName: `job-postings-${timestamp}.json`, postings },
+  {
+    fileName: JobPostingsFileName.make(`job-postings-${timestamp}.json`),
+    postings,
+  },
   ...FLAGS.map((flag) => ({
-    fileName: `job-postings-${flag}-${timestamp}.json`,
+    fileName: JobPostingsFileName.make(
+      `job-postings-${flag}-${timestamp}.json`,
+    ),
     postings: postings.filter((posting) => posting[flag]),
   })),
   {
-    fileName: `job-postings-eligible-${timestamp}.json`,
+    fileName: JobPostingsFileName.make(
+      `job-postings-eligible-${timestamp}.json`,
+    ),
     postings: postings.filter(isEligible),
   },
 ];
