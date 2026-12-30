@@ -1,4 +1,4 @@
-import { Array, Option } from "effect";
+import { Array, Option, Record, String } from "effect";
 
 /**
  * The characters Python's `str.isspace()` accepts, as a regex character class
@@ -79,8 +79,63 @@ const collapseWhitespace = (text: string) =>
 const wholeWord = (word: string) =>
   new RegExp(`${WORD_START}${word}${WORD_END}`, "iu");
 
+/** The characters Python's `repr()` writes as `\t`, `\n` and `\r` */
+const namedEscapes: Record<string, string> = {
+  "\t": "\\t",
+  "\n": "\\n",
+  "\r": "\\r",
+};
+
+/**
+ * The characters Python's `str.isprintable()` rejects (other than the space,
+ * which it accepts), so its `repr()` escapes them
+ */
+const unprintable = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
+
+/**
+ * Escapes one character the way Python's `repr()` does inside a string
+ * literal quoted with the given quote
+ *
+ * @param character - The character, a whole code point
+ * @param quote - The quote around the literal
+ * @returns The character, escaped when Python escapes it
+ */
+const escapeCharacter = (character: string, quote: string): string => {
+  if (character === "\\" || character === quote) {
+    return `\\${character}`;
+  }
+  if (character === " " || !unprintable.test(character)) {
+    return character;
+  }
+  return Option.getOrElse(Record.get(namedEscapes, character), () => {
+    // `character` is one whole code point taken from iterating a string, so
+    // it always has one
+    const codePoint = Option.getOrThrow(String.codePointAt(character, 0));
+    const [prefix, digits] =
+      codePoint < 0x100 ? ["x", 2] : codePoint < 0x10000 ? ["u", 4] : ["U", 8];
+    return `\\${prefix}${codePoint.toString(16).padStart(digits, "0")}`;
+  });
+};
+
+/**
+ * Writes a string the way Python's `repr()` does: in single quotes, or in
+ * double quotes when it holds a single quote and no double quote, with
+ * backslashes, the chosen quote and unprintable characters escaped
+ *
+ * @param text - The string
+ * @returns Its Python `repr()`
+ */
+const pythonRepr = (text: string) => {
+  const quote = text.includes("'") && !text.includes('"') ? '"' : "'";
+  const body = Array.map(Array.fromIterable(text), (character) =>
+    escapeCharacter(character, quote),
+  ).join("");
+  return `${quote}${body}${quote}`;
+};
+
 export {
   collapseWhitespace,
+  pythonRepr,
   PYTHON_SPACE,
   PYTHON_WHITESPACE,
   PYTHON_WORD_CHARACTER,

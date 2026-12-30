@@ -1,9 +1,9 @@
-import { Array, DateTime, Effect, FileSystem, Path } from "effect";
+import { Array, DateTime, Effect, FileSystem, Path, Result } from "effect";
 import printBanner from "../print-banner.js";
 import describeParsedEmail, {
   plural,
 } from "./helpers/describe-parsed-email.js";
-import jobPostingEmailErrorReports from "./helpers/job-posting-email-error-reports.js";
+import { jobPostingsCsvErrorReports } from "./helpers/job-posting-email-error-reports.js";
 import logAndFail from "./helpers/log-and-fail.js";
 import makeLogStatus from "./helpers/make-log-status.js";
 import parseJobPostingsFolderPathErrorReports from "./helpers/parse-job-postings-folder-path-error-reports.js";
@@ -13,21 +13,24 @@ import FilePath from "../../helpers/file-path.js";
 import formatFileTimestamp from "../../helpers/format-file-timestamp.js";
 import pathIsKind from "../../helpers/path-is-kind.js";
 import DuplicateCompanyColumnsError from "../../job-posting-emails/duplicate-company-columns-error.js";
-import EmailFileReadError from "../../job-posting-emails/email-file-read-error.js";
 import EmailsFolderNotFoundError from "../../job-posting-emails/emails-folder-not-found-error.js";
 import JobPostingsCsvNotFoundError from "../../job-posting-emails/job-postings-csv-not-found-error.js";
 import JobPostingsCsvParseError from "../../job-posting-emails/job-postings-csv-parse-error.js";
 import JobPostingsCsvReadError from "../../job-posting-emails/job-postings-csv-read-error.js";
 import MissingCompanyColumnError from "../../job-posting-emails/missing-company-column-error.js";
-import MissingEmailHeaderError from "../../job-posting-emails/missing-email-header-error.js";
 import OutputDirectoryNotFoundError from "../../job-posting-emails/output-directory-not-found-error.js";
 import parseJobPostingEmailFile from "../../job-posting-emails/parse-job-posting-email-file.js";
-import ParsedPostingSchemaError from "../../job-posting-emails/parsed-posting-schema-error.js";
 import readJobPostingsCsvCompanies from "../../job-posting-emails/read-job-postings-csv-companies.js";
-import UnknownSenderError from "../../job-posting-emails/unknown-sender-error.js";
-import UnsupportedEmailFileTypeError from "../../job-posting-emails/unsupported-email-file-type-error.js";
 import JobPostingsFileWriteError from "../../job-postings-file/job-postings-file-write-error.js";
+import {
+  formatParserIssue,
+  formatParserIssues,
+  noPostingsIssue,
+  type ParserIssue,
+  parserIssueOf,
+} from "../../job-postings-file/parser-issue.js";
 import planJobPostingsFiles from "../../job-postings-file/plan-job-postings-files.js";
+import type ParsedPosting from "../../job-posting-emails/parsed-posting.js";
 import loadPreferences from "../../preferences/load-preferences.js";
 import PreferencesFileParseError from "../../preferences/preferences-file-parse-error.js";
 import PreferencesFileReadError from "../../preferences/preferences-file-read-error.js";
@@ -50,11 +53,6 @@ type ParseJobPostingsFolderError =
   | JobPostingsCsvParseError
   | MissingCompanyColumnError
   | DuplicateCompanyColumnsError
-  | EmailFileReadError
-  | UnsupportedEmailFileTypeError
-  | UnknownSenderError
-  | MissingEmailHeaderError
-  | ParsedPostingSchemaError
   | JobPostingsFileWriteError;
 
 /**
@@ -67,11 +65,14 @@ type ParseJobPostingsFolderError =
  * it parses every regular file in the Emails folder, in code-point order of
  * their names and ignoring subfolders, combines their Parsed postings and
  * writes, all with one local timestamp in their names: the file with every
- * Parsed posting, one Flag file per Flag and the Eligible file. It creates
- * `json-output` only when it is missing, and never creates the Output
- * directory. Status messages report each email's count and each file
- * written; nothing goes to standard out. For now an email that fails to parse
- * stops the run before any file is written.
+ * Parsed posting, one Flag file per Flag and the Eligible file. An email it
+ * can't use is skipped and recorded as a Parser issue, as is one with no
+ * Parsed postings, which still counts; Parser issues never make it fail. It
+ * removes the issues report of an earlier run, then writes
+ * `parser-output/issues.md` only when there are Parser issues. It creates
+ * `json-output` and `parser-output` only when they are missing, and never
+ * creates the Output directory. Status messages report each email's count,
+ * each Parser issue and each file written; nothing goes to standard out.
  *
  * @param outputDirectory - Path to the Output directory, which must be an
  * existing folder and is never created
@@ -156,13 +157,28 @@ const handleParseJobPostingsFolderCommand: (
       (emailPath) => pathIsKind(emailPath, "File"),
     );
 
-    const postings = [];
-    for (const emailPath of emailPaths) {
-      const parsedEmail = yield* parseJobPostingEmailFile(
-        emailPath,
-        preferences,
-        companyNames,
+    const postings: ParsedPosting[] = [];
+    const issues: ParserIssue[] = [];
+    const recordIssue = (emailPath: typeof FilePath.Type, issue: ParserIssue) =>
+      Effect.andThen(
+        Effect.sync(() => issues.push(issue)),
+        logStatus(
+          `⚠️ Recorded a Parser issue for email file [${emailPath}]: ${formatParserIssue(issue)}`,
+        ),
       );
+    for (const emailPath of emailPaths) {
+      const fileName = path.basename(emailPath);
+      const parsed = yield* Effect.result(
+        parseJobPostingEmailFile(emailPath, preferences, companyNames),
+      );
+      if (Result.isFailure(parsed)) {
+        yield* recordIssue(emailPath, parserIssueOf(fileName, parsed.failure));
+        continue;
+      }
+      const parsedEmail = parsed.success;
+      if (parsedEmail.postings.length === 0) {
+        yield* recordIssue(emailPath, noPostingsIssue(fileName));
+      }
       yield* logStatus(describeParsedEmail(emailPath, parsedEmail));
       postings.push(...parsedEmail.postings);
     }
@@ -176,6 +192,30 @@ const handleParseJobPostingsFolderCommand: (
       yield* fileSystem
         .makeDirectory(jsonOutput, { recursive: true })
         .pipe(Effect.mapError(writeFailed(jsonOutput)));
+    }
+
+    // Like job-tracking, never leave the issues report of an earlier run
+    const parserOutput = FilePath.make(
+      path.join(outputDirectory, "parser-output"),
+    );
+    const issuesFile = FilePath.make(path.join(parserOutput, "issues.md"));
+    if (yield* pathIsKind(issuesFile, "File")) {
+      yield* fileSystem
+        .remove(issuesFile)
+        .pipe(Effect.mapError(writeFailed(issuesFile)));
+    }
+    if (issues.length > 0) {
+      if (!(yield* pathIsKind(parserOutput, "Directory"))) {
+        yield* fileSystem
+          .makeDirectory(parserOutput, { recursive: true })
+          .pipe(Effect.mapError(writeFailed(parserOutput)));
+      }
+      yield* fileSystem
+        .writeFileString(issuesFile, formatParserIssues(issues))
+        .pipe(Effect.mapError(writeFailed(issuesFile)));
+      yield* logStatus(
+        `⚠️ Wrote ${String(issues.length)} Parser ${plural(issues.length, "issue")} to [${issuesFile}].`,
+      );
     }
 
     for (const file of planJobPostingsFiles(postings, timestamp)) {
@@ -199,7 +239,7 @@ const handleParseJobPostingsFolderCommand: (
     Effect.catchTags({
       ...parseJobPostingsFolderPathErrorReports,
       ...preferencesErrorReports,
-      ...jobPostingEmailErrorReports,
+      ...jobPostingsCsvErrorReports,
       JobPostingsFileWriteError: logAndFail<JobPostingsFileWriteError>(
         (e) =>
           `❌ Could not write [${e.path}]. Make sure the Output directory [${outputDirectory}] is writable and try again.`,
