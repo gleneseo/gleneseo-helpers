@@ -1,4 +1,5 @@
-import { Array, Match, Option } from "effect";
+import { Array, Match } from "effect";
+import type EmailFileName from "../helpers/email-file-name.js";
 import type EmailFileReadError from "../job-posting-emails/email-file-read-error.js";
 import type MissingEmailHeaderError from "../job-posting-emails/missing-email-header-error.js";
 import type ParsedPostingSchemaError from "../job-posting-emails/parsed-posting-schema-error.js";
@@ -6,6 +7,10 @@ import { pythonRepr } from "../job-posting-emails/python-strings.js";
 import { MAX_LISTED_VIOLATIONS } from "../job-posting-emails/validate-parsed-postings.js";
 import type UnknownSenderError from "../job-posting-emails/unknown-sender-error.js";
 import type UnsupportedEmailFileTypeError from "../job-posting-emails/unsupported-email-file-type-error.js";
+import {
+  extensionOrNone,
+  senderOrMissing,
+} from "../job-posting-emails/email-file-placeholders.js";
 
 /** Why a Job posting email became a Parser issue, in job-tracking's words */
 type ParserIssueKind =
@@ -19,7 +24,7 @@ interface ParserIssue {
   /** Why the email became a Parser issue */
   readonly kind: ParserIssueKind;
   /** The email file's name, without its folder */
-  readonly fileName: string;
+  readonly fileName: typeof EmailFileName.Type;
   /** What went wrong with the email */
   readonly detail: string;
 }
@@ -42,18 +47,18 @@ type ParserIssueError =
  * @returns The Parser issue
  */
 const parserIssueOf = (
-  fileName: string,
+  fileName: typeof EmailFileName.Type,
   error: ParserIssueError,
 ): ParserIssue => ({
   fileName,
   ...Match.valueTags(error, {
     UnsupportedEmailFileTypeError: ({ extension }) => ({
       kind: "unrecognized email format" as const,
-      detail: `unsupported file type ${extension || "(none)"}`,
+      detail: `unsupported file type ${extensionOrNone(extension)}`,
     }),
     UnknownSenderError: ({ sender }) => ({
       kind: "unrecognized email format" as const,
-      detail: `no parser for sender ${pythonRepr(Option.getOrElse(sender, () => "(missing)"))}`,
+      detail: `no parser for sender ${pythonRepr(senderOrMissing(sender))}`,
     }),
     EmailFileReadError: () => ({
       kind: "parser error" as const,
@@ -77,7 +82,7 @@ const parserIssueOf = (
  * @param fileName - The email file's name, without its folder
  * @returns The Parser issue
  */
-const noPostingsIssue = (fileName: string): ParserIssue => ({
+const noPostingsIssue = (fileName: typeof EmailFileName.Type): ParserIssue => ({
   kind: "no postings found",
   fileName,
   detail: "recognized sender, but nothing was parsed",

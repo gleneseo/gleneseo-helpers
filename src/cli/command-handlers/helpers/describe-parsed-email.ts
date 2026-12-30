@@ -1,16 +1,7 @@
 import { Option } from "effect";
 import type FilePath from "../../../helpers/file-path.js";
+import plural from "../../../helpers/plural.js";
 import type { ParsedEmail } from "../../../job-posting-emails/parse-job-posting-email.js";
-
-/**
- * Gives a noun in the singular or plural form a count calls for
- *
- * @param count - How many there are
- * @param noun - The noun in the singular
- * @returns The noun, with an `s` unless the count is 1
- */
-const plural = (count: number, noun: string) =>
-  count === 1 ? noun : `${noun}s`;
 
 /**
  * Builds the Status message for one parsed Job posting email: its count of
@@ -37,5 +28,4 @@ const describeParsedEmail = (
     },
   );
 
-export { plural };
 export default describeParsedEmail;

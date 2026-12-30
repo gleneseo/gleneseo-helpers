@@ -1,4 +1,4 @@
-import { Array, Option } from "effect";
+import { Array } from "effect";
 import logAndFail from "./log-and-fail.js";
 import type DuplicateCompanyColumnsError from "../../../job-posting-emails/duplicate-company-columns-error.js";
 import type EmailFileReadError from "../../../job-posting-emails/email-file-read-error.js";
@@ -9,6 +9,10 @@ import type MissingEmailHeaderError from "../../../job-posting-emails/missing-em
 import type ParsedPostingSchemaError from "../../../job-posting-emails/parsed-posting-schema-error.js";
 import type UnknownSenderError from "../../../job-posting-emails/unknown-sender-error.js";
 import type UnsupportedEmailFileTypeError from "../../../job-posting-emails/unsupported-email-file-type-error.js";
+import {
+  extensionOrNone,
+  senderOrMissing,
+} from "../../../job-posting-emails/email-file-placeholders.js";
 import { MAX_LISTED_VIOLATIONS } from "../../../job-posting-emails/validate-parsed-postings.js";
 
 /**
@@ -47,11 +51,11 @@ const jobPostingEmailErrorReports = {
   ),
   UnsupportedEmailFileTypeError: logAndFail<UnsupportedEmailFileTypeError>(
     (e) =>
-      `❌ Email file [${e.path}] has the unsupported file type ${e.extension || "(none)"}. Pass a .txt or .html file saved by the gmail Helper.`,
+      `❌ Email file [${e.path}] has the unsupported file type ${extensionOrNone(e.extension)}. Pass a .txt or .html file saved by the gmail Helper.`,
   ),
   UnknownSenderError: logAndFail<UnknownSenderError>(
     (e) =>
-      `❌ No parser handles the sender ${Option.getOrElse(e.sender, () => "(missing)")} of email file [${e.path}]. Pass a Job posting email from a supported job site.`,
+      `❌ No parser handles the sender ${senderOrMissing(e.sender)} of email file [${e.path}]. Pass a Job posting email from a supported job site.`,
   ),
   MissingEmailHeaderError: logAndFail<MissingEmailHeaderError>(
     (e) =>
