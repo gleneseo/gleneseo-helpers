@@ -40,7 +40,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@effect/language-service": "^0.87.5",
-    "@effect/vitest": "^4.2.1",
+    "@effect/vitest": "^4.2.2",
     "@eslint/js": "^10.0.1",
     "@tsconfig/node26": "^26.0.2",
     "@tsconfig/strictest": "^2.0.9",
@@ -66,7 +66,7 @@
     "*": "prettier --write --no-editorconfig --ignore-unknown"
   },
   "dependencies": {
-    "@effect/platform-node": "^4.2.1",
+    "@effect/platform-node": "^4.2.2",
     "@google-cloud/local-auth": "^3.0.1",
     "csv-parse": "^7.0.3",
     "effect": "^4.2.1",
