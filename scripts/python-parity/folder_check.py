@@ -9,7 +9,10 @@ leading YYYY-MM-DD). Its emails/ folder and its one tracker/job-postings-*.csv a
 fresh temporary Output directories: job-tracking's current parse_postings.py main() runs on one and
 the built Helper on the other, both with the preferences in ~/.config/job-tracking/preferences.json
 (and Python with job-tracking's current job-postings schema). Their json-output files, named
-without the timestamp, must be byte-identical. How the Helper's files differ from the run's stored
+without the timestamp, must be byte-identical. Their parser-output/issues.md files must both be
+present or both absent, with the same `# Parser issues` header and 1-based numbering, the same
+kinds and file names in the same order, and whole lines equal for `unrecognized email format` and
+`no postings found`; the details of `parser error` and `postings fail the schema` may differ. How the Helper's files differ from the run's stored
 json-output is printed for information only. The real Output directories are only read.
 
 Prints one SKIPPED line per undated or incomplete Output directory, one DIFFERS block per Output
@@ -90,6 +93,61 @@ def differences(actual: dict[str, bytes], expected: dict[str, bytes], label: str
     return problems
 
 
+ISSUES_HEADER = "# Parser issues\n\n"
+KINDS = ("unrecognized email format", "parser error", "postings fail the schema", "no postings found")
+EXACT_KINDS = {"unrecognized email format", "no postings found"}
+
+
+def issues_report(output: Path) -> str | None:
+    """The contents of `output`'s parser-output/issues.md, or None when there is none."""
+    path = output / "parser-output" / "issues.md"
+    return path.read_text(encoding="utf-8") if path.is_file() else None
+
+
+def issue_lines(report: str) -> list[str] | None:
+    """The issue lines of an issues report, or None when it lacks the header or a final newline."""
+    if not report.startswith(ISSUES_HEADER) or not report.endswith("\n"):
+        return None
+    return report[len(ISSUES_HEADER):].splitlines()
+
+
+def issue_parts(line: str, index: int, names: list[str]) -> tuple[str, str] | None:
+    """The kind and file name of the issue line numbered `index`, or None when it is malformed.
+    Email names may hold `: `, so the file name is the longest of `names` the line goes on with."""
+    for kind in KINDS:
+        prefix = f"{index}. {kind}: "
+        if line.startswith(prefix):
+            rest = line[len(prefix):]
+            name = max((n for n in names if rest.startswith(f"{n}: ")), key=len, default=None)
+            return None if name is None else (kind, name)
+    return None
+
+
+def issues_differences(actual: str | None, expected: str | None, names: list[str]) -> list[str]:
+    """One line per way the Helper's issues report breaks the rules against Python's."""
+    if actual is None or expected is None:
+        if actual == expected:
+            return []
+        return [f"issues.md: {'only in py' if actual is None else 'missing from py'}"]
+    ours, theirs = issue_lines(actual), issue_lines(expected)
+    if ours is None or theirs is None:
+        return [f"issues.md: {'ts' if ours is None else 'py'} lacks the '# Parser issues' header or final newline"]
+    problems = []
+    if len(ours) != len(theirs):
+        problems.append(f"issues.md: ts {len(ours)} vs py {len(theirs)} issues")
+    for index, (ts_line, py_line) in enumerate(zip(ours, theirs), 1):
+        ts_parts, py_parts = issue_parts(ts_line, index, names), issue_parts(py_line, index, names)
+        if ts_parts is None:
+            problems.append(f"issues.md line {index}: ts line is malformed or misnumbered: {ts_line}")
+        elif py_parts is None:
+            problems.append(f"issues.md line {index}: py line is malformed: {py_line}")
+        elif ts_parts != py_parts:
+            problems.append(f"issues.md line {index}: ts {': '.join(ts_parts)} | py {': '.join(py_parts)}")
+        elif ts_parts[0] in EXACT_KINDS and ts_line != py_line:
+            problems.append(f"issues.md line {index}: ts {ts_line} | py {py_line}")
+    return problems
+
+
 def prepare(root: Path, run: Path, csv: Path) -> tuple[Path, Path]:
     """Copies a run's emails folder and Job postings CSV into a new Output directory under `root`."""
     root.mkdir()
@@ -156,8 +214,11 @@ def main() -> int:
             ts_status, ts_stderr = run_helper(args.checkout, ts_output, ts_csv)
             expected = json_files(py_output / "json-output")
             actual = json_files(ts_output / "json-output")
+            names = [p.name for p in (run / "emails").iterdir() if p.is_file()]
+            expected_issues = issues_report(py_output)
+            actual_issues = issues_report(ts_output)
         if py_status == 0 and ts_status == 0:
-            problems = differences(actual, expected, "py")
+            problems = differences(actual, expected, "py") + issues_differences(actual_issues, expected_issues, names)
         elif py_status == 0:
             problems = [f"only the Helper failed (exit {ts_status}): {ts_stderr.strip()[-300:]}"]
         elif ts_status == 0:

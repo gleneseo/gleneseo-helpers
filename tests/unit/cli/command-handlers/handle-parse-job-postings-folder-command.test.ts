@@ -14,7 +14,6 @@ import FilePath from "../../../../src/helpers/file-path.js";
 import EmailsFolderNotFoundError from "../../../../src/job-posting-emails/emails-folder-not-found-error.js";
 import JobPostingsCsvNotFoundError from "../../../../src/job-posting-emails/job-postings-csv-not-found-error.js";
 import OutputDirectoryNotFoundError from "../../../../src/job-posting-emails/output-directory-not-found-error.js";
-import UnknownSenderError from "../../../../src/job-posting-emails/unknown-sender-error.js";
 import JobPostingsFileWriteError from "../../../../src/job-postings-file/job-postings-file-write-error.js";
 import PreferencesFileParseError from "../../../../src/preferences/preferences-file-parse-error.js";
 import PreferencesFileReadError from "../../../../src/preferences/preferences-file-read-error.js";
@@ -298,6 +297,8 @@ interface FileSystemOptions {
   readonly unwritable?: string;
   /** Emails added to the Emails folder, keyed by name */
   readonly extraEmails?: Record<string, string>;
+  /** Email files added to the Emails folder that cannot be read */
+  readonly unreadableEmails?: readonly string[];
 }
 
 /**
@@ -315,12 +316,14 @@ const provideTestDoubles = (
     unreadableEmailsFolder = false,
     unwritable,
     extraEmails = {},
+    unreadableEmails = [],
   }: FileSystemOptions = {},
   changes: Change[] = [],
   timeZoneOffset = 0,
 ) => {
+  const extraNames = [...Object.keys(extraEmails), ...unreadableEmails];
   const extraPaths = Object.fromEntries(
-    Object.keys(extraEmails).map((name) => [`${emailsFolder}/${name}`, "File"]),
+    extraNames.map((name) => [`${emailsFolder}/${name}`, "File"]),
   );
   const files: Record<string, string> = {
     [jobPostingsCsv]: jobPostingsCsvContents,
@@ -350,10 +353,7 @@ const provideTestDoubles = (
             : systemFailure("NotFound", "readFileString", path),
         readDirectory: (path) =>
           path === emailsFolder && !unreadableEmailsFolder
-            ? Effect.succeed([
-                ...emailsFolderListing,
-                ...Object.keys(extraEmails),
-              ])
+            ? Effect.succeed([...emailsFolderListing, ...extraNames])
             : systemFailure("PermissionDenied", "readDirectory", path),
         stat: (path) =>
           !(path in paths) && !(path in extraPaths)
@@ -396,6 +396,23 @@ const expectedChanges = (ts = timestamp): Change[] => [
     writeFile,
     contents,
   })),
+];
+
+const parserOutput = "output/parser-output";
+const issuesFile = `${parserOutput}/issues.md`;
+
+/**
+ * The changes of a successful run that creates `json-output` and
+ * `parser-output` and writes the Parser issues report
+ *
+ * @param issuesContents - The bytes of `issues.md`
+ * @returns The changes, in order
+ */
+const expectedChangesWithIssues = (issuesContents: string): Change[] => [
+  { makeDirectory: jsonOutput },
+  { makeDirectory: parserOutput },
+  { writeFile: issuesFile, contents: issuesContents },
+  ...expectedChanges().slice(1),
 ];
 
 /** The contents written to the file whose name ends with the suffix */
@@ -566,29 +583,261 @@ describe("handleParseJobPostingsFolderCommand", () => {
   );
 
   it.effect(
-    "should fail with UnknownSenderError and write nothing when an email has no parser",
+    "should skip an email of an unsupported file type, with or without an extension, and record it as an unrecognized email format",
     () =>
       Effect.gen(function* () {
         const changes: Change[] = [];
-        const failure = yield* run().pipe(
+        yield* run().pipe(
+          provideTestDoubles(
+            { extraEmails: { "b.eml": "From: x", README: "From: x" } },
+            changes,
+          ),
+        );
+
+        assert.deepStrictEqual(
+          changes,
+          expectedChangesWithIssues(
+            "# Parser issues\n\n1. unrecognized email format: README: unsupported file type (none)\n2. unrecognized email format: b.eml: unsupported file type .eml\n",
+          ),
+        );
+      }),
+  );
+
+  it.effect.each<[string, string, string]>([
+    [
+      "single quotes",
+      "Someone <someone@example.com>",
+      "'Someone <someone@example.com>'",
+    ],
+    [
+      "double quotes when it holds only a single quote",
+      "O'Brien Jobs <ob@example.com>",
+      `"O'Brien Jobs <ob@example.com>"`,
+    ],
+    [
+      "Python's escapes",
+      `Both ' and " \\ a\tb\u00a0c\u200bd\u{E0001}e`,
+      `'Both \\' and " \\\\ a\\tb\\xa0c\\u200bd\\U000e0001e'`,
+    ],
+  ])(
+    "should record an email whose sender no parser handles as an unrecognized email format, with the sender in %s",
+    ([, sender, repr]) =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        yield* run().pipe(
           provideTestDoubles(
             {
               extraEmails: {
-                "b.txt":
-                  "From: Someone <someone@example.com>\nSubject: Hi\n\nHello",
+                "b.txt": `From: ${sender}\nSubject: Hi\n\nHello`,
               },
             },
             changes,
           ),
-          Effect.flip,
         );
 
-        expect(failure).toBeInstanceOf(UnknownSenderError);
-        assert.deepStrictEqual(changes, []);
         assert.deepStrictEqual(
-          (yield* TestConsole.errorLines).at(-1),
-          `❌ No parser handles the sender Someone <someone@example.com> of email file [${emailsFolder}/b.txt]. Pass a Job posting email from a supported job site.`,
+          changes,
+          expectedChangesWithIssues(
+            `# Parser issues\n\n1. unrecognized email format: b.txt: no parser for sender ${repr}\n`,
+          ),
         );
+      }),
+  );
+
+  it.effect(
+    "should record an email without a From header as an unrecognized email format with the sender '(missing)'",
+    () =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        yield* run().pipe(
+          provideTestDoubles(
+            { extraEmails: { "b.txt": "Subject: Hi\n\nHello" } },
+            changes,
+          ),
+        );
+
+        assert.deepStrictEqual(
+          changes,
+          expectedChangesWithIssues(
+            "# Parser issues\n\n1. unrecognized email format: b.txt: no parser for sender '(missing)'\n",
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    "should record an email that cannot be read or lacks a required header as a parser error",
+    () =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        yield* run().pipe(
+          provideTestDoubles(
+            {
+              extraEmails: {
+                "b.txt": linkedInEmail("Jobs D", [
+                  ["Data Engineer", "Acme", "Remote"],
+                ]).replace("Received: 2026-12-02T16:04:14.000Z\n", ""),
+              },
+              unreadableEmails: ["c.txt"],
+            },
+            changes,
+          ),
+        );
+
+        assert.deepStrictEqual(
+          changes,
+          expectedChangesWithIssues(
+            "# Parser issues\n\n1. parser error: b.txt: the email has Parsed postings but no Received header\n2. parser error: c.txt: could not read the email file\n",
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    "should record an email whose Parsed postings fail the Parsed posting schema as postings fail the schema",
+    () =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        yield* run().pipe(
+          provideTestDoubles(
+            {
+              extraEmails: {
+                "b.txt": linkedInEmail("Jobs D", [
+                  ["Data Engineer", "Acme", "Remote"],
+                  ["ML Engineer", "Acme", "Remote"],
+                ]).replace("2026-12-02T16:04:14.000Z", "yesterday"),
+              },
+            },
+            changes,
+          ),
+        );
+
+        assert.deepStrictEqual(
+          changes,
+          expectedChangesWithIssues(
+            "# Parser issues\n\n1. postings fail the schema: b.txt: 0/receivedAt Expected an RFC 3339 date-time (e.g. 2026-12-02T16:04:14.000Z); 1/receivedAt Expected an RFC 3339 date-time (e.g. 2026-12-02T16:04:14.000Z)\n",
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    "should record an email from a recognized sender with no Parsed postings as no postings found, and still count it",
+    () =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        yield* run().pipe(
+          provideTestDoubles(
+            { extraEmails: { "b.txt": linkedInEmail("Jobs D", []) } },
+            changes,
+          ),
+        );
+
+        assert.deepStrictEqual(
+          changes,
+          expectedChangesWithIssues(
+            "# Parser issues\n\n1. no postings found: b.txt: recognized sender, but nothing was parsed\n",
+          ),
+        );
+        assert.deepStrictEqual((yield* TestConsole.errorLines).slice(2, 4), [
+          `⚠️ Recorded a Parser issue for email file [${emailsFolder}/b.txt]: no postings found: b.txt: recognized sender, but nothing was parsed`,
+          `⚠️ Found no Parsed postings in email file [${emailsFolder}/b.txt].`,
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should report each Parser issue and the issues report as Status messages, and nothing to standard out",
+    () =>
+      Effect.gen(function* () {
+        const options = { extraEmails: { "b.eml": "From: x" } };
+        yield* run().pipe(provideTestDoubles(options));
+
+        assert.deepStrictEqual(yield* TestConsole.errorLines, [
+          ...statusMessages.slice(0, 2),
+          `⚠️ Recorded a Parser issue for email file [${emailsFolder}/b.eml]: unrecognized email format: b.eml: unsupported file type .eml`,
+          ...statusMessages.slice(2, 4),
+          `⚠️ Wrote 1 Parser issue to [${issuesFile}].`,
+          ...statusMessages.slice(4),
+        ]);
+        assert.deepStrictEqual(yield* TestConsole.logLines, []);
+      }),
+  );
+
+  it.effect(
+    "should print no Parser issue but still write the issues report when quiet is set",
+    () =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        yield* run(true).pipe(
+          provideTestDoubles({ extraEmails: { "b.eml": "From: x" } }, changes),
+        );
+
+        assert.deepStrictEqual(yield* TestConsole.errorLines, []);
+        assert.deepStrictEqual(
+          changes,
+          expectedChangesWithIssues(
+            "# Parser issues\n\n1. unrecognized email format: b.eml: unsupported file type .eml\n",
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    "should remove the issues report of an earlier run and create no parser-output when there are no Parser issues",
+    () =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        yield* run().pipe(
+          provideTestDoubles(
+            {
+              paths: {
+                ...validPaths,
+                [parserOutput]: "Directory",
+                [issuesFile]: "File",
+              },
+            },
+            changes,
+          ),
+        );
+
+        assert.deepStrictEqual(changes, [
+          { makeDirectory: jsonOutput },
+          { remove: issuesFile },
+          ...expectedChanges().slice(1),
+        ]);
+      }),
+  );
+
+  it.effect(
+    "should replace the issues report of an earlier run without creating parser-output again",
+    () =>
+      Effect.gen(function* () {
+        const changes: Change[] = [];
+        yield* run().pipe(
+          provideTestDoubles(
+            {
+              paths: {
+                ...validPaths,
+                [parserOutput]: "Directory",
+                [issuesFile]: "File",
+              },
+              extraEmails: { "b.eml": "From: x" },
+            },
+            changes,
+          ),
+        );
+
+        assert.deepStrictEqual(changes, [
+          { makeDirectory: jsonOutput },
+          { remove: issuesFile },
+          {
+            writeFile: issuesFile,
+            contents:
+              "# Parser issues\n\n1. unrecognized email format: b.eml: unsupported file type .eml\n",
+          },
+          ...expectedChanges().slice(1),
+        ]);
       }),
   );
 

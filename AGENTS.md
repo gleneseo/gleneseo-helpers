@@ -20,7 +20,7 @@ The review-time coding standards, including test naming and code documentation, 
 - Run a Helper from source with `npm start -- <helper> <args>`, or from the build with `node dist/src/index.js <helper> <args>`.
 - Python parity: `npm run check:python-parity` compares the Helpers with job-tracking's `parse_postings.py` and fails if either of its two checks finds a difference.
   The single-email check compares `parse-job-posting-email` on every email saved under `~/output/*/emails`.
-  The folder-level check reruns `parse_postings.py` and `parse-job-postings-folder` on temporary copies of each Output directory dated on or after `--since YYYY-MM-DD` (default: 14 days before today; e.g. `npm run check:python-parity -- --since 2026-11-01`), requires byte-identical `json-output` files, and prints drift from the stored `json-output` for information only.
+  The folder-level check reruns `parse_postings.py` and `parse-job-postings-folder` on temporary copies of each Output directory dated on or after `--since YYYY-MM-DD` (default: 14 days before today; e.g. `npm run check:python-parity -- --since 2026-11-01`), requires byte-identical `json-output` files and matching `parser-output/issues.md` reports, and prints drift from the stored `json-output` for information only.
   Run it when a change touches `src/job-posting-emails/`, `src/job-postings-file/`, the `parse-job-postings-folder` handler or the HTML dependencies (`htmlparser2`, `entities`). Its Python lives in `scripts/python-parity/`.
 - `tests/unit/job-posting-emails/stream-html.test.ts` checks `streamHtml` against the events Python's `HTMLParser` streams.
   Read `tests/support/stream-html/README.md` before changing its cases, `streamHtml` or the HTML dependencies.

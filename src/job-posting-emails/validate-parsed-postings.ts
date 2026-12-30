@@ -4,6 +4,9 @@ import findParsedPostingViolations from "./find-parsed-posting-violations.js";
 import type ParsedPosting from "./parsed-posting.js";
 import ParsedPostingSchemaError from "./parsed-posting-schema-error.js";
 
+/** The most Parsed posting schema violations listed when they are reported, as job-tracking does */
+const MAX_LISTED_VIOLATIONS = 10;
+
 /**
  * Checks the Parsed postings taken from a Job posting email against the
  * {@link ParsedPosting} schema, collecting every violation rather than
@@ -26,4 +29,5 @@ const validateParsedPostings = (
     }),
   );
 
+export { MAX_LISTED_VIOLATIONS };
 export default validateParsedPostings;

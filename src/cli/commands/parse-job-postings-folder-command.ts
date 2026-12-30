@@ -46,7 +46,7 @@ const parseJobPostingsFolderCommand = Command.make(
     ),
 ).pipe(
   Command.withDescription(
-    "Parse every Job posting email in the Emails folder of an Output directory and write its Job postings files, Flag files and Eligible file into the `json-output` folder there",
+    "Parse every Job posting email in the Emails folder of an Output directory and write its Job postings files, Flag files and Eligible file into the `json-output` folder there, recording each email it skips as a Parser issue in `parser-output/issues.md`",
   ),
 );
 

@@ -9,16 +9,14 @@ import type MissingEmailHeaderError from "../../../job-posting-emails/missing-em
 import type ParsedPostingSchemaError from "../../../job-posting-emails/parsed-posting-schema-error.js";
 import type UnknownSenderError from "../../../job-posting-emails/unknown-sender-error.js";
 import type UnsupportedEmailFileTypeError from "../../../job-posting-emails/unsupported-email-file-type-error.js";
-
-/** The most schema violations listed after the error message */
-const MAX_LISTED_VIOLATIONS = 10;
+import { MAX_LISTED_VIOLATIONS } from "../../../job-posting-emails/validate-parsed-postings.js";
 
 /**
- * The `catchTags` cases for the errors from reading the Job postings CSV and
- * from reading, parsing and checking a Job posting email, shared by the
- * Helpers that parse Job posting emails so their messages can't drift apart
+ * The `catchTags` cases for the errors from reading the Job postings CSV,
+ * shared by the Helpers that parse Job posting emails so their messages can't
+ * drift apart
  */
-const jobPostingEmailErrorReports = {
+const jobPostingsCsvErrorReports = {
   JobPostingsCsvReadError: logAndFail<JobPostingsCsvReadError>(
     (e) =>
       `❌ Could not read Job postings CSV [${e.path}]. Make sure the file exists and is readable.`,
@@ -35,6 +33,14 @@ const jobPostingEmailErrorReports = {
     (e) =>
       `❌ Job postings CSV [${e.path}] has more than one Company column in its header row. Keep one Company column.`,
   ),
+};
+
+/**
+ * The `catchTags` cases for the errors from reading the Job postings CSV and
+ * from reading, parsing and checking a Job posting email
+ */
+const jobPostingEmailErrorReports = {
+  ...jobPostingsCsvErrorReports,
   EmailFileReadError: logAndFail<EmailFileReadError>(
     (e) =>
       `❌ Could not read email file [${e.path}]. Make sure the file exists and is readable.`,
@@ -64,4 +70,5 @@ const jobPostingEmailErrorReports = {
   ),
 };
 
+export { jobPostingsCsvErrorReports };
 export default jobPostingEmailErrorReports;
