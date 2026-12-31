@@ -117,6 +117,10 @@ const printAnimatedBanner: Effect.Effect<void> = Effect.suspend(() => {
     }
 
     const jitters = yield* Effect.all(Array.replicate(Random.next, width));
+    // The last frame is the static banner itself, so the animation's constants
+    // can't leave it differing from it
+    const drawn = (frame: number) =>
+      frame === totalFrames ? banner : frameAt(frame / totalFrames, jitters);
     const bannerRows = banner.split("\n").length;
     yield* Effect.acquireUseRelease(
       Console.error(hideCursor + frameAt(0, jitters)),
@@ -124,11 +128,7 @@ const printAnimatedBanner: Effect.Effect<void> = Effect.suspend(() => {
         Effect.forEach(Array.range(1, totalFrames), (frame) =>
           Effect.sleep(frameInterval).pipe(
             Effect.andThen(
-              Console.error(
-                moveUp(bannerRows) +
-                  clearBelow +
-                  frameAt(frame / totalFrames, jitters),
-              ),
+              Console.error(moveUp(bannerRows) + clearBelow + drawn(frame)),
             ),
           ),
         ),
