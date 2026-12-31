@@ -25,7 +25,7 @@ The `❌` line a Helper writes to standard error when it stops because of a fail
 _Avoid_: Error report, error log
 
 **Banner**:
-The decorative ASCII art that `gleneseo-helpers` writes to standard error before it runs. It appears only when standard error is a terminal, so there is none when that goes to a file or a pipe. It is neither a Status message nor data a Helper produces, and a Helper's `--quiet` suppresses it along with Status messages. The bare `gleneseo-helpers` command and `help` have no `--quiet`, so they always show it on a terminal.
+The decorative ASCII art that `gleneseo-helpers` writes to standard error before it runs. It appears only when standard error is a terminal, so there is none when that goes to a file or a pipe. It is neither a Status message nor data a Helper produces, and a Helper's `--quiet` suppresses it along with Status messages. The bare `gleneseo-helpers` command and `help` have no `--quiet`, so they always show it on a terminal, animated for about a second (each column drops in and bounces to rest) before the help text, or static when `TERM=dumb`. The Helpers print it static.
 _Avoid_: Logo, header, splash
 
 ### Job postings

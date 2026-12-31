@@ -9,7 +9,7 @@ import handleParseJobPostingEmailCommand from "../command-handlers/handle-parse-
 import handleParseJobPostingsFolderCommand from "../command-handlers/handle-parse-job-postings-folder-command.js";
 import handleValidateJobPostingsCommand from "../command-handlers/handle-validate-job-postings-command.js";
 import handleValidatePreferencesCommand from "../command-handlers/handle-validate-preferences-command.js";
-import printBanner from "../print-banner.js";
+import printAnimatedBanner from "../print-animated-banner.js";
 import gmailAuthorizeCommand from "./gmail-authorize-command.js";
 import gmailCommand from "./gmail-command.js";
 import gmailLabelCommand from "./gmail-label-command.js";
@@ -43,7 +43,7 @@ const helpCommand = Command.make(
     Effect.Error<HandlerEffect> | CliError.CliError,
     Effect.Services<HandlerEffect> | Command.Environment
   > =>
-    printBanner(false).pipe(
+    printAnimatedBanner.pipe(
       Effect.andThen(
         Command.runWith(gleneseoHelpersCommand, {
           version: packageJson.version,
