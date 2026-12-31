@@ -1,9 +1,9 @@
 import { Effect } from "effect";
 import { CliError } from "effect/cli";
-import printBanner from "../print-banner.js";
+import printAnimatedBanner from "../print-animated-banner.js";
 
 /**
- * Prints the banner and then shows the application help, since the root
+ * Plays the animated banner and then shows the application help, since the root
  * command has no behavior of its own beyond listing its subcommands
  *
  * @returns An effect that fails with a `ShowHelp` error, which the CLI
@@ -13,7 +13,7 @@ const handleGleneseoHelpersCommand: () => Effect.Effect<
   void,
   CliError.ShowHelp
 > = () =>
-  printBanner(false).pipe(
+  printAnimatedBanner.pipe(
     Effect.andThen(
       Effect.fail(
         new CliError.ShowHelp({
