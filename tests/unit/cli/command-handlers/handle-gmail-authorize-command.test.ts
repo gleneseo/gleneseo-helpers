@@ -11,6 +11,7 @@ import GmailAuthError from "../../../../src/gmail/gmail-auth-error.js";
 import GmailTools from "../../../../src/gmail/gmail-tools.js";
 import FilePath from "../../../../src/helpers/file-path.js";
 import TimeoutSeconds from "../../../../src/helpers/timeout-seconds.js";
+import { withTTY } from "../../../support/terminal.js";
 
 const credentials = FilePath.make("/secrets/client.json");
 const token = FilePath.make("/data/token.json");
@@ -76,20 +77,6 @@ const provideDoubles =
         ),
       ),
     );
-
-const withTTY = <A, E, R>(isTTY: boolean, effect: Effect.Effect<A, E, R>) =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      const original = process.stderr.isTTY;
-      process.stderr.isTTY = isTTY;
-      return original;
-    }),
-    () => effect,
-    (original) =>
-      Effect.sync(() => {
-        process.stderr.isTTY = original;
-      }),
-  );
 
 describe("handleGmailAuthorizeCommand", () => {
   it.effect(

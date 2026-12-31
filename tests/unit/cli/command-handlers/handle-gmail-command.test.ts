@@ -31,6 +31,7 @@ import type Email from "../../../../src/helpers/email.js";
 import FilePath from "../../../../src/helpers/file-path.js";
 import Sender from "../../../../src/helpers/sender.js";
 import TimeoutSeconds from "../../../../src/helpers/timeout-seconds.js";
+import { withTTY } from "../../../support/terminal.js";
 
 const credentials = FilePath.make("/secrets/client.json");
 const db = FilePath.make("/data/emails.sqlite");
@@ -127,20 +128,6 @@ const makeDoubles = (
     overrides.getEmailsByIds ?? (() => Effect.succeed([savedEmail])),
   ),
 });
-
-const withTTY = <A, E, R>(isTTY: boolean, effect: Effect.Effect<A, E, R>) =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      const original = process.stderr.isTTY;
-      process.stderr.isTTY = isTTY;
-      return original;
-    }),
-    () => effect,
-    (original) =>
-      Effect.sync(() => {
-        process.stderr.isTTY = original;
-      }),
-  );
 
 /**
  * Provides the doubles, along with the test's console extended to also record
