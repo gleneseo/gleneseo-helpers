@@ -22,6 +22,7 @@ import GmailMessageId from "../../../../src/helpers/gmail-message-id.js";
 import LabelId from "../../../../src/helpers/label-id.js";
 import LabelName from "../../../../src/helpers/label-name.js";
 import TimeoutSeconds from "../../../../src/helpers/timeout-seconds.js";
+import { withTTY } from "../../../support/terminal.js";
 
 const credentials = FilePath.make("/secrets/client.json");
 const token = FilePath.make("/data/token.json");
@@ -94,20 +95,6 @@ const provideDoubles =
         ),
       ),
     );
-
-const withTTY = <A, E, R>(isTTY: boolean, effect: Effect.Effect<A, E, R>) =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      const original = process.stderr.isTTY;
-      process.stderr.isTTY = isTTY;
-      return original;
-    }),
-    () => effect,
-    (original) =>
-      Effect.sync(() => {
-        process.stderr.isTTY = original;
-      }),
-  );
 
 const run = (doubles: ReturnType<typeof makeDoubles>, quiet = false) =>
   handleGmailLabelCommand(
