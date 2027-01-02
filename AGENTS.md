@@ -17,6 +17,9 @@ The review-time coding standards, including test naming and code documentation, 
 
 - `npm run build` is the real gate: it runs prettier, eslint, the test-mirror check, `tsc` and the tests, then ends in `proof`.
   `npm run proof` alone only prints `HEAD` through cowsay.
+- PR template's Proof section: paste the `HEAD` cowsay block that `npm run build` prints at its end. Don't pipe the build through `tail`, which hides a failure.
+- Install the local command with `./link.sh` (README). It installs whatever is checked out, so switch to an up-to-date `master` first.
+- Release: see `docs/agents/release.md`.
 - Run a Helper from source with `npm start -- <helper> <args>`, or from the build with `node dist/src/index.js <helper> <args>`.
 - Python parity: `npm run check:python-parity` compares the Helpers with job-tracking's `parse_postings.py` and fails if either of its two checks finds a difference.
   The single-email check compares `parse-job-posting-email` on every email saved under `~/output/*/emails`.
