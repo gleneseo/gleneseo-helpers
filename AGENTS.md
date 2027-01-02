@@ -16,8 +16,8 @@ The review-time coding standards, including test naming and code documentation, 
 ## Checks and running
 
 - `npm run build` is the real gate: it runs prettier, eslint, the test-mirror check, `tsc` and the tests, then ends in `proof`.
-  `npm run proof` alone only prints `HEAD` through cowsay.
-- PR template's Proof section: paste the entire cowsay output that `npm run build` prints at its end, from the top of the speech bubble holding the `HEAD` hash to the last line of the art. Send the build's output to a file and read the end of the file, so the build's exit status stays visible.
+  Run `proof` only as the build's last step: by itself it only prints `HEAD` through cowsay and proves nothing.
+- PR template's Proof section: paste the entire cowsay output that closes a successful `npm run build`, from the top of the speech bubble holding the `HEAD` hash to the last line of the art. Send the build's output to a file and read its end, so the exit status stays visible.
 - Install the local command with `./link.sh` (README). It installs whatever is checked out, so switch to an up-to-date `master` first.
 - Release: see `docs/agents/release.md`.
 - Run a Helper from source with `npm start -- <helper> <args>`, or from the build with `node dist/src/index.js <helper> <args>`.
